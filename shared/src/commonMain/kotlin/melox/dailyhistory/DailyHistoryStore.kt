@@ -1,6 +1,7 @@
 package melox.dailyhistory
 
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
@@ -53,16 +54,37 @@ class DailyHistoryStore(private val directory: File = File(meloXDataDir(), "melo
                             put("artistId", song.artistId ?: -1)
                         }) }
                     }).toString()
-                    val temporary = Files.createTempFile(dir.toPath(), "$date-", ".tmp")
-                    try {
-                        Files.writeString(temporary, encoded)
-                        Files.move(temporary, File(dir, "$date.json").toPath(),
-                            StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-                    } finally { Files.deleteIfExists(temporary) }
+                    val destination = File(dir, "$date.json")
+                    writeAtomic(destination, encoded)
                     dates(dir).drop(30).forEach { Files.deleteIfExists(File(dir, "$it.json").toPath()) }
                 }.isSuccess
             }
         }
+    }
+
+    /**
+     * Windows cannot atomically move over a locked file and deletes it before the rename, so a failed
+     * replacement would lose the day (Android `34b150fb`). Replace explicitly and restore the previous
+     * complete record when the new one cannot be committed. [replace] runs the actual file swap.
+     */
+    private fun writeAtomic(destination: File, encoded: String,
+        replace: (File) -> Unit = { source ->
+            Files.move(source.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }) {
+        val previous = if (destination.isFile) java.nio.file.Files.readAllBytes(destination.toPath()) else null
+        val temporary = Files.createTempFile(destination.parentFile.toPath(), "${destination.name}-", ".tmp").toFile()
+        try {
+            temporary.writeText(encoded)
+            try {
+                replace(temporary)
+            } catch (failure: IOException) {
+                if (previous != null) {
+                    runCatching { Files.write(destination.toPath(), previous) }
+                        .onFailure { failure.addSuppressed(it) }
+                }
+                throw failure
+            }
+        } finally { temporary.delete() }
     }
 
     suspend fun listDates(account: String): List<String> = mutex.withLock {

@@ -43,4 +43,25 @@ class DailyHistoryStoreTest {
             assertNull(store.read(account, start.plusDays(34).toString()))
         } finally { root.deleteRecursively() }
     }
+
+    @Test fun failedReplacementKeepsThePreviousCompleteRecord() = runBlocking {
+        val root = Files.createTempDirectory("melox-daily-replace").toFile()
+        val store = DailyHistoryStore(root)
+        val account = DailyHistoryStore.accountKey("cookie")
+        val song = SearchSong(1, "original", "", "", null)
+        val date = "2026-11-25"
+        try {
+            assertTrue(store.archive(account, date, listOf(song)))
+            val destination = java.io.File(root, "$account/$date.json")
+            assertTrue(destination.isFile)
+            val method = DailyHistoryStore::class.java.declaredMethods.single { it.name == "writeAtomic" }.apply { isAccessible = true }
+            assertFailsWith<java.lang.reflect.InvocationTargetException> {
+                method.invoke(store, destination, """{"date":"$date","songs":[]}""",
+                    { _: java.io.File -> throw java.io.IOException("cannot replace daily history") })
+            }
+            // Android 34b150fb: a failed replacement must leave the old day readable, not empty or truncated.
+            assertEquals("original", DailyHistoryStore(root).read(account, date)?.songs?.single()?.name)
+            assertFalse(java.io.File(root, account).listFiles().orEmpty().any { it.extension == "tmp" })
+        } finally { root.deleteRecursively() }
+    }
 }

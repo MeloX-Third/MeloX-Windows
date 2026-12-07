@@ -48,6 +48,10 @@ internal fun desktopPlatformString(key: String): String {
         "daily-history-open-playlist" -> if (chinese) "打开为歌单" else "Open as playlist"
         "daily-history-empty" -> if (chinese) "暂无历史记录。打开每日推荐后会自动保存最近 30 天的记录。" else "No history yet. Opening daily recommendations saves up to 30 daily records."
         "daily-history-unreadable" -> if (chinese) "无法读取这一天的记录" else "Unable to read this day's record"
+        // Pinned Android strings home_for_you_melox / home_local_algorithm.
+        "home-for-you-melox" -> if (chinese) "MeloX \u4E3A\u4F60\u63A8\u8350" else "MeloX for you"
+        "home-local-algorithm" -> if (chinese) "\u672C\u673A\u8BA1\u7B97 \u00B7 \u8DE8\u97F3\u4E50\u670D\u52A1"
+            else "On-device, across services"
         "about_developer" -> if (chinese) "开发者：lladlam（MeloX Windows）" else "Developer: lladlam (MeloX Windows)"
         "about_copyright" -> if (chinese) "© %d lladlam。MeloX 是非官方第三方网易云音乐客户端。" else "© %d lladlam. MeloX is an unofficial third-party NetEase Cloud Music client."
         "avatar_initial" -> "M"

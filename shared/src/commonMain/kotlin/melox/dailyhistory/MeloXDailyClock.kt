@@ -28,6 +28,11 @@ object MeloXDailyClock {
         }
     }
 
+    /**
+     * Selection after paging the calendar to [month]. Keep the current day when it belongs to the
+     * visible month; otherwise prefer today's month, then the newest archived day in that month.
+     * Returning null avoids showing another month's record under the visible calendar.
+     */
     fun selectionForMonth(month: YearMonth, selected: String?, today: LocalDate = today(), dates: List<String> = emptyList()): String? {
         val previous = selected?.let(::parseKey)
         return when {

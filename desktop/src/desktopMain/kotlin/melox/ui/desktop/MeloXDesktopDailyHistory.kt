@@ -41,6 +41,11 @@ internal fun MeloXDesktopDailyHistory(onBack: () -> Unit) {
                 val entry = DailyHistoryStore.instance.read(account, date)
                 songs = entry?.songs.orEmpty()
                 if (entry == null) error = desktopPlatformString("daily-history-unreadable")
+            } else if (date != null && selected != null &&
+                melox.dailyhistory.MeloXDailyClock.parseKey(date)?.let(java.time.YearMonth::from) == month) {
+                // A visible month without an archive keeps a neutral hint instead of stale songs.
+                selected = null
+                detailOpen = false
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
         catch (failure: Exception) { error = failure.message ?: desktopPlatformString("daily-history-unreadable") }
@@ -80,6 +85,9 @@ internal fun MeloXDesktopDailyHistory(onBack: () -> Unit) {
                 DesktopDialogButton("ui.common.retry", onClick = { retry++ })
             }
             dates.isEmpty() -> item { Text(desktopPlatformString("daily-history-empty")) }
+            dates.none { melox.dailyhistory.MeloXDailyClock.parseKey(it)?.let(java.time.YearMonth::from) == month } -> item {
+                Text(desktopPlatformString("daily-history-empty-month"), Modifier.testTag("daily-history-empty-month"))
+            }
             selected != null && selected !in dates -> item {
                 Text(desktopPlatformString("daily-history-empty-day"), Modifier.testTag("daily-history-empty-day"))
             }
@@ -100,8 +108,6 @@ internal fun MeloXDesktopDailyHistory(onBack: () -> Unit) {
                     }
                 }
             }
-            dates.none { melox.dailyhistory.MeloXDailyClock.parseKey(it)?.let(java.time.YearMonth::from) == month } ->
-                item { Text(desktopPlatformString("daily-history-empty-month")) }
             else -> items(dates.filter { melox.dailyhistory.MeloXDailyClock.parseKey(it)?.let(java.time.YearMonth::from) == month }, key = { it }) { date ->
                 Text(date, Modifier.fillMaxWidth().testTag("daily-history-date:$date")
                     .clickable(role = androidx.compose.ui.semantics.Role.Button) { selected = date }.padding(16.dp))
@@ -143,6 +149,7 @@ private fun DesktopDailyHistoryCalendar(month: java.time.YearMonth, dates: List<
                             TextButton(onClick = { onDate(key) },
                                 colors = ButtonDefaults.textButtonColors(containerColor = if (selected == key)
                                     MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent),
+                                enabled = key in archived,
                                 modifier = Modifier.testTag("daily-history-calendar-date:$key")) {
                                 Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                     Text(date.dayOfMonth.toString(), fontWeight = if (date == today) androidx.compose.ui.text.font.FontWeight.Bold else null)
