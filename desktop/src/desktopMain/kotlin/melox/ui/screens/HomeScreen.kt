@@ -114,6 +114,10 @@ fun HomeScreen(
 
 private data class NeteaseBlock(val title: String, val trailing: String, val songs: List<melox.model.SearchSong> = emptyList(), val playlists: List<melox.library.NeteasePlaylistSummary> = emptyList(), val section: String? = null)
 
+// Same labels as the desktop Home shelf; Android home_for_you_melox / home_local_algorithm.
+private val LOCAL_SHELF_TITLE = "MeloX \u4E3A\u4F60\u63A8\u8350"
+private val LOCAL_SHELF_TRAILING = "\u672C\u673A\u8BA1\u7B97 \u00B7 \u8DE8\u97F3\u4E50\u670D\u52A1"
+
 @Composable
 private fun NeteaseHome(
     onOpenTool: (String) -> Unit,
@@ -134,6 +138,15 @@ private fun NeteaseHome(
     var homePodcast by remember { mutableStateOf<melox.network.MeloXPodcast?>(null) }
     var homeEpisode by remember { mutableStateOf<Long?>(null) }
     var accountId by remember { mutableStateOf<Long?>(null) }
+    // Android reads the saved local-algorithm result off the main thread, then shows it before NetEase sections.
+    var localRecommendations by remember { mutableStateOf<List<melox.music.model.MusicTrack>>(emptyList()) }
+    LaunchedEffect(content) {
+        localRecommendations = withContext(Dispatchers.IO) {
+            if (melox.recommendation.LocalRecommendationStore.isAlgorithmEnabled())
+                runCatching { melox.recommendation.LocalRecommendationStore.readRecommendedTracks() }.getOrDefault(emptyList())
+            else emptyList()
+        }
+    }
     val collectionClient = remember { melox.network.NeteaseCollectionDetailsClient(cookieProvider = { melox.account.NeteaseSessionStore.readCookie() }) }
     val podcastClient = remember { melox.network.NeteaseUniversalSearchClient(cookieProvider = { melox.account.NeteaseSessionStore.readCookie() }) }
 
@@ -190,6 +203,7 @@ private fun NeteaseHome(
 
     val blocks = content?.let { value ->
         buildList {
+            if (localRecommendations.isNotEmpty()) add(NeteaseBlock(LOCAL_SHELF_TITLE, LOCAL_SHELF_TRAILING, section = "LocalRecommendations"))
             melox.settings.MeloXContentLayout.visibleHomeSections().forEach { section ->
                 when (section) {
                     "QuickActions" -> add(NeteaseBlock("", "", section = section))
@@ -208,9 +222,10 @@ private fun NeteaseHome(
             if (value.roamingSongs.isNotEmpty()) add(NeteaseBlock("私人漫游", "探索更多", songs = value.roamingSongs))
             if (value.similarSongs.isNotEmpty()) add(NeteaseBlock("相似歌曲", "根据当前播放", songs = value.similarSongs))
         }
-    } ?: listOfNotNull(NeteaseBlock("", "", section = "QuickActions").takeIf {
-        melox.settings.MeloXSettingsRuntime.homeQuickActionsEnabled
-    })
+    } ?: buildList {
+        if (localRecommendations.isNotEmpty()) add(NeteaseBlock(LOCAL_SHELF_TITLE, LOCAL_SHELF_TRAILING, section = "LocalRecommendations"))
+        if (melox.settings.MeloXSettingsRuntime.homeQuickActionsEnabled) add(NeteaseBlock("", "", section = "QuickActions"))
+    }
     val homePodcasts = if (melox.settings.MeloXSettingsRuntime.podcastsEnabled &&
         melox.settings.MeloXSettingsRuntime.podcastsHomePlacement) content?.podcasts.orEmpty() else emptyList()
 
@@ -281,7 +296,15 @@ private fun NeteaseHome(
                     songs.firstOrNull()?.let { melox.playback.PlaybackCommands.playQueue(songs, it.id) }
                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                 catch (failure: Exception) { error = failure.message }
-             } }, onPodcast = ::openHomePodcastItem, onTool = onOpenTool, onDailyHistory = { dailyHistoryOpen = true })
+             } }, onPodcast = ::openHomePodcastItem, onTool = onOpenTool, onDailyHistory = { dailyHistoryOpen = true },
+            localRecommendations = localRecommendations,
+            onOpenLocalRecommendation = { track ->
+                melox.ui.navigation.MeloXCollectionLaunchBus.open(
+                    melox.ui.navigation.MeloXCollectionTarget.Song(-1, melox.music.provider.MeloXLegacyUiBridge.track(track)))
+            },
+            onPlayLocalRecommendation = { track ->
+                melox.playback.ProviderPlaybackCommands.playQueue(localRecommendations, track.id)
+            })
         melox.ui.navigation.MeloXDetailOverlay(dailyHistoryOpen.takeIf { it }, { dailyHistoryOpen = false }) {
             melox.ui.desktop.MeloXDesktopDailyHistory { dailyHistoryOpen = false }
         }
@@ -333,7 +356,19 @@ private fun NeteaseHome(
             }
         }
         blocks.forEach { block ->
-        if (block.section == "QuickActions") {
+        if (block.section == "LocalRecommendations") {
+            item {
+                Column(Modifier.fillMaxWidth().testTag("home-local-recommendations")) {
+                    SectionTitle(block.title, block.trailing)
+                    val tracks = localRecommendations
+                    NeteaseSongCarousel(tracks.map(melox.music.provider.MeloXLegacyUiBridge::track)) { song ->
+                        song.providerTrack?.let { track ->
+                            if (track in tracks) melox.playback.ProviderPlaybackCommands.playQueue(tracks, track.id)
+                        }
+                    }
+                }
+            }
+        } else if (block.section == "QuickActions") {
             item {
                 HomeQuickActionsRow(activeAction, neteaseActions()) { action ->
                     if (action.tool != null) { onOpenTool(action.tool); return@HomeQuickActionsRow }

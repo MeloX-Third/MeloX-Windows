@@ -137,6 +137,12 @@ fun SettingsScreen(
     LaunchedEffect(route, equalizer.enabled, MeloXSettingsRuntime.lyricsStyle) { detailFocus.requestFocus() }
     val session = rememberNeteaseSessionStore()
     LaunchedEffect(session.cookie) { if (session.isLoggedIn) session.refreshProfile() }
+    // Android SettingsScreen starts the quick update whenever personalization is enabled.
+    LaunchedEffect(Unit) {
+        if (melox.recommendation.LocalRecommendationStore.isAlgorithmEnabled() &&
+            melox.recommendation.LocalRecommendationStore.hasPersonalizationConsent()
+        ) melox.recommendation.LocalRecommendationEngine.start()
+    }
     LaunchedEffect(routeRequest) {
         if (routeRequest == null) return@LaunchedEffect
         route = SettingsRoute.entries.firstOrNull { it.name == when (routeRequest) {

@@ -62,7 +62,8 @@ private val quickActions = listOf(
 internal fun MeloXDesktopHome(content: NeteaseHomeContent?, recentSongs: List<SearchSong>, activeAction: String?, loading: Boolean, error: String?,
     onAction: (String) -> Unit, onPlaylist: (NeteasePlaylistSummary) -> Unit, onPlayPlaylist: (NeteasePlaylistSummary) -> Unit,
     onAlbum: (Long, String) -> Unit, onPlayAlbum: (Long) -> Unit, onPodcast: (melox.library.NeteaseHomePodcast) -> Unit, onTool: (String) -> Unit,
-    onDailyHistory: () -> Unit = {}) {
+    onDailyHistory: () -> Unit = {}, localRecommendations: List<melox.music.model.MusicTrack> = emptyList(),
+    onOpenLocalRecommendation: (melox.music.model.MusicTrack) -> Unit = {}, onPlayLocalRecommendation: (melox.music.model.MusicTrack) -> Unit = {}) {
     val reserved = 0
     val currentTrack by AudioPlayer.currentTrack.collectAsState()
     val listState = rememberLazyListState()
@@ -92,6 +93,16 @@ internal fun MeloXDesktopHome(content: NeteaseHomeContent?, recentSongs: List<Se
                             else -> null
                         }
                         DesktopQuickActionCard(action, artwork, heroWidth, activeAction, onAction)
+                    }
+                }
+            }
+            // Android places the on-device algorithm shelf before the orderable NetEase sections.
+            if (localRecommendations.isNotEmpty()) item("local-recommendations") {
+                HomeSection(desktopPlatformString("home-for-you-melox"), desktopPlatformString("home-local-algorithm")) {
+                    DesktopHomePagingShelf(localRecommendations, { it.id.value }, mediaWidth, 24.dp, reserved, "local") { track ->
+                        DesktopHomeMediaCard(track.title, track.artistText, track.artworkUrl, mediaWidth,
+                            "desktop-home-local:${track.id.sourceId.value}/${track.id.value}",
+                            onOpen = { onOpenLocalRecommendation(track) }, onPlay = { onPlayLocalRecommendation(track) })
                     }
                 }
             }
