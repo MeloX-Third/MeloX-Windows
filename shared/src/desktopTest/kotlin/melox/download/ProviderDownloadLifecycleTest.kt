@@ -22,10 +22,13 @@ class ProviderDownloadLifecycleTest {
         var resolutions = 0
         var requests = 0
         var alwaysReject = false
+        var rejectedStatus = 403
+        var refreshes = 0
         val provider = melox.plugin.PluginMusicProvider(manifest) { _, _ ->
             resolutions++
             """{"type":"playable","url":"https://api.example.com/audio/$resolutions","credential":"active","format":"mp3"}"""
         }
+        provider.authorizationRefresh = { refreshes++ }
         val lease = object : melox.plugin.PluginCredentialLease {
             override val source = provider.sourceId
             override val token = "host-secret"
@@ -40,7 +43,7 @@ class ProviderDownloadLifecycleTest {
                         requests++
                         assertEquals("Bearer host-secret", chain.request().header("Authorization"))
                         okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
-                            .code(if (alwaysReject || requests % 2 == 1) 403 else 200).message("fixture")
+                            .code(if (alwaysReject || requests % 2 == 1) rejectedStatus else 200).message("fixture")
                             .body("audio-fixture".toResponseBody()).build()
                     })
             }
@@ -54,15 +57,28 @@ class ProviderDownloadLifecycleTest {
             assertTrue(store.isDownloaded(first.id))
             assertEquals(2, resolutions)
             assertEquals(2, requests)
+            assertEquals(1, refreshes)
             assertEquals("audio-fixture", java.io.File(java.net.URI(store.localPlaybackUri(first.id)!!)).readText())
             alwaysReject = true
+            rejectedStatus = 401
             val second = MusicTrack(MusicResourceId(source, "second"), "Second", emptyList())
             withContext(main) { store.start(second) }
             awaitIdle(store)
             assertFalse(store.isDownloaded(second.id))
             assertEquals(4, resolutions)
             assertEquals(4, requests)
+            assertEquals(2, refreshes)
             assertFalse(directory.listFiles()!!.any { it.extension == "part" })
+
+            alwaysReject = false
+            rejectedStatus = 410
+            val third = MusicTrack(MusicResourceId(source, "third"), "Third", emptyList())
+            withContext(main) { store.start(third) }
+            awaitIdle(store)
+            assertTrue(store.isDownloaded(third.id))
+            assertEquals(6, resolutions)
+            assertEquals(6, requests)
+            assertEquals(2, refreshes)
         } finally { Dispatchers.resetMain(); main.close(); directory.deleteRecursively() }
     }
 

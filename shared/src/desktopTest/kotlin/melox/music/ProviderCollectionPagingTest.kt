@@ -7,14 +7,74 @@ import melox.music.model.MusicResourceId
 import melox.music.model.MusicSource
 import melox.music.model.MusicTrack
 import melox.music.model.ProviderTrackMetadata
+import melox.music.model.SourceId
 import melox.music.provider.PlaylistCapability
 import melox.music.provider.containsNativeTrack
 import melox.music.provider.loadAllPlaylistTracks
+import melox.plugin.PluginCapability
+import melox.plugin.PluginManifest
+import melox.plugin.PluginMusicProvider
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class ProviderCollectionPagingTest {
+    @Test fun pluginMemberMutationsAddressTheOccurrenceReturnedByPaging() = runBlocking<Unit> {
+        val source = requireNotNull(SourceId.parse("plugin:example.members"))
+        val playlist = MusicPlaylistSummary(MusicResourceId(source, "list"), "List", isEditable = true)
+        val members = mutableListOf("first", "second")
+        val track = """{"id":"same-track","title":"Track","artists":[{"name":"Artist"}]}"""
+        val manifest = PluginManifest(source, "Test", "1.0.0", 1, "index.js", setOf(
+            PluginCapability.Playlists, PluginCapability.PlaylistRemoveMember, PluginCapability.PlaylistReorder,
+        ), emptySet())
+        var writes = 0
+        val provider = PluginMusicProvider(manifest) { method, args ->
+            assertEquals("list", args.getString(0))
+            when (method) {
+                "playlistDetail" -> {
+                    val page = args.getInt(1)
+                    val member = members[page - 1]
+                    assertEquals(1, args.getInt(2))
+                    """{"summary":{"id":"list","title":"List","isEditable":true},"tracks":{"page":$page,"pageSize":1,"hasMore":${page < members.size},"total":${members.size},"items":[$track]},"memberIds":["$member"]}"""
+                }
+                "movePlaylistMember" -> {
+                    writes++
+                    assertEquals("second", args.getString(1))
+                    assertEquals("first", args.getString(2))
+                    assertEquals(true, args.getBoolean(3))
+                    members.removeAt(1).also { members.add(0, it) }
+                    "null"
+                }
+                "removePlaylistMember" -> {
+                    writes++
+                    assertEquals("second", args.getString(1))
+                    members.removeAt(0)
+                    "null"
+                }
+                else -> error("Unexpected playlist operation $method")
+            }
+        }
+
+        val before = provider.loadAllPlaylistTracks(playlist, pageSize = 1)
+        assertEquals(listOf("same-track", "same-track"), before.tracks.map { it.id.value })
+        val (first, second) = requireNotNull(before.memberIds)
+        assertFailsWith<IllegalArgumentException> {
+            provider.movePlaylistMember(before.summary.copy(isEditable = false), second, first, before = true)
+        }
+        val foreign = before.summary.copy(id = MusicResourceId(MusicSource.Netease, "list"))
+        assertFailsWith<IllegalArgumentException> { provider.removePlaylistMember(foreign, second) }
+        assertEquals(0, writes)
+
+        provider.movePlaylistMember(before.summary, second, first, before = true)
+        val reordered = provider.loadAllPlaylistTracks(playlist, pageSize = 1)
+        assertEquals(listOf(second, first), reordered.memberIds)
+        provider.removePlaylistMember(reordered.summary, requireNotNull(reordered.memberIds).first())
+        val remaining = provider.loadAllPlaylistTracks(playlist, pageSize = 1)
+        assertEquals(listOf(first), remaining.memberIds)
+        assertEquals("same-track", remaining.tracks.single().id.value)
+        assertEquals(2, writes)
+    }
+
     @Test fun pluginPlaylistPreservesMemberIdsForRepeatedTracksAcrossPages() = runBlocking<Unit> {
         val source = requireNotNull(melox.music.model.SourceId.parse("plugin:example.members"))
         val playlist = MusicPlaylistSummary(MusicResourceId(source, "list"), "List", isEditable = true)
