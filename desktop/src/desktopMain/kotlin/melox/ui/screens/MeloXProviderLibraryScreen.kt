@@ -173,6 +173,7 @@ private fun ProviderLibraryContent(source: SourceId, requestedPage: String?, onL
                         Text(title, fontWeight = FontWeight.Bold, fontSize = if (desktop) 32.sp else 28.sp)
                         Text(sourceLabel, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     }
+                    melox.ui.desktop.DesktopPluginEntries(melox.plugin.PluginUiSlot.Library, owner = source)
                     if (section == "Playlists" && writer != null && loggedIn) TextButton({ createError = null; creating = true }, Modifier.testTag("provider-library-create")) { Text("新建歌单") }
                 }
                 if (source.builtIn == null && pages.size > 1) {
@@ -249,7 +250,8 @@ private fun ProviderLibraryContent(source: SourceId, requestedPage: String?, onL
                 else ProviderCollectionDetail(entry.title, entry.subtitle, entry.artwork, load = {
                     if (entry.album != null) loadProviderAlbumTracks(entry.album)
                     else loadProviderArtistTracks(requireNotNull(entry.artist))
-                }, onBack = { detail = null }, resourceId = entry.album?.id ?: entry.artist?.id)
+                }, onBack = { detail = null }, resourceId = entry.album?.id ?: entry.artist?.id,
+                    extensionSlot = if (entry.album != null) melox.plugin.PluginUiSlot.Album else melox.plugin.PluginUiSlot.Artist)
             }
         }
     }

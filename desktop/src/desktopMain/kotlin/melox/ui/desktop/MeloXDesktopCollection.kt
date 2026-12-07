@@ -89,6 +89,7 @@ internal fun MeloXDesktopCollectionDetail(
     extraContent: (androidx.compose.foundation.lazy.LazyListScope.() -> Unit)? = null,
     tag: String,
     collectionActions: (@Composable ColumnScope.(() -> Unit) -> Unit)? = null,
+    toolbarAccessory: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     var searchOpen by remember(tag) { mutableStateOf(false) }
@@ -104,6 +105,7 @@ internal fun MeloXDesktopCollectionDetail(
                 }
                 Text(title, Modifier.weight(1f).padding(start = 8.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
+                toolbarAccessory?.invoke()
                 if (onFilterChange != null) {
                     if (searchOpen) MeloXGlassTextField(
                         value = filter, onValueChange = onFilterChange,

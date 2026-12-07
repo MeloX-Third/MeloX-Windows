@@ -2,10 +2,13 @@ package melox.ui.desktop
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import melox.layout.meloXDesktopLyricsFontSize
 import melox.music.model.MusicTrack
 import melox.settings.MeloXSettingsRuntime
@@ -26,5 +29,7 @@ internal fun DesktopLyrics(track: MusicTrack, foreground: Color, active: Boolean
             paragraphSpacing = if (compact) 36f else 50f, allowsBlur = !compact)) {
             LyricsPage(track, foreground, interactive = active)
         }
+        if (active) DesktopPluginEntries(melox.plugin.PluginUiSlot.Lyrics,
+            Modifier.align(Alignment.TopEnd).padding(8.dp), resource = track.id)
     }
 }

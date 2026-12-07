@@ -138,7 +138,12 @@ internal fun MeloXDesktopExplore(source: MusicSource, onPlaylist: (NeteasePlayli
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("desktop-explore")) {
             LazyColumn(Modifier.fillMaxSize().desktopPromotedDragScroll(scroll), state = scroll,
                 contentPadding = PaddingValues(horizontal = 34.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(34.dp)) {
-                item("title") { Text(desktopString("ui.navigation.explore"), fontSize = 32.sp, fontWeight = FontWeight.Bold) }
+                item("title") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(desktopString("ui.navigation.explore"), Modifier.weight(1f), fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                        DesktopPluginEntries(melox.plugin.PluginUiSlot.Explore, owner = effectiveSource)
+                    }
+                }
                 if (songs.isNotEmpty()) item("new-songs") {
                     DesktopExploreSection(desktopString("ui.desktop.explore.new_songs")) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

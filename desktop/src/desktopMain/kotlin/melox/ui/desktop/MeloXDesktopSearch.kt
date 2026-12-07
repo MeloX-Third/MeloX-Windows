@@ -69,6 +69,7 @@ internal fun MeloXDesktopSearchScaffold(
     onOpenProviderMedia: (Int) -> Unit = {},
     libraryScopeAvailable: Boolean = true,
     sourcePicker: (@Composable () -> Unit)? = null,
+    extensions: (@Composable () -> Unit)? = null,
 ) {
     CompositionLocalProvider(LocalTextStyle provides androidx.compose.ui.text.TextStyle(fontFamily = MeloXDesktopTextFontFamily,
         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)) {
@@ -80,8 +81,12 @@ internal fun MeloXDesktopSearchScaffold(
                 DesktopSearchScope(libraryScope, onScope, sourceLabel, libraryScopeAvailable)
             }
             HorizontalDivider(thickness = .5.dp)
-            if (sourcePicker != null) {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 34.dp, vertical = 8.dp)) { sourcePicker() }
+            if (sourcePicker != null || extensions != null) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 34.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (sourcePicker != null) Box(Modifier.weight(1f)) { sourcePicker() }
+                    extensions?.invoke()
+                }
                 HorizontalDivider(thickness = .5.dp)
             }
             if (sourceFailures.isNotEmpty()) Text(sourceFailures.joinToString("；"),

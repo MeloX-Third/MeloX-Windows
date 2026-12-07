@@ -29,7 +29,8 @@ import melox.ui.theme.MeloXDesktopTextFontFamily
 /** Desktop collection header/list for provider albums and artists opened from Search. */
 @Composable
 internal fun MeloXDesktopProviderCollection(title: String, subtitle: String, artwork: String?, tracks: List<MusicTrack>,
-    loading: Boolean, error: String?, onBack: () -> Unit, onRetry: () -> Unit) {
+    loading: Boolean, error: String?, onBack: () -> Unit, onRetry: () -> Unit,
+    resource: melox.music.model.MusicResourceId?, extensionSlot: melox.plugin.PluginUiSlot?) {
     val queue by PlaybackCommands.queue.collectAsState()
     val playback by melox.playback.MeloXPlaybackOutput.state.collectAsState()
     val scroll = rememberLazyListState()
@@ -40,11 +41,15 @@ internal fun MeloXDesktopProviderCollection(title: String, subtitle: String, art
             contentPadding = PaddingValues(horizontal = 34.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             item("header") {
                 Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    Row(Modifier.testTag("desktop-provider-collection-back").clip(RoundedCornerShape(5.dp))
-                        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onBack)
-                        .padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        MeloXSymbolIcon(MeloXSymbol.ChevronLeft, size = 12)
-                        Text(desktopString("ui.common.back"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(Modifier.testTag("desktop-provider-collection-back").clip(RoundedCornerShape(5.dp))
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onBack)
+                            .padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            MeloXSymbolIcon(MeloXSymbol.ChevronLeft, size = 12)
+                            Text(desktopString("ui.common.back"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (extensionSlot != null) DesktopPluginEntries(extensionSlot, resource = resource)
                     }
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                         MeloXArtworkImage(artwork, MaterialTheme.colorScheme.surfaceVariant, Modifier.size(220.dp).clip(RoundedCornerShape(10.dp)))

@@ -118,6 +118,7 @@ internal fun MeloXDesktopNowPlaying(track: MusicTrack, onDismiss: () -> Unit, on
                 DesktopIconButton(MeloXSymbol.XMark, "player-collapse", desktopString("ui.common.close"), Color.White, onClick = onDismiss)
             }
             Spacer(Modifier.weight(1f))
+            DesktopPluginEntries(melox.plugin.PluginUiSlot.PlayerPage, Modifier.padding(end = 8.dp), resource = track.id)
             Row(Modifier.height(36.dp).clip(CircleShape).background(Color.White.copy(alpha = .08f))
                 .border(.75.dp, Color.White.copy(alpha = .18f), CircleShape).padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(1.dp)) {

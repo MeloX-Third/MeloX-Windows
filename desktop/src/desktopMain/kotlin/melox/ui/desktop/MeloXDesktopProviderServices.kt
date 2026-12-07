@@ -80,6 +80,7 @@ internal fun MeloXDesktopProviderServices(navState: MeloXNavState, currentSource
             .padding(horizontal = 34.dp, vertical = 28.dp).testTag("desktop-provider-services")) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(desktopPlatformString("services_title"), Modifier.weight(1f), fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                DesktopPluginEntries(melox.plugin.PluginUiSlot.Services, Modifier.padding(end = 10.dp))
                 DesktopSettingsButton(desktopString("ui.common.done"), Modifier.testTag("desktop-services-done")) { navState.goBack() }
             }
             Spacer(Modifier.height(22.dp))

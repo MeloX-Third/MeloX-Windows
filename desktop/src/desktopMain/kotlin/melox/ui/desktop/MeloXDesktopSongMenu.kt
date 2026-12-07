@@ -70,6 +70,7 @@ internal fun MeloXDesktopSongMenu(
     onSelectLyrics: (() -> Unit)? = null,
     previousMemberId: String? = null,
     nextMemberId: String? = null,
+    fromPlayer: Boolean = false,
 ) = key(song) {
     val scope = rememberCoroutineScope()
     val cookie = remember { { NeteaseSessionStore.readCookie() } }
@@ -115,6 +116,12 @@ internal fun MeloXDesktopSongMenu(
     var creating by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
     var wikiOpen by remember { mutableStateOf(false) }
+    val pluginManager = if (track?.id?.sourceId?.builtIn == null && track != null)
+        remember { melox.plugin.DesktopPluginRuntime.manager() } else null
+    val pluginSlot = if (fromPlayer) melox.plugin.PluginUiSlot.PlayerMenu else melox.plugin.PluginUiSlot.SongMenu
+    val pluginEntries = if (pluginManager == null) emptyList() else
+        rememberDesktopPluginEntries(pluginManager, pluginSlot, resource = track?.id)
+    var pluginEntry by remember(pluginSlot) { mutableStateOf<DesktopPluginEntry?>(null) }
     val menuFocus = remember { FocusRequester() }
     val submenuFocus = remember { FocusRequester() }
     LaunchedEffect(menuOpen, addOpen) {
@@ -250,6 +257,13 @@ internal fun MeloXDesktopSongMenu(
             if (onSelectLyrics != null) DesktopSongMenuItem(null, MeloXSymbol.Book, "select-lyrics", label = "选择歌词来源") {
                 onSelectLyrics(); onDismiss()
             }
+            pluginEntries.forEach { target ->
+                DesktopSongMenuItem(null, null, "plugin:${target.entry.id}", !busy, label = target.label) {
+                    addOpen = false
+                    menuOpen = false
+                    pluginEntry = target
+                }
+            }
             DesktopSongMenuItem("ui.song.view_information", MeloXSymbol.Info, "information") {
                 song.neteaseSongId?.let { MeloXCollectionLaunchBus.open(MeloXCollectionTarget.Song(it, song)) }
                     ?: MeloXSearchLaunchBus.postSourceId(song.name, MeloXSearchKind.Songs,
@@ -281,6 +295,10 @@ internal fun MeloXDesktopSongMenu(
                 }
             }
         }
+    }
+    pluginEntry?.let { target ->
+        if (pluginManager != null) melox.ui.screens.PluginContributionDialog(pluginManager, target.state,
+            melox.plugin.PluginUiRequest(target.entry, resource = track?.id), onDismiss)
     }
     if (creating) DesktopPlaylistCreation(
         privateSupported = id != null, busy = busy, error = error,

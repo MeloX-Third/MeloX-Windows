@@ -225,6 +225,9 @@ fun PlaylistDetailScreen(
             onMenuAnchor = { menuAnchor = it },
             status = operation,
             tag = "desktop-playlist-detail",
+            toolbarAccessory = {
+                melox.ui.desktop.DesktopPluginEntries(melox.plugin.PluginUiSlot.Playlist, resource = playlist.providerPlaylist?.id)
+            },
             collectionActions = if (renamer == null && deleter == null) null else { close ->
                 if (renamer != null) DropdownMenuItem(text = { Text("重命名") }, enabled = !busy,
                     modifier = Modifier.testTag("desktop-plugin-playlist-rename"),

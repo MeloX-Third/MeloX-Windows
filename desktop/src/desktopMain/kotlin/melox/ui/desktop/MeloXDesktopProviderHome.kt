@@ -28,10 +28,15 @@ internal fun MeloXDesktopProviderHome(source: SourceId, sourceLabel: String, fee
         .testTag("desktop-provider-home:${source.builtIn?.name ?: source.value}"), state = scroll,
         contentPadding = PaddingValues(start = 34.dp, end = 34.dp, top = 28.dp, bottom = 150.dp),
         verticalArrangement = Arrangement.spacedBy(28.dp)) {
-        item("title") { Column {
-            Text(desktopString("ui.navigation.home"), fontSize = 32.sp, fontWeight = FontWeight.Bold)
-            Text(sourceLabel, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-        } }
+        item("title") {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(desktopString("ui.navigation.home"), fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                    Text(sourceLabel, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                }
+                DesktopPluginEntries(melox.plugin.PluginUiSlot.Home, owner = source)
+            }
+        }
         if (loading && feed == null) item("loading") { CircularProgressIndicator(Modifier.size(22.dp)) }
         if (feed?.recommendedPlaylists?.isNotEmpty() == true) item("playlists") {
             Text(desktopString("ui.home.section.recommended_playlists"), fontSize = 21.sp, fontWeight = FontWeight.Bold)

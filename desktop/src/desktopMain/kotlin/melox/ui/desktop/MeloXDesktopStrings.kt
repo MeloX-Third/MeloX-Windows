@@ -81,6 +81,7 @@ internal fun desktopPlatformString(key: String): String {
             else "No NetEase Cloud Music client sign-in was found. Sign in with the client first."
         "login_choose_profile" -> if (chinese) "发现多个客户端数据目录，请选择后再读取" else "Multiple client profiles were found. Choose one, then import it."
         "services_title" -> if (chinese) "音乐服务" else "Music Services"
+        "plugin_extensions" -> if (chinese) "插件扩展" else "Extensions"
         "tray_title" -> if (chinese) "关闭窗口时隐藏到系统托盘" else "Hide to system tray when closing the window"
         "caption_title" -> if (chinese) "沉浸式标题栏" else "Immersive title bar"
         "caption_hint" -> if (chinese) "窗口按钮融入页面背景，跟随界面和主题变化。" else "Blend window controls into the page background and theme."

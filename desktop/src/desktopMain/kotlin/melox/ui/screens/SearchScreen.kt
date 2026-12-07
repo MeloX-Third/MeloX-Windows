@@ -471,6 +471,7 @@ fun SearchScreen(
                 },
                 libraryScope = libraryScope && effectiveSource.builtIn == MusicSource.Netease,
                 libraryScopeAvailable = effectiveSource.builtIn == MusicSource.Netease,
+                extensions = { melox.ui.desktop.DesktopPluginEntries(melox.plugin.PluginUiSlot.Search, query = query) },
                 sourcePicker = {
                     val choices = melox.music.provider.MusicProviderSelectionStore.visibleSources().map {
                         melox.music.model.SourceId.fromBuiltIn(it) to it.displayName
@@ -627,9 +628,11 @@ fun SearchScreen(
             when (target) {
                 is SearchDetailDestination.Playlist -> PlaylistDetailScreen(MeloXLegacyUiBridge.playlist(target.value), onBack = { selectedProviderPlaylist = null })
                 is SearchDetailDestination.Album -> ProviderCollectionDetail(target.value.title, "", target.value.artworkUrl,
-                    load = { loadProviderAlbumTracks(target.value) }, onBack = { selectedProviderAlbum = null }, resourceId = target.value.id)
+                     load = { loadProviderAlbumTracks(target.value) }, onBack = { selectedProviderAlbum = null }, resourceId = target.value.id,
+                     extensionSlot = melox.plugin.PluginUiSlot.Album)
                 is SearchDetailDestination.Artist -> ProviderCollectionDetail(target.value.name, "", target.value.artworkUrl,
-                    load = { loadProviderArtistTracks(target.value) }, onBack = { selectedProviderArtist = null }, resourceId = target.value.id)
+                     load = { loadProviderArtistTracks(target.value) }, onBack = { selectedProviderArtist = null }, resourceId = target.value.id,
+                     extensionSlot = melox.plugin.PluginUiSlot.Artist)
                 is SearchDetailDestination.Media -> {
                     val item = target.value
                     when (item.kind) {
@@ -1005,6 +1008,7 @@ internal fun ProviderCollectionDetail(
     load: suspend () -> List<MusicTrack>,
     onBack: () -> Unit,
     resourceId: melox.music.model.MusicResourceId? = null,
+    extensionSlot: melox.plugin.PluginUiSlot? = null,
 ) {
     val registry = remember { MeloXMusicProviders.create() }
     val generation by registry.changes.collectAsState()
@@ -1025,7 +1029,8 @@ internal fun ProviderCollectionDetail(
         loading = false
     }
     if (MeloXSettingsRuntime.desktopLayoutEnabled) {
-        melox.ui.desktop.MeloXDesktopProviderCollection(title, subtitle, artwork, tracks, loading, error, onBack, { reload++ })
+        melox.ui.desktop.MeloXDesktopProviderCollection(title, subtitle, artwork, tracks, loading, error, onBack, { reload++ },
+            resourceId, extensionSlot)
         return
     }
     Column(Modifier.fillMaxSize().padding(top = 26.dp)) {

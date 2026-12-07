@@ -79,7 +79,8 @@ fun MeloXSongActionsOverlay(
     if (!visible) return
     if (melox.settings.MeloXSettingsRuntime.desktopLayoutEnabled) {
         melox.ui.desktop.MeloXDesktopSongMenu(song, onDismiss, desktopAnchor, sourcePlaylist,
-            sourceOwnedPlaylistId, sourceProviderPlaylist, onSourcePlaylistChanged, onSelectLyrics = onSelectLyrics)
+            sourceOwnedPlaylistId, sourceProviderPlaylist, onSourcePlaylistChanged, onSelectLyrics = onSelectLyrics,
+            fromPlayer = fromPlayer)
         return
     }
     // A different native identity owns different jobs/state, even when legacy ids collide.

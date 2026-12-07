@@ -183,6 +183,7 @@ private fun DesktopSidebar(selectedTab: AppTab, source: MusicSource, libraryPage
                 DesktopNavigationRow("Explore", "ui.navigation.explore", MeloXSymbol.SquareGrid, selected(AppTab.Explore)) { onSelect(AppTab.Explore, null) }
             if (MeloXSettingsRuntime.podcastsEnabled && selectedId.builtIn == MusicSource.Netease)
                 DesktopNavigationRow("Radio", "ui.navigation.podcasts", MeloXSymbol.Podcast, selected(AppTab.Podcasts)) { onSelect(AppTab.Podcasts, null) }
+            DesktopPluginEntries(melox.plugin.PluginUiSlot.Navigation, Modifier.padding(start = 4.dp, top = 6.dp))
             Text(desktopString("ui.navigation.library"), Modifier.padding(top = 22.dp, start = 4.dp, bottom = 6.dp),
                 color = colors.onSurface.copy(alpha = .4f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             val pages = if (selectedId.builtIn != null) MeloXContentLayout.libraryPages(source) else buildList {
@@ -191,6 +192,9 @@ private fun DesktopSidebar(selectedTab: AppTab, source: MusicSource, libraryPage
                     if (dynamicProvider.supports(melox.music.provider.MusicCapability.Albums)) add("Albums")
                     if (dynamicProvider.supports(melox.music.provider.MusicCapability.Artists)) add("Artists")
                 }
+            }
+            if (pages.isEmpty() && selectedId.builtIn == null) {
+                DesktopPluginEntries(melox.plugin.PluginUiSlot.Library, Modifier.padding(start = 4.dp), owner = selectedId)
             }
             for ((page, label, symbol) in listOf(
                 Triple("Songs", "ui.navigation.library.liked_songs", MeloXSymbol.Heart),
@@ -407,6 +411,8 @@ internal fun DesktopQueueInspector(active: Boolean, prominent: Boolean = false) 
                 }
             }
         }
+        if (active) DesktopPluginEntries(melox.plugin.PluginUiSlot.Queue, Modifier.padding(start = 9.dp, top = 6.dp),
+            resource = queue.songs.getOrNull(queue.index)?.providerTrack?.id)
         Box(Modifier.weight(1f).fillMaxWidth()) {
         androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()
             .then(if (active) Modifier.desktopPromotedDragScroll(list) else Modifier)

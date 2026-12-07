@@ -228,7 +228,8 @@ private fun PluginContributionControl(row: JSONObject, available: Boolean, onLin
                 if (type == "secret") draft = ""
             }) { Text("保存") }
         }
-        "button" -> Button(onClick = { submit(null) }, enabled = enabled) { Text(label) }
+        "button" -> Button(onClick = { submit(null) }, modifier = Modifier.testTag("plugin-control:${row.getString("id")}"),
+            enabled = enabled) { Text(label) }
         "link" -> TextButton(onClick = { onLink(row.getString("target")) }, enabled = enabled) { Text(label) }
         "status" -> {
             Text(label, style = MaterialTheme.typography.labelMedium)
