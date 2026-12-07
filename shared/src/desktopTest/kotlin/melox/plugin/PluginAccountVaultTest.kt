@@ -107,4 +107,31 @@ class PluginAccountVaultTest {
             assertTrue(root.walkTopDown().none { it.isFile })
         } finally { root.deleteRecursively() }
     }
+
+    @Test fun sessionFieldsPersistInTheProtectedRecordAndRequireDeclaredKeys(): Unit {
+        assumeTrue(Platform.isWindows())
+        val root = Files.createTempDirectory("plugin-vault-session").toFile()
+        try {
+            val auth = PluginAuthentication("session", header = "Cookie", prefix = "", domains = setOf("api.example.com"),
+                fields = listOf("token", "uid"), cookieHeader = "token={{token}}; uid={{uid}}",
+                loginDomains = setOf("auth.example.com"), cookieImport = true)
+            val vault = PluginAccountVault(source, root, WindowsDpapi)
+            val account = vault.importSessionAndActivate("Session", mapOf("token" to "tok-123", "uid" to "42"), auth)
+            val lease = assertNotNull(vault.lease())
+            assertEquals(mapOf("token" to "tok-123", "uid" to "42"), lease.fields)
+            assertEquals(auth, lease.policy)
+            assertTrue(lease.isCurrent())
+            val restored = PluginAccountVault(source, root, WindowsDpapi)
+            assertEquals(account, restored.accounts().single())
+            assertEquals(mapOf("token" to "tok-123", "uid" to "42"), restored.lease()?.fields)
+            assertFalse(root.walkTopDown().filter { it.isFile }.any {
+                it.readBytes().toString(Charsets.ISO_8859_1).contains("tok-123")
+            })
+            assertFails { vault.importSession("Unknown", mapOf("other" to "x"), auth) }
+            assertFails { vault.importSession("Empty", mapOf("token" to "", "uid" to ""), auth) }
+            assertFails { vault.importSession("Injection", mapOf("token" to "a;b", "uid" to "42"), auth) }
+            assertEquals(mapOf("MUSIC_U" to "abc123", "__csrf" to "xyz"), PluginAccountVault.parseCookieImport(
+                "foo=bar; MUSIC_U=abc123; __csrf=xyz; evil=1\r\n2", setOf("MUSIC_U", "__csrf")))
+        } finally { root.deleteRecursively() }
+    }
 }

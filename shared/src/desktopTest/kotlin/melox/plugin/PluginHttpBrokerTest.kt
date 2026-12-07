@@ -91,11 +91,11 @@ class PluginHttpBrokerTest {
     @Test fun quotasOversizedBodiesAndRevocationDiscardResponses(): Unit {
         var calls = 0
         PluginHttpBroker(manifest, internalTransport = Interceptor { chain -> calls++; response(chain.request()) }).use { broker ->
-            repeat(8) { broker.request("""{"url":"https://api.example.com"}""") }
+            repeat(16) { broker.request("""{"url":"https://api.example.com"}""") }
             assertFails { broker.request("""{"url":"https://api.example.com"}""") }
-            assertEquals(8, calls)
+            assertEquals(16, calls)
         }
-        PluginHttpBroker(manifest, internalTransport = Interceptor { response(it.request(), body = "x".repeat(65537)) }).use { broker ->
+        PluginHttpBroker(manifest, internalTransport = Interceptor { response(it.request(), body = "x".repeat(96 * 1024 + 1)) }).use { broker ->
             assertFails { broker.request("""{"url":"https://api.example.com"}""") }
         }
         var current = true
@@ -153,5 +153,88 @@ class PluginHttpBrokerTest {
             }
             assertEquals(1, calls)
         } finally { root.deleteRecursively() }
+    }
+
+    @Test fun mediaSuffixesAllowAnonymousStreamsButNeverApiRequests() {
+        val suffixed = manifest.copy(mediaDomainSuffixes = setOf("cdn.example.com"))
+        PluginHttpBroker(suffixed, internalTransport = Interceptor {
+            response(it.request(), body = "audio", headers = arrayOf("Content-Type" to "audio/mpeg"))
+        }).use { broker ->
+            broker.authorizeMediaUrl("https://edge1.cdn.example.com/song.mp3")
+            broker.openMedia("https://edge1.cdn.example.com/song.mp3").use {
+                assertEquals("audio", it.readBytes().toString(Charsets.UTF_8))
+            }
+            assertFailsWith<IllegalArgumentException> {
+                broker.request("""{"url":"https://edge1.cdn.example.com/api"}""")
+            }
+            assertFails { broker.imageBytes("https://edge1.cdn.example.com/cover.png") }
+        }
+    }
+
+    @Test fun sessionCredentialsSignedRequestsAndAccountWritesStayHostSide() {
+        val auth = PluginAuthentication("session", header = "Cookie", prefix = "", domains = setOf("api.example.com"),
+            fields = listOf("token", "uid"), cookieHeader = "token={{token}}; uid={{uid}}")
+        val secured = manifest.copy(authentication = auth)
+        val lease = object : PluginCredentialLease {
+            override val source = secured.sourceId
+            override val token = "session"
+            override val policy = auth
+            override val expiresAt: Long? = null
+            override val fields = mapOf("token" to "tok", "uid" to "42")
+            override fun isCurrent() = true
+        }
+        val requests = mutableListOf<Request>()
+        val transport = Interceptor { chain ->
+            requests += chain.request()
+            response(chain.request(), body = "ok", headers = arrayOf("Content-Type" to "text/plain"))
+        }
+        PluginHttpBroker(secured, credential = lease, internalTransport = transport).use { broker ->
+            val result = JSONObject(broker.request("""{
+                "url":"https://api.example.com/v1/{{var.path}}?ts={{now.epochSeconds}}",
+                "credential":"active","method":"PUT",
+                "headers":{"Content-Type":"application/json"},
+                "body":"{\"sig\":\"{{var.sig}}\",\"token\":\"{{auth.token}}\"}",
+                "bindings":[
+                    {"name":"path","op":"md5_hex","input":"{{auth.uid}}"},
+                    {"name":"sig","op":"sha256_hex","input":"{{auth.token}}"}
+                ],
+                "responseEncoding":"base64"
+            }"""))
+            assertEquals("ok", String(java.util.Base64.getDecoder().decode(result.getString("body"))))
+            assertEquals(1, requests.size)
+            val put = requests.single()
+            assertEquals("PUT", put.method)
+            assertEquals("token=tok; uid=42", put.header("Cookie"))
+            assertEquals("a1d0c6e83f027327d8461063f4ac58a6", put.url.pathSegments.last())
+            assertEquals(10, put.url.queryParameter("ts")?.length)
+            val sent = put.body?.let { body ->
+                okio.Buffer().also { body.writeTo(it) }.readUtf8()
+            }.orEmpty()
+            assertTrue(sent.contains("\"token\":\"tok\""))
+            assertTrue(sent.contains("\"sig\":\"") && sent.length > 40)
+
+            broker.request("""{"url":"https://api.example.com/item","credential":"active","method":"DELETE"}""")
+            assertEquals("DELETE", requests.last().method)
+            assertNull(requests.last().body)
+            assertFails { broker.request("""{"url":"https://api.example.com/item","credential":"active","method":"PATCH"}""") }
+            assertFails { broker.request("""{"url":"https://api.example.com/item","method":"PUT"}""") }
+        }
+    }
+
+    @Test fun rejectsUnsupportedContentTypeJarAndEncoding() {
+        PluginHttpBroker(manifest, internalTransport = Interceptor { response(it.request()) }).use { broker ->
+            assertFailsWith<IllegalArgumentException> {
+                broker.request("""{"url":"https://api.example.com/","method":"POST","headers":{"Content-Type":"multipart/form-data"},"body":"x"}""")
+            }
+            assertFailsWith<IllegalArgumentException> {
+                broker.request("""{"url":"https://api.example.com/","jar":"login"}""")
+            }
+            assertFailsWith<IllegalArgumentException> {
+                broker.request("""{"url":"https://api.example.com/","responseEncoding":"hex"}""")
+            }
+            assertFails {
+                broker.request("""{"url":"https://api.example.com/","bindings":[{"name":"x","op":"unknown"}]}""")
+            }
+        }
     }
 }

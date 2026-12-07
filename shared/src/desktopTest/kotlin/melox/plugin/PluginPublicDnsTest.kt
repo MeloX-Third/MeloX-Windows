@@ -35,4 +35,13 @@ class PluginPublicDnsTest {
         assertEquals(0, calls)
         assertFailsWith<UnknownHostException> { dns.lookup("api.example.com") }
     }
+
+    @Test fun mediaSuffixesAuthorizeExactHostsAndSubdomainsOnly() {
+        val public = InetAddress.getByName("8.8.8.8")
+        val dns = PluginPublicDns(setOf("api.example.com"), setOf("cdn.example.com")) { listOf(public) }
+        assertEquals(listOf(public), dns.lookup("edge1.cdn.example.com"))
+        assertEquals(listOf(public), dns.lookup("cdn.example.com"))
+        assertFailsWith<IllegalArgumentException> { dns.lookup("cdn.example.com.evil.test") }
+        assertFailsWith<IllegalArgumentException> { dns.lookup("other.example.com") }
+    }
 }

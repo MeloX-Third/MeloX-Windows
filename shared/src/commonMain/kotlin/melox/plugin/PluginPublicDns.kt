@@ -7,15 +7,22 @@ import okhttp3.Dns
 /** Return the exact validated answers to the socket layer; validate every lookup and every answer. */
 internal class PluginPublicDns(
     private val domains: Set<String>,
+    private val suffixes: Set<String> = emptySet(),
     private val resolve: (String) -> List<InetAddress> = { InetAddress.getAllByName(it).toList() },
 ) : Dns {
     override fun lookup(hostname: String): List<InetAddress> {
-        require(hostname in domains) { "PERMISSION_DENIED" }
+        require(matches(hostname, domains, suffixes)) { "PERMISSION_DENIED" }
         val addresses = resolve(hostname).toList()
         if (addresses.isEmpty() || addresses.any { !PluginPublicAddresses.accepts(it) }) {
             throw UnknownHostException("PERMISSION_DENIED")
         }
         return addresses
+    }
+
+    companion object {
+        /** Exact API hosts plus the explicitly granted anonymous public-media suffixes. */
+        fun matches(host: String, domains: Set<String>, suffixes: Set<String>): Boolean =
+            host in domains || suffixes.any { suffix -> host == suffix || host.endsWith(".$suffix") }
     }
 }
 

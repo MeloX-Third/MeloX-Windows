@@ -8,5 +8,7 @@ internal interface PluginCredentialLease {
     val token: String
     val policy: PluginAuthentication
     val expiresAt: Long?
+    /** Session-mode fields; empty for token/OAuth credentials. */
+    val fields: Map<String, String> get() = emptyMap()
     fun isCurrent(): Boolean
 }

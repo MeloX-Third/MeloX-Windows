@@ -2,16 +2,19 @@ package melox.plugin
 
 import java.io.Closeable
 import java.net.Proxy
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import okhttp3.Call
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 
 internal class PluginMediaHttpException(val status: Int) : java.io.IOException("PLUGIN_MEDIA_HTTP_$status")
@@ -32,7 +35,7 @@ class PluginHttpBroker internal constructor(
     private val client = OkHttpClient.Builder().proxy(Proxy.NO_PROXY)
         .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
         .callTimeout(5, TimeUnit.SECONDS).connectTimeout(3, TimeUnit.SECONDS).readTimeout(3, TimeUnit.SECONDS)
-        .dns(internalDns ?: PluginPublicDns(manifest.networkDomains)).apply {
+        .dns(internalDns ?: PluginPublicDns(manifest.networkDomains, manifest.mediaDomainSuffixes)).apply {
             // Internal deterministic transport fixtures; production uses the isolated client above.
             internalTransport?.let(::addInterceptor)
             internalTls?.let { (factory, trust) -> sslSocketFactory(factory, trust) }
@@ -40,57 +43,109 @@ class PluginHttpBroker internal constructor(
 
     fun request(json: String): String {
         checkCurrent()
+        require(json.toByteArray(Charsets.UTF_8).size <= 48 * 1024) { "request too large" }
         PluginJson.check(json, 48 * 1024)
         val input = JSONObject(json)
         require(input.opt("url") is String && (!input.has("method") || input.opt("method") is String) &&
-            (!input.has("body") || input.opt("body") is String) &&
-            (!input.has("headers") || input.opt("headers") is JSONObject)) { "invalid HTTP request model" }
-        val wantsCredential = input.has("credential")
-        require(!wantsCredential || input.opt("credential") == "active") { "unknown credential reference" }
-        var url = input.getString("url").toHttpUrl()
+            (!input.has("body") || input.opt("body") is String) && (!input.has("headers") || input.opt("headers") is JSONObject) &&
+            (!input.has("bindings") || input.opt("bindings") is JSONArray) &&
+            (!input.has("responseEncoding") || input.opt("responseEncoding") is String)) { "invalid HTTP request model" }
+        require(!input.has("jar")) { "login jar is not available" }
+        val responseEncoding = input.optString("responseEncoding", "utf8")
+        require(responseEncoding in setOf("utf8", "base64")) { "invalid responseEncoding" }
+        val wantsCredential = if (input.has("credential")) {
+            require(input.opt("credential") == "active") { "unknown credential reference" }
+            true
+        } else false
+        val responseLimit = responseLimit(input)
+        val rawUrl = input.getString("url")
+        val rawAuthority = rawUrl.substringAfter("://", "").substringBefore('/').substringBefore('?').substringBefore('#')
+        require(rawAuthority.isNotEmpty() && !rawAuthority.contains('{') && !rawAuthority.contains('}')) { "invalid URL" }
         var method = input.optString("method", "GET")
-        require(method in setOf("GET", "POST"))
-        val body = input.optString("body", "")
-        require(body.toByteArray(Charsets.UTF_8).size <= 32 * 1024)
-        var headers = input.optJSONObject("headers") ?: JSONObject()
-        require(headers.length() <= 32)
+        val accountWrite = method in setOf("PUT", "DELETE") && wantsCredential &&
+            manifest.authentication?.type in setOf("apiToken", "oauth2Pkce", "session")
+        require(method == "GET" || method == "POST" || accountWrite) { "unsupported HTTP method" }
+        val rawBody = input.optString("body", "")
+        require(rawBody.toByteArray(Charsets.UTF_8).size <= 32 * 1024) { "request body too large" }
+        var rawHeaders = input.optJSONObject("headers") ?: JSONObject()
+        require(rawHeaders.length() <= 32) { "too many request headers" }
+        val rawBindings = input.optJSONArray("bindings")
+
+        val initialPreviewUrl = rawUrl.substringBefore('?').substringBefore('#').toHttpUrl()
+        authorize(initialPreviewUrl)
+        if (wantsCredential) {
+            val auth = manifest.authentication ?: error("credential permission denied")
+            require(auth.type in setOf("apiToken", "oauth2Pkce", "session") && initialPreviewUrl.host in auth.domains) {
+                "PERMISSION_DENIED"
+            }
+        }
+
+        val authFields = if (wantsCredential) activeAuthFields() else null
+        val cryptoContext = PluginBrokerCrypto.Context(
+            nowMillis = System.currentTimeMillis(),
+            authFields = authFields,
+            jarCookies = null,
+            authAllowed = wantsCredential && manifest.authentication?.let { initialPreviewUrl.host in it.domains } == true,
+            jarAllowed = false,
+        )
+        val vars = PluginBrokerCrypto.evaluateBindings(rawBindings, cryptoContext)
+        val (resolvedUrlString, urlUsedSecret) = PluginBrokerCrypto.resolve(rawUrl, cryptoContext, vars)
+        var url = resolvedUrlString.toHttpUrl()
+        require(url.scheme == initialPreviewUrl.scheme && url.host == initialPreviewUrl.host &&
+            url.port == initialPreviewUrl.port && url.username.isEmpty() && url.password.isEmpty()) { "PERMISSION_DENIED" }
+        val (body, bodyUsedSecret) = PluginBrokerCrypto.resolve(rawBody, cryptoContext, vars)
+        require(body.toByteArray(Charsets.UTF_8).size <= 32 * 1024) { "request body too large" }
+        var usedSecret = wantsCredential || urlUsedSecret || bodyUsedSecret || vars.isNotEmpty()
+
+        val resolvedHeadersList = buildList {
+            rawHeaders.keys().forEach { name ->
+                require(rawHeaders.opt(name) is String) { "HTTP header must be a string" }
+                require(name.lowercase(Locale.ROOT) !in forbiddenHeaders && !name.equals("Cookie", ignoreCase = true)) {
+                    "forbidden request header"
+                }
+                val (resolved, headerSecret) = PluginBrokerCrypto.resolve(rawHeaders.getString(name), cryptoContext, vars)
+                if (headerSecret) usedSecret = true
+                require(resolved.length <= 4096 && '\r' !in resolved && '\n' !in resolved) { "request header too large" }
+                add(name to resolved)
+            }
+        }
+        val mediaType = resolveContentType(resolvedHeadersList)
+        var sendHeaders = resolvedHeadersList.filterNot { it.first.equals("Content-Type", ignoreCase = true) }
+
         repeat(4) { redirect ->
             authorize(url)
             checkCurrent()
-            require(requests.incrementAndGet() <= 8) { "plugin request quota exceeded" }
+            require(requests.incrementAndGet() <= MAX_REQUESTS) { "plugin request quota exceeded" }
             val builder = Request.Builder().url(url)
-            headers.keys().forEach { name ->
-                require(headers.opt(name) is String && name.lowercase(java.util.Locale.ROOT) !in forbiddenHeaders)
-                val value = headers.getString(name)
-                require(value.length <= 4096)
-                builder.header(name, value)
-            }
+            sendHeaders.forEach { (name, value) -> builder.header(name, value) }
             if (wantsCredential) {
-                val (name, value) = credentialHeader(url)
+                val (name, value) = credentialHeader(url, cryptoContext, vars)
                 builder.header(name, value)
             }
-            if (method == "POST") builder.post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
+            when (method) {
+                "POST" -> builder.post(body.toRequestBody(mediaType))
+                "PUT" -> builder.put(body.toRequestBody(mediaType))
+                "DELETE" -> {
+                    if (body.isEmpty()) builder.method("DELETE", null)
+                    else builder.method("DELETE", body.toRequestBody(mediaType))
+                }
+            }
             val call = client.newCall(builder.build())
             calls.add(call)
             try {
                 checkCurrent()
                 call.execute().use { response ->
                     if (response.code in setOf(301, 302, 303, 307, 308)) {
-                        require(redirect < 3) { "too many redirects" }
-                        val next = requireNotNull(url.resolve(response.header("Location") ?: error("redirect missing location")))
+                        val canFollow = !accountWrite && !usedSecret && redirect < 3
+                        require(canFollow) { "too many redirects" }
+                        val next = url.resolve(response.header("Location") ?: error("redirect missing location"))
+                            ?: error("invalid redirect")
                         authorize(next)
-                        if (next.host != url.host) headers = JSONObject()
-                        if (response.code == 303 || method == "POST" && response.code in setOf(301, 302)) method = "GET"
+                        if (next.host != url.host) sendHeaders = emptyList()
+                        if (response.code == 303 || (method == "POST" && response.code in setOf(301, 302))) method = "GET"
                         url = next
                     } else {
-                        val bytes = bounded(requireNotNull(response.body), 64 * 1024)
-                        val responseHeaders = JSONObject()
-                        response.headers.names().filterNot { it.equals("set-cookie", true) }.forEach {
-                            responseHeaders.put(it, response.header(it))
-                        }
-                        checkCurrent()
-                        return JSONObject().put("status", response.code).put("headers", responseHeaders)
-                            .put("body", bytes.toString(Charsets.UTF_8)).toString()
+                        return buildResponseJson(response, responseLimit, responseEncoding)
                     }
                 }
             } finally { calls.remove(call) }
@@ -98,12 +153,52 @@ class PluginHttpBroker internal constructor(
         error("too many redirects")
     }
 
-    private fun authorize(url: HttpUrl) {
-        require(url.scheme == "https" && url.port == 443 && url.username.isEmpty() && url.password.isEmpty() &&
-            url.host in manifest.networkDomains && url.toString().length <= 4096) { "PERMISSION_DENIED" }
+    private fun buildResponseJson(response: okhttp3.Response, responseLimit: Int, responseEncoding: String): String {
+        val effectiveLimit = if (responseEncoding == "base64") minOf(responseLimit, 90 * 1024) else responseLimit
+        val rawBytes = bounded(requireNotNull(response.body), effectiveLimit)
+        val bodyText = if (responseEncoding == "base64") java.util.Base64.getEncoder().encodeToString(rawBytes)
+        else rawBytes.toString(Charsets.UTF_8)
+        val responseHeaders = JSONObject()
+        response.headers.names().filterNot { it.equals("set-cookie", ignoreCase = true) }.forEach {
+            responseHeaders.put(it, response.header(it))
+        }
+        checkCurrent()
+        return JSONObject().put("status", response.code).put("headers", responseHeaders)
+            .put("body", bodyText).toString()
     }
 
-    fun authorizeMediaUrl(url: String) = authorize(url.toHttpUrl())
+    private fun activeAuthFields(): Map<String, String> {
+        val auth = manifest.authentication ?: error("credential permission denied")
+        val lease = credential ?: error("LOGIN_REQUIRED")
+        require(lease.policy == auth) { "AUTH_EXPIRED" }
+        val expiresAt = lease.expiresAt
+        check(expiresAt == null || expiresAt > System.currentTimeMillis()) { "AUTH_EXPIRED" }
+        return when (auth.type) {
+            "session" -> lease.fields
+            "apiToken", "oauth2Pkce" -> mapOf("token" to lease.token)
+            else -> error("credential permission denied")
+        }
+    }
+
+    private fun resolveContentType(headers: List<Pair<String, String>>): MediaType {
+        val explicit = headers.lastOrNull { it.first.equals("Content-Type", ignoreCase = true) }?.second
+            ?: return "application/json; charset=utf-8".toMediaType()
+        val base = explicit.substringBefore(';').trim().lowercase(Locale.ROOT)
+        require(base in allowedContentTypes) { "unsupported Content-Type" }
+        return explicit.toMediaType()
+    }
+
+    private fun authorize(url: HttpUrl, allowMediaSuffix: Boolean = false) {
+        val allowed = if (allowMediaSuffix) {
+            PluginPublicDns.matches(url.host, manifest.networkDomains, manifest.mediaDomainSuffixes)
+        } else {
+            url.host in manifest.networkDomains
+        }
+        require(url.scheme == "https" && url.port == 443 && url.username.isEmpty() && url.password.isEmpty() &&
+            allowed && url.toString().length <= 4096) { "PERMISSION_DENIED" }
+    }
+
+    fun authorizeMediaUrl(url: String) = authorize(url.toHttpUrl(), allowMediaSuffix = true)
 
     /** Stream remains owned by this broker until closed; callers never receive a shared client. */
     internal fun openMedia(url: String, headers: Map<String, String> = emptyMap(), activeCredential: Boolean = false): java.io.InputStream {
@@ -119,11 +214,11 @@ class PluginHttpBroker internal constructor(
         rangeOffset: Long? = null, ifRange: String? = null, progressiveDownload: Boolean = true): MediaResponse {
         PluginMediaFormats.check(url)
         val destination = url.toHttpUrl()
-        authorize(destination)
+        authorize(destination, allowMediaSuffix = !activeCredential)
         require(headers.size <= 32)
         val builder = Request.Builder().url(destination)
         headers.forEach { (name, value) ->
-            require(name.lowercase(java.util.Locale.ROOT) !in forbiddenHeaders && value.length <= 4096)
+            require(name.lowercase(Locale.ROOT) !in forbiddenHeaders && value.length <= 4096)
             builder.header(name, value)
         }
         if (progressiveDownload) builder.removeHeader("Range").removeHeader("If-Range").header("Accept-Encoding", "identity")
@@ -199,13 +294,41 @@ class PluginHttpBroker internal constructor(
         }
     }
 
-    private fun credentialHeader(url: HttpUrl): Pair<String, String> {
+    private fun credentialHeader(url: HttpUrl, cryptoContext: PluginBrokerCrypto.Context? = null,
+        vars: Map<String, String> = emptyMap()): Pair<String, String> {
+        checkCurrent()
         val auth = manifest.authentication ?: error("PERMISSION_DENIED")
-        require(auth.type in setOf("apiToken", "oauth2Pkce") && url.host in auth.domains) { "PERMISSION_DENIED" }
+        require(auth.type in setOf("apiToken", "oauth2Pkce", "session") && url.host in auth.domains) { "PERMISSION_DENIED" }
         val lease = credential ?: error("LOGIN_REQUIRED")
         require(lease.policy == auth) { "AUTH_EXPIRED" }
         val expiresAt = lease.expiresAt
-        check(lease.isCurrent() && (expiresAt == null || expiresAt > System.currentTimeMillis())) { "AUTH_EXPIRED" }
+        check(expiresAt == null || expiresAt > System.currentTimeMillis()) { "AUTH_EXPIRED" }
+        if (auth.type == "session") {
+            auth.cookieHeader?.let { template ->
+                val fieldResolved = template.replace(Regex("\\{\\{([A-Za-z0-9_.-]{1,64})\\}\\}")) { match ->
+                    lease.fields[match.groupValues[1]] ?: ""
+                }
+                val context = cryptoContext ?: PluginBrokerCrypto.Context(
+                    nowMillis = System.currentTimeMillis(),
+                    authFields = lease.fields,
+                    jarCookies = null,
+                    authAllowed = true,
+                    jarAllowed = false,
+                )
+                val finalCookie = PluginBrokerCrypto.resolve(fieldResolved, context, vars).first
+                    .split(';')
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() && !it.endsWith("=") }
+                    .joinToString("; ")
+                require(finalCookie.none { it in "\r\n" }) { "invalid cookie header" }
+                return "Cookie" to finalCookie
+            }
+            val firstField = auth.fields.firstOrNull()?.let { lease.fields[it] } ?: error("AUTH_EXPIRED")
+            return auth.header to (auth.prefix + firstField)
+        }
+        if (auth.header.equals("Cookie", ignoreCase = true)) {
+            require(lease.token.none { it in ";,\\\"" }) { "invalid cookie token" }
+        }
         return auth.header to (auth.prefix + lease.token)
     }
 
@@ -219,7 +342,7 @@ class PluginHttpBroker internal constructor(
         try {
             checkCurrent()
             return call.execute().use { response ->
-                require(response.code == 200 && response.header("Content-Type")?.substringBefore(';')?.lowercase(java.util.Locale.ROOT) in
+                require(response.code == 200 && response.header("Content-Type")?.substringBefore(';')?.lowercase(Locale.ROOT) in
                     setOf("image/png", "image/jpeg", "image/webp")) { "unsupported artwork response" }
                 bounded(requireNotNull(response.body), 2 * 1024 * 1024)
             }
@@ -272,7 +395,16 @@ class PluginHttpBroker internal constructor(
     }
 
     private companion object {
+        const val MAX_REQUESTS = 16
         const val MAX_MEDIA_BYTES = 512L * 1024 * 1024
+        val allowedContentTypes = setOf("application/json", "application/x-www-form-urlencoded", "text/plain")
         val forbiddenHeaders = setOf("host", "connection", "content-length", "transfer-encoding", "proxy-authorization", "proxy-connection", "upgrade")
+
+        fun responseLimit(input: JSONObject): Int {
+            if (!input.has("maxResponseBytes")) return 64 * 1024
+            val bytes = input.get("maxResponseBytes")
+            require(bytes is Int && bytes in 1..96 * 1024) { "invalid HTTP response limit" }
+            return bytes
+        }
     }
 }
