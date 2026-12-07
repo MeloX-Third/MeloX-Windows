@@ -118,6 +118,7 @@
 | 插件会话凭证与签名请求 | IMPLEMENTED | `47f2ef1` 迁移 session 认证字段与 DPAPI 保存、Cookie 模板、`{{auth}}`/`{{now}}`/`{{var}}` 绑定，md5/sha1/sha256/djb2/AES-128-ECB/URL/JSON 变换，PUT/DELETE 账号写、16 次调用配额、96 KiB 响应、base64 响应、媒体域名后缀 DNS/授权与匿名流；插件专项 35 suites / 106 tests 通过。`3a0b1c3` 桌面管理界面支持 session 字段/Cookie 导入并展示完整权限；`host.auth` 交互登录、登录 cookie jar 和 LAN NAS 授权仍待迁移 |
 | 插件词级歌词映射 | IMPLEMENTED | `2282dc2` 将协议 `syllables` 映射为 `LyricSyllable`，按是否有逐字数据设置 `Precise`/`LineSynchronized` 与 `WordSynchronized`，校验每行 512、总计 8000、逐字起点和结束边界、未同步歌词禁止逐字。插件专项 35 suites / 107 tests 通过，桌面逐字视觉验收待补 |
 | 插件解析媒体域名 | IMPLEMENTED | `5816a69` 在播放和下载解析入口接受已声明的匿名 HTTPS 媒体域名后缀。账号凭据仍限定在精确授权域名，解析结果禁止自定义 Cookie 请求头。全量回归覆盖插件专项 35 suites / 108 tests，真实账号传输待验收 |
+| 插件声明式页面运行 | PARTIAL | `81ce657` 接通插件管理中的扩展、详情和服务入口。生产 Windows AppContainer fixture 验证 `uiPage`、`uiAction`、资源归属和停用门控，生命周期专项验证账号切换后丢弃旧实例返回。插件专项 109 项通过，桌面 13 项通过、6 项条件跳过，JAR 成功。其余页面入口及实际窗口输入待验收 |
 | 共享歌词翻译与重叠行 | IMPLEMENTED | `585dd55` 对齐 `ab348115` / `70f69074` 的共享逻辑。逐行及逐声部筛选译文，保留 TTML 声明语言，按 YRC/LRC 原文时间轴对齐网易译文，并按主唱逐字区间计算重叠行高亮。全量回归覆盖歌词专项 16 suites / 66 tests，桌面视觉及 Android 页面验收待补 |
 | 动态媒体生产入口 | PARTIAL | `634c025` 下载身份与完整索引；`1df68a6` 动态播放解析、本地下载优先及来源变更拒绝，18 项播放专项通过；`94cfbf5` 桌面列表/收藏/菜单/音质动态身份接线，桌面测试和 JAR 通过；`9349aac` 推荐生产候选白名单；`31e9a3e` 动态歌曲 JSON 解析边界。实际插件运行时/受控传输、歌词身份和其余页面待迁移 |
 | Provider 下载任务恢复基础 | PARTIAL | `38910c1` 任务存储、PluginJson/PluginErrors；`bba0598` 生产恢复、手动重试、临时文件提交、HTTP 取消与等待所有者清理；`d40efe5` 桌面任务入口。下载专项 12 项通过，桌面 10 通过/6 条件跳过、JAR 成功。账号系统及受控插件媒体传输仍待完成；Android Provider 下载只提供重试/取消，暂停继续属于独立网易下载路径 |
