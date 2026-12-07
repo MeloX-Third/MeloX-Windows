@@ -215,15 +215,29 @@ class ResolvedRequest(
             }
             check(providers.generation == generation && providers[source] === provider) { "CANCELLED" }
             when (updated) {
-                is PlaybackResolution.Playable -> melox.plugin.PluginPlaybackInputs.MediaRequest(updated.url, updated.requestHeaders, updated.expiresAtEpochMs, updated.pluginMediaAccess)
+                is PlaybackResolution.Playable -> {
+                    check(updated.indexedLocalTrackId == null) { "INVALID_ARGUMENT" }
+                    melox.plugin.PluginPlaybackInputs.MediaRequest(updated.url, updated.requestHeaders, updated.expiresAtEpochMs, updated.pluginMediaAccess)
+                }
                 is PlaybackResolution.Preview -> melox.plugin.PluginPlaybackInputs.MediaRequest(updated.url, emptyMap(), null)
                 else -> throw IOException("Music source audio unavailable after refresh")
             }
         }
         return when (resolution) {
-            is PlaybackResolution.Playable -> ResolvedRequest(melox.plugin.PluginPlaybackInputs.register(
-                plugin, providers, generation, resolution.url, resolution.requestHeaders, resolution.expiresAtEpochMs, refresh, resolution.pluginMediaAccess),
-                expiresAtEpochMs = resolution.expiresAtEpochMs)
+            is PlaybackResolution.Playable -> {
+                val indexedId = resolution.indexedLocalTrackId
+                if (indexedId == null) ResolvedRequest(melox.plugin.PluginPlaybackInputs.register(
+                    plugin, providers, generation, resolution.url, resolution.requestHeaders, resolution.expiresAtEpochMs, refresh, resolution.pluginMediaAccess),
+                    expiresAtEpochMs = resolution.expiresAtEpochMs)
+                else {
+                    check(indexedId == value) { "PERMISSION_DENIED" }
+                    val current = { providers.generation == generation && providers[source] === plugin }
+                    ResolvedRequest(melox.plugin.PluginPlaybackInputs.register(null, current) {
+                        val file = plugin.localPlaybackFile?.invoke(indexedId) ?: throw IOException("本地文件不存在或无法读取")
+                        file.inputStream()
+                    })
+                }
+            }
             is PlaybackResolution.Preview -> ResolvedRequest(melox.plugin.PluginPlaybackInputs.register(
                 plugin, providers, generation, resolution.url, emptyMap(), null, refresh))
             else -> throw IOException("Music source audio unavailable: ${resolution.javaClass.simpleName}")

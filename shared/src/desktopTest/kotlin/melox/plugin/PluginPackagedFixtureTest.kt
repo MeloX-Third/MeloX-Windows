@@ -7,10 +7,16 @@ import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.runBlocking
+import melox.music.model.AudioQualityTier
 import melox.music.model.MusicResourceId
 import melox.music.model.SourceId
 import melox.music.provider.MusicProviderRegistry
+import melox.platform.getPreferences
 import melox.platform.WindowsDpapi
+import melox.playback.NeteasePlaybackResolver
+import melox.playback.ProviderPlaybackResolver
+import melox.provider.local.LocalMusicRepository
+import melox.provider.local.LocalTrackRecord
 import kotlin.test.*
 import okhttp3.Interceptor
 import okhttp3.Protocol
@@ -64,15 +70,7 @@ class PluginPackagedFixtureTest {
                 }
             }
         }.toByteArray()
-        val entries = requireNotNull(System.getProperty("melox.test.workerClasspath")).split(File.pathSeparator).map(::File)
-        val jars = entries.filter { it.isFile && (it.name.startsWith("kotlin-stdlib") || it.name.startsWith("json-") || it.name.startsWith("javet")) }
-        val runtimeHome = File(System.getProperty("melox.test.workerJavaHome", System.getProperty("java.home")))
-        val packagedApp = System.getProperty("melox.test.workerAppDirectory")?.let(::File)
-        val workerClasspath = if (packagedApp == null) jars + File("build/classes/kotlin/desktop/main").absoluteFile
-            else packagedApp.listFiles().orEmpty().filter { it.isFile && it.extension == "jar" }.also {
-                assertTrue(it.isNotEmpty(), "Packaged app must contain application JARs")
-            }
-        val launcher = WindowsPluginWorkerBundle.prepare(File(root, "bundle"), runtimeHome, workerClasspath)
+        val launcher = fixtureLauncher(root)
         val registry = MusicProviderRegistry(listOf(melox.provider.local.LocalProvider()))
         val vault = PluginAccountVault(source, storageRoot, WindowsDpapi)
         val factory = PluginProcessProviderFactory { plugin, _ ->
@@ -120,5 +118,81 @@ class PluginPackagedFixtureTest {
             assertNull(registry[source])
             assertFailsWith<IllegalStateException> { manager.uiPage(signedOut, request) }
         } finally { manager.close(); storageRoot.deleteRecursively(); root.deleteRecursively() }
+    }
+
+    @Test fun localMediaWorkerResolvesAnIndexedTrackWithoutReceivingItsPath() = runBlocking<Unit> {
+        org.junit.Assume.assumeTrue(com.sun.jna.Platform.isWindows())
+        val suffix = UUID.randomUUID().toString().take(8)
+        val root = File("build/pf-$suffix").absoluteFile
+        val launcher = fixtureLauncher(root)
+        val prefs = getPreferences("melox_test_local_plugin_$suffix")
+        val repository = LocalMusicRepository(prefs)
+        val file = File(root, "fixture.wav").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val id = "a".repeat(24)
+        repository.replaceTracks(listOf(LocalTrackRecord(id, file.toURI().toString(), file.name,
+            "Indexed song", "Fixture artist", "Fixture album", 1000, "audio/wav", file.length(), file.lastModified())))
+        val manifest = JSONObject().put("id", "example.localfixture").put("name", "Local fixture").put("version", "1.0.0")
+            .put("apiVersion", 1).put("entry", "index.js").put("networkDomains", emptyList<String>())
+            .put("capabilities", listOf("localMedia", "search", "playback", "favorites"))
+        val script = """
+            globalThis.meloxPlugin = {
+              search: async (query, page, pageSize, host) => {
+                if (query === 'denied') await host.localMedia.setFavorite('$id', true);
+                const result = await host.localMedia.search(query, page, pageSize);
+                if (JSON.stringify(result).includes('file:')) throw {code:'PLUGIN_ERROR'};
+                return result;
+              },
+              isFavorite: (track, host) => host.localMedia.isFavorite(track.id),
+              setFavorite: (track, favorite, host) => host.localMedia.setFavorite(track.id, favorite),
+              resolvePlayback: track => ({type:'localTrack', id:track.title === 'Mismatch' ? '${"b".repeat(24)}' : track.id})
+            };
+        """.trimIndent()
+        val archive = ByteArrayOutputStream().apply {
+            ZipOutputStream(this).use { zip ->
+                for ((name, text) in mapOf("manifest.json" to manifest.toString(), "index.js" to script)) {
+                    zip.putNextEntry(ZipEntry(name))
+                    zip.write(text.toByteArray())
+                    zip.closeEntry()
+                }
+            }
+        }.toByteArray()
+        val registry = MusicProviderRegistry(listOf(melox.provider.local.LocalProvider()))
+        val factory = PluginProcessProviderFactory { plugin, _ ->
+            PluginProcessRuntime(plugin, launcher, { token, current ->
+                PluginHostCalls(token, PluginHttpBroker(plugin.manifest, current), PluginStorage(plugin.manifest.sourceId, null, root), current)
+            }, localMedia = PluginLocalMedia(repository))
+        }
+        val manager = PluginManager(PluginPackageStore(File(root, "store")), registry, factory)
+        try {
+            val source = manager.install(archive).sourceId
+            manager.enable(source)
+            val provider = assertIs<PluginMusicProvider>(registry[source])
+            val track = provider.searchSongs("Indexed", 1, 20).items.single()
+            assertEquals(MusicResourceId(source, id), track.id)
+            assertFalse(provider.isFavorite(track))
+            assertEquals("PERMISSION_DENIED", assertFails { provider.searchSongs("denied", 1, 20) }.message)
+            provider.setFavorite(track, true)
+            assertTrue(provider.isFavorite(track))
+            assertEquals("PERMISSION_DENIED", assertFails { provider.resolvePlayback(track.copy(title = "Mismatch"), AudioQualityTier.Standard) }.message)
+            val resolver = ProviderPlaybackResolver(NeteasePlaybackResolver(cookieProvider = { "" }, localSourceProvider = { null }),
+                registry, localSourceProvider = { null })
+            val request = resolver.resolveProviderRequest(ProviderPlaybackResolver.uriForTrack(track, AudioQualityTier.Standard))
+            assertTrue(PluginPlaybackInputs.isPrivate(request.uri))
+            assertContentEquals(byteArrayOf(1, 2, 3), PluginPlaybackInputs.open(request.uri).use { it.readBytes() })
+            manager.disable(source)
+            assertFailsWith<IllegalStateException> { PluginPlaybackInputs.open(request.uri) }
+        } finally { manager.close(); prefs.clear(); root.deleteRecursively() }
+    }
+
+    private fun fixtureLauncher(root: File): PluginWorkerLauncher {
+        val entries = requireNotNull(System.getProperty("melox.test.workerClasspath")).split(File.pathSeparator).map(::File)
+        val jars = entries.filter { it.isFile && (it.name.startsWith("kotlin-stdlib") || it.name.startsWith("json-") || it.name.startsWith("javet")) }
+        val runtimeHome = File(System.getProperty("melox.test.workerJavaHome", System.getProperty("java.home")))
+        val packagedApp = System.getProperty("melox.test.workerAppDirectory")?.let(::File)
+        val workerClasspath = if (packagedApp == null) jars + File("build/classes/kotlin/desktop/main").absoluteFile
+            else packagedApp.listFiles().orEmpty().filter { it.isFile && it.extension == "jar" }.also {
+                assertTrue(it.isNotEmpty(), "Packaged app must contain application JARs")
+            }
+        return WindowsPluginWorkerBundle.prepare(File(root, "bundle"), runtimeHome, workerClasspath)
     }
 }

@@ -40,10 +40,15 @@ internal class PluginProcessRuntime(
     private val current: () -> Boolean = { true },
     private val context: ((String) -> PluginInvocationContext)? = null,
     private val diagnostic: (String, String, Long) -> Unit = { _, _, _ -> },
+    private val localMedia: PluginLocalMedia? = null,
 ) : Closeable {
     private val closed = AtomicBoolean()
     private val active = AtomicReference<Closeable?>()
     private val busy = AtomicBoolean()
+
+    internal fun localPlaybackFile(id: String): java.io.File? =
+        if (!closed.get() && current() && PluginCapability.LocalMedia in plugin.manifest.capabilities)
+            localMedia?.playbackFile(id) else null
 
     suspend fun invoke(method: String, args: JSONArray): String = invokeWithResult(method, args).json
 
@@ -67,6 +72,9 @@ internal class PluginProcessRuntime(
             PluginJson.check(request, PluginIpcFrames.MAX_START_BYTES)
             val process = launcher.start()
             val calls = try { (selected?.hostCalls ?: hostCalls)(token, valid) } catch (failure: Throwable) { process.close(); throw failure }
+            if (PluginCapability.LocalMedia in plugin.manifest.capabilities) {
+                calls.localMedia = localMedia?.hostCalls(method, args, valid)
+            }
             val owner = Closeable { try { process.close() } finally { calls.close() } }
             active.set(owner)
             val executor = Executors.newSingleThreadExecutor { task -> Thread(task, "plugin-invocation-ipc").apply { isDaemon = true } }

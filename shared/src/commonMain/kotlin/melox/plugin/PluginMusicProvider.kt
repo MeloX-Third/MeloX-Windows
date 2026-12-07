@@ -21,6 +21,7 @@ class PluginMusicProvider(val manifest: PluginManifest, private val runtime: Plu
     PlaylistRenameCapability, PlaylistDeleteCapability, PlaylistRemoveMemberCapability, PlaylistReorderCapability {
     internal var mediaAccess: (() -> PluginMediaAccess)? = null
     internal var uiActionInvoker: (suspend (String, JSONArray) -> PluginInvocationResult)? = null
+    internal var localPlaybackFile: ((String) -> java.io.File?)? = null
     /** Set by the desktop runtime; guarantees the next worker invocation force-refreshes OAuth. */
     @Volatile internal var authorizationRefresh: (() -> Unit)? = null
     internal fun requestAuthorizationRefresh() { authorizationRefresh?.invoke() }
@@ -205,6 +206,14 @@ class PluginMusicProvider(val manifest: PluginManifest, private val runtime: Plu
         val capturedAccess = if (!external) mediaAccess?.let { runCatching(it).getOrNull() } else null
         val value = JSONObject(call(capability, method, trackJson(track), wire(quality.name)))
         return when (value.getString("type")) {
+            "localTrack" -> {
+                require(method == "resolvePlayback" && !external && PluginCapability.LocalMedia in manifest.capabilities &&
+                    value.getString("id") == track.id.value) { "PERMISSION_DENIED" }
+                val file = localPlaybackFile?.invoke(track.id.value)
+                    ?: return PlaybackResolution.Unavailable("本地文件不存在或无法读取")
+                PlaybackResolution.Playable(file.path, requestedQuality = quality, format = file.extension.lowercase(),
+                    indexedLocalTrackId = track.id.value)
+            }
             "playable" -> {
                 val url = value.getString("url")
                 val hasCredentialRef = value.has("credential")

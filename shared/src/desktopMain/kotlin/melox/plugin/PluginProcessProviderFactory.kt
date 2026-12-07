@@ -22,6 +22,7 @@ internal class PluginProcessProviderFactory(
             require(plugin.manifest.capabilities.all { capability -> methods.containsAll(capability.methods) }) { "INVALID_PLUGIN" }
             val provider = PluginMusicProvider(plugin.manifest, PluginInvoker(runtime::invoke))
             provider.uiActionInvoker = runtime::invokeWithResult
+            provider.localPlaybackFile = runtime::localPlaybackFile
             provider.authorizationRefresh = { refreshRequested.set(true) }
             mediaAccess?.let { capture -> provider.mediaAccess = { capture(plugin) } }
             return PluginManager.LoadedProvider(provider, runtime)

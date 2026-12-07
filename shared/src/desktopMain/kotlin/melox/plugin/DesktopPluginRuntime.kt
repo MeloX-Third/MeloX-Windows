@@ -35,7 +35,8 @@ object DesktopPluginRuntime {
             val accounts = PluginAccountInvocation(plugin.manifest, PluginAccountVault(plugin.manifest.sourceId), dataRoot)
             PluginProcessRuntime(plugin, launcher, { _, _ -> error("missing account invocation context") },
                 context = { method -> accounts.capture(method, consumeForcedRefresh()) },
-                diagnostic = PluginDiagnostics(plugin.manifest.sourceId)::record)
+                diagnostic = PluginDiagnostics(plugin.manifest.sourceId)::record,
+                localMedia = if (PluginCapability.LocalMedia in plugin.manifest.capabilities) PluginLocalMedia() else null)
         }, cancelAuthorization = { source -> oauth.cancel(source) },
             readPersistentDiagnostics = { PluginDiagnostics(it).lines() },
             erasePersistentDiagnostics = { PluginDiagnostics(it).clear() })

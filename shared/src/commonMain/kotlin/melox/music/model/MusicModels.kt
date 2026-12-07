@@ -258,6 +258,7 @@ sealed interface PlaybackResolution {
         val format: String? = null,
         val expiresAtEpochMs: Long? = null,
         val pluginMediaAccess: melox.plugin.PluginMediaAccess? = null,
+        internal val indexedLocalTrackId: String? = null,
     ) : PlaybackResolution
 
     data class Preview(

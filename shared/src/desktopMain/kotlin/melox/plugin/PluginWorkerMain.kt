@@ -79,6 +79,17 @@ internal object PluginWorkerMain {
               signIn:value => callHost({operation:'lan.signIn',value}),
               signOut:() => callHost({operation:'lan.signOut'})
             }),
+            localMedia:Object.freeze({
+              search:(query,page,pageSize) => callHost({operation:'localMedia.search',query,page,pageSize}),
+              lyrics:id => callHost({operation:'localMedia.lyrics',id}),
+              isFavorite:id => callHost({operation:'localMedia.isFavorite',id}),
+              setFavorite:(id,favorite) => callHost({operation:'localMedia.setFavorite',id,favorite}),
+              playlist:() => callHost({operation:'localMedia.playlist'}),
+              albums:() => callHost({operation:'localMedia.albums'}),
+              artists:() => callHost({operation:'localMedia.artists'}),
+              scan:() => callHost({operation:'localMedia.scan'}),
+              recognize:id => callHost({operation:'localMedia.recognize',id})
+            }),
             storage:Object.freeze({
               get:key => callHost({operation:'storage.get',key}),
               set:(key,value) => callHost({operation:'storage.set',key,value}),

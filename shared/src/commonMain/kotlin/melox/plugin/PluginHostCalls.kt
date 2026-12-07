@@ -14,6 +14,7 @@ internal class PluginHostCalls(
     private val authentication: ((String, JSONObject) -> Any)? = null,
     private val lan: ((String, JSONObject) -> Any)? = null,
 ) : Closeable {
+    internal var localMedia: ((String, JSONObject) -> Any)? = null
     private val closed = AtomicBoolean()
     private val seen = mutableSetOf<Int>()
     private var count = 0
@@ -46,7 +47,9 @@ internal class PluginHostCalls(
                     require(input.opt("key") is String && (operation != "storage.set" || input.opt("value") is String))
                     storage.execute(operation, input.getString("key"), if (operation == "storage.set") input.getString("value") else null)
                 }
-                else -> error("UNSUPPORTED_OPERATION")
+                else -> if (operation.startsWith("localMedia."))
+                    (localMedia ?: error("PERMISSION_DENIED"))(operation, input)
+                else error("UNSUPPORTED_OPERATION")
             }
             check(!closed.get() && current()) { "CANCELLED" }
             JSONObject().put("ok", true).put("value", value).toString()
