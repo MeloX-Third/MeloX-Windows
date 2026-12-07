@@ -27,6 +27,11 @@ enum class MusicCapability {
     Library,
     Playlists,
     PlaylistWrite,
+    PlaylistCreate,
+    PlaylistRename,
+    PlaylistDelete,
+    PlaylistRemoveMember,
+    PlaylistReorder,
     Albums,
     Artists,
     Favorites,
@@ -153,10 +158,30 @@ interface PlaylistWriteCapability {
     )
 }
 
-/** Optional full playlist mutation surface for providers with native sync APIs. */
-interface PlaylistSyncCapability {
+/** Optional creation of a playlist in the current account. */
+interface PlaylistCreateCapability {
     suspend fun createPlaylist(name: String): MusicPlaylistSummary
+}
+
+/** Optional renaming of an editable playlist. */
+interface PlaylistRenameCapability {
     suspend fun renamePlaylist(playlist: MusicPlaylistSummary, name: String)
+}
+
+interface PlaylistRemoveMemberCapability {
+    suspend fun removePlaylistMember(playlist: MusicPlaylistSummary, memberId: String)
+}
+
+interface PlaylistReorderCapability {
+    suspend fun movePlaylistMember(playlist: MusicPlaylistSummary, memberId: String, anchorId: String, before: Boolean)
+}
+
+interface PlaylistDeleteCapability {
+    suspend fun deletePlaylist(playlist: MusicPlaylistSummary)
+}
+
+/** Optional full playlist mutation surface for providers with native sync APIs. */
+interface PlaylistSyncCapability : PlaylistCreateCapability, PlaylistRenameCapability {
     suspend fun removeTrackFromPlaylist(track: MusicTrack, playlist: MusicPlaylistSummary)
     suspend fun reorderPlaylistTrack(playlist: MusicPlaylistSummary, track: MusicTrack, newIndex: Int)
 
@@ -286,12 +311,24 @@ class DynamicMusicProviders {
     private fun validate(provider: MusicProvider) {
         val id = provider.sourceId
         require(id.value.startsWith("plugin:") && id.builtIn == null) { "dynamic provider needs a plugin source id" }
-        require(MusicCapability.Search !in provider.capabilities || provider is SearchCapability) { "missing search capability" }
-        require(MusicCapability.Playback !in provider.capabilities || provider is PlaybackCapability) { "missing playback capability" }
-        require(MusicCapability.Lyrics !in provider.capabilities || provider is LyricsCapability) { "missing lyrics capability" }
-        require(MusicCapability.Resolver !in provider.capabilities || provider is FallbackPlaybackCapability) { "missing resolver capability" }
-        require(MusicCapability.Authentication !in provider.capabilities || provider is AuthenticationCapability) { "missing authentication capability" }
-        require(MusicCapability.Download !in provider.capabilities || provider is DownloadCapability) { "missing download capability" }
+        for (capability in provider.capabilities) {
+            val implemented = when (capability) {
+                MusicCapability.Search -> provider is SearchCapability
+                MusicCapability.Playback -> provider is PlaybackCapability
+                MusicCapability.Lyrics -> provider is LyricsCapability
+                MusicCapability.Resolver -> provider is FallbackPlaybackCapability
+                MusicCapability.PlaylistWrite -> provider is PlaylistWriteCapability
+                MusicCapability.PlaylistCreate -> provider is PlaylistCreateCapability
+                MusicCapability.PlaylistRename -> provider is PlaylistRenameCapability
+                MusicCapability.PlaylistDelete -> provider is PlaylistDeleteCapability
+                MusicCapability.PlaylistRemoveMember -> provider is PlaylistRemoveMemberCapability
+                MusicCapability.PlaylistReorder -> provider is PlaylistReorderCapability
+                MusicCapability.Authentication -> provider is AuthenticationCapability
+                MusicCapability.Download -> provider is DownloadCapability
+                else -> true
+            }
+            require(implemented) { "missing $capability capability" }
+        }
     }
 
     private fun changed() {

@@ -38,7 +38,11 @@ object PluginResultValidator {
             } ?: error("invalid quality") else null
             MusicTrack(id, title, artists, album, url(item, "artworkUrl") ?: album?.artworkUrl,
                 optionalInteger(item, "durationMs", 0..86_400_000)?.toLong(), availability,
-                bestQuality = quality, bestBitrate = optionalInteger(item, "bestBitrate", 1..Int.MAX_VALUE))
+                bestQuality = quality, bestBitrate = optionalInteger(item, "bestBitrate", 1..Int.MAX_VALUE),
+                albumTrackId = resource(source, item, "albumTrackId")?.value,
+                isrc = if (item.has("isrc")) text(item, "isrc", 12).also {
+                    require(melox.music.model.TrackIsrc.isValid(it)) { "invalid isrc" }
+                } else null)
         }
         return SearchPage(tracks, page, size, result.getBoolean("hasMore"))
     }

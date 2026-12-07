@@ -1,5 +1,6 @@
 package melox.plugin
 
+import melox.music.model.TrackIsrc
 import org.json.JSONObject
 
 /** API v1 structural boundary. Optional present fields must keep their declared type. */
@@ -8,19 +9,39 @@ internal object PluginWireContract {
         PluginJson.check(raw)
         when (method) {
             "isFavorite" -> { require(raw.trim() in setOf("true", "false")); return }
-            "setFavorite" -> { require(raw.trim() == "null"); return }
+            "setFavorite", "addTrackToPlaylist", "renamePlaylist", "deletePlaylist", "removePlaylistMember", "movePlaylistMember" -> {
+                require(raw.trim() == "null"); return
+            }
             "accountSummary" -> if (raw.trim() == "null") return
         }
         val v = JSONObject(raw)
         when (method) {
             "search", "rankingTracks" -> page(v, ::track)
-            "playlists", "searchPlaylists", "userPlaylists" -> page(v, ::playlist)
+            "playlists", "searchPlaylists", "userPlaylists", "writablePlaylists" -> page(v, ::playlist)
             "searchAlbums", "savedAlbums" -> page(v, ::album)
             "searchArtists", "followedArtists" -> page(v, ::artist)
             "rankings" -> page(v, ::ranking)
-            "playlistDetail" -> { playlist(v.getJSONObject("summary")); page(v.getJSONObject("tracks"), ::track) }
+            "playlistDetail" -> {
+                playlist(v.getJSONObject("summary"))
+                val tracks = v.getJSONObject("tracks")
+                page(tracks, ::track)
+                optional(v, "memberIds") { key ->
+                    val members = v.getJSONArray(key)
+                    require(members.length() == tracks.getJSONArray("items").length()) { "playlist member count mismatch" }
+                    val seen = hashSetOf<String>()
+                    for (index in 0 until members.length()) {
+                        val member = members.opt(index) as? String ?: error("invalid playlist member ID")
+                        require(member.isNotBlank() && member.toByteArray(Charsets.UTF_8).size <= 4096 && seen.add(member)) {
+                            "invalid or duplicate playlist member ID"
+                        }
+                    }
+                }
+            }
             "albumDetail" -> { album(v.getJSONObject("summary")); page(v.getJSONObject("tracks"), ::track) }
             "artistDetail" -> { artist(v.getJSONObject("summary")); page(v.getJSONObject("tracks"), ::track) }
+            "uiPage" -> { PluginUiContract.page(v); optional(v, "tracks") { array(v, it, 0, 30, ::track) } }
+            "uiAction" -> PluginUiContract.action(v)
+            "createPlaylist" -> playlist(v)
             "homeFeed" -> {
                 array(v, "recommendedPlaylists", 0, 100, ::playlist)
                 array(v, "newSongs", 0, 100, ::track)
@@ -43,6 +64,16 @@ internal object PluginWireContract {
                     text(line, "text", 4096, blank = true)
                     optional(line, "durationMs") { number(line, it, 0, 86_400_000) }
                     listOf("translation", "romanization").forEach { key -> optional(line, key) { text(line, it, 4096, blank = true) } }
+                    optional(line, "syllables") { key ->
+                        val syllables = line.getJSONArray(key)
+                        require(syllables.length() <= 512) { "too many syllables" }
+                        for (index in 0 until syllables.length()) {
+                            val syllable = syllables.getJSONObject(index)
+                            text(syllable, "text", 4096, blank = true)
+                            number(syllable, "startTimeMs", 0, 86_400_000)
+                            number(syllable, "endTimeMs", 1, 86_400_000)
+                        }
+                    }
                 }
             }
             else -> error("unsupported plugin contract method")
@@ -56,6 +87,8 @@ internal object PluginWireContract {
             optional(a, "id") { key -> id(a, key) }; image(a)
         }
         image(v)
+        optional(v, "albumTrackId") { id(v, it) }
+        optional(v, "isrc") { require(v.opt(it) is String && TrackIsrc.isValid(v.getString(it))) }
         optional(v, "durationMs") { number(v, it, 0, 86_400_000) }
         optional(v, "availability") { enum(v, it, setOf("unknown", "playable", "previewOnly", "loginRequired", "subscriptionRequired", "regionRestricted", "copyrightRestricted", "unavailable")) }
         optional(v, "bestQuality") { enum(v, it, qualities) }
@@ -67,6 +100,7 @@ internal object PluginWireContract {
         listOf("creatorName", "description").forEach { key -> optional(v, key) { text(v, it, 4096) } }
         optional(v, "trackCount") { number(v, it, 0, Int.MAX_VALUE.toLong()) }
         optional(v, "playCount") { number(v, it) }
+        optional(v, "isEditable") { boolean(v, it) }
     }
     private fun album(v: JSONObject) {
         id(v); text(v, "title", 4096); image(v)
@@ -113,6 +147,7 @@ internal object PluginWireContract {
                 optional(v, "durationMs") { number(v, it, 1, 86_400_000) }
                 PluginMediaFormats.check(url, drm = v.has("drm") || v.has("licenseUrl"))
             }
+            "localTrack" -> id(v, "id")
             "loginRequired", "subscriptionRequired", "regionRestricted", "copyrightRestricted" -> Unit
             "unavailable" -> optional(v, "reason") { text(v, it, 512, blank = true) }
             else -> error("invalid resolution type")

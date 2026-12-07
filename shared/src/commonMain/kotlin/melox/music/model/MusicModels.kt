@@ -168,6 +168,9 @@ data class MusicTrack(
     /** Search/catalog hints, never a claim about the resolved stream or account entitlement. */
     val bestQuality: AudioQualityTier? = null,
     val bestBitrate: Int? = null,
+    /** Optional source-local identifier for the track within its album. */
+    val albumTrackId: String? = null,
+    val isrc: String? = null,
 ) {
     val artistText: String
         get() = artists.joinToString(" / ") { it.name }.ifBlank { "未知歌手" }
@@ -182,6 +185,7 @@ data class MusicPlaylistSummary(
     val description: String? = null,
     val trackCount: Int? = null,
     val playCount: Long? = null,
+    val isEditable: Boolean? = null,
 )
 
 data class MusicPlaylistDetail(
@@ -189,6 +193,8 @@ data class MusicPlaylistDetail(
     val tracks: List<MusicTrack>,
     val total: Long? = null,
     val hasMore: Boolean? = null,
+    /** Optional source-local member IDs in the same order as tracks. */
+    val memberIds: List<String>? = null,
 )
 
 /** A ranking is intentionally not modelled as a playlist: some services expose different semantics. */

@@ -8,8 +8,8 @@ class PluginWireContractTest {
     private fun objectOf(raw: String) = JSONObject(raw)
     private fun cases(): Map<String, Any> {
         val artistRef = objectOf("""{"id":"artist","name":"Artist"}""")
-        val track = objectOf("""{"id":"track","title":"Title","artists":[{"id":"artist","name":"Artist"}],"album":{"id":"album","name":"Album","artworkUrl":"https://example.com/a.png"},"artworkUrl":"https://example.com/t.png","durationMs":120000,"availability":"playable","bestQuality":"lossless","bestBitrate":1000000}""")
-        val playlist = objectOf("""{"id":"playlist","title":"Playlist","artworkUrl":"https://example.com/p.png","creatorName":"Creator","description":"Description","trackCount":1,"playCount":3}""")
+        val track = objectOf("""{"id":"track","title":"Title","artists":[{"id":"artist","name":"Artist"}],"album":{"id":"album","name":"Album","artworkUrl":"https://example.com/a.png"},"artworkUrl":"https://example.com/t.png","albumTrackId":"album-track","isrc":"USRC17607839","durationMs":120000,"availability":"playable","bestQuality":"lossless","bestBitrate":1000000}""")
+        val playlist = objectOf("""{"id":"playlist","title":"Playlist","artworkUrl":"https://example.com/p.png","creatorName":"Creator","description":"Description","trackCount":1,"playCount":3,"isEditable":true}""")
         val album = objectOf("""{"id":"album","title":"Album","artworkUrl":"https://example.com/a.png","trackCount":1,"releaseDate":"2026-11-05"}""").put("artists", JSONArray().put(artistRef))
         val artist = objectOf("""{"id":"artist","name":"Artist","artworkUrl":"https://example.com/r.png","description":"Description","songCount":1,"albumCount":1}""")
         val ranking = objectOf("""{"id":"ranking","title":"Ranking","subtitle":"Subtitle","artworkUrl":"https://example.com/r.png"}""")
@@ -18,19 +18,26 @@ class PluginWireContractTest {
         fun page(model: JSONObject) = JSONObject().put("items", JSONArray().put(model)).put("page", 1).put("pageSize", 10).put("total", 1).put("hasMore", false)
         return buildMap {
             listOf("search", "rankingTracks").forEach { put(it, page(track)) }
-            listOf("playlists", "searchPlaylists", "userPlaylists").forEach { put(it, page(playlist)) }
+            listOf("playlists", "searchPlaylists", "userPlaylists", "writablePlaylists").forEach { put(it, page(playlist)) }
             listOf("searchAlbums", "savedAlbums").forEach { put(it, page(album)) }
             listOf("searchArtists", "followedArtists").forEach { put(it, page(artist)) }
             put("rankings", page(ranking))
             listOf("playlistDetail" to playlist, "albumDetail" to album, "artistDetail" to artist).forEach { (method, model) ->
                 put(method, JSONObject().put("summary", model).put("tracks", page(track)))
             }
+            (get("playlistDetail") as JSONObject).put("memberIds", JSONArray().put("member"))
             put("homeFeed", JSONObject().put("recommendedPlaylists", JSONArray().put(playlist)).put("newSongs", JSONArray().put(track)).put("rankings", JSONArray().put(ranking)))
+            put("uiPage", objectOf("""{"title":"Plugin","template":"settings","controls":[{"id":"toggle","type":"toggle","label":"Toggle","value":true}],"tracks":[]}"""))
+            put("uiAction", objectOf("""{"message":"Saved","refresh":true}"""))
+            put("createPlaylist", playlist)
             put("accountSummary", account)
             put("authenticationStatus", JSONObject().put("type", "signedIn").put("account", account))
             listOf("resolvePlayback", "resolveDownload", "resolveFallback").forEach { put(it, playback) }
-            put("lyrics", objectOf("""{"isUnsynchronized":false,"lines":[{"timeMs":0,"durationMs":1000,"text":"Text","translation":"Translation","romanization":"Romanization"}]}"""))
+            put("lyrics", objectOf("""{"isUnsynchronized":false,"lines":[{"timeMs":0,"durationMs":1000,"text":"Text","translation":"Translation","romanization":"Romanization","syllables":[{"text":"Text","startTimeMs":0,"endTimeMs":500}]}]}"""))
             put("isFavorite", true); put("setFavorite", JSONObject.NULL)
+            listOf("addTrackToPlaylist", "renamePlaylist", "deletePlaylist", "removePlaylistMember", "movePlaylistMember").forEach {
+                put(it, JSONObject.NULL)
+            }
         }
     }
 
@@ -69,6 +76,8 @@ class PluginWireContractTest {
         assertFails { PluginWireContract.check("resolvePlayback", JSONObject(media.toString()).put("drm", false).toString()) }
         assertFails { PluginWireContract.check("resolvePlayback", JSONObject(media.toString()).put("headers", JSONObject().put("X-Test", "bad\r\nvalue")).toString()) }
         PluginWireContract.check("accountSummary", "null")
+        PluginWireContract.check("resolvePlayback", """{"type":"localTrack","id":"local"}""")
+        assertFails { PluginWireContract.check("resolvePlayback", """{"type":"localTrack"}""") }
         assertFails { PluginWireContract.check("unknown", "{}") }
     }
 

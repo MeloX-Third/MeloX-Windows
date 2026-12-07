@@ -15,19 +15,27 @@ class PluginMusicProvider(val manifest: PluginManifest, private val runtime: Plu
     MusicProvider, SearchCapability, CatalogSearchCapability, PlaylistCapability, AlbumCapability,
     ArtistCapability, RankingCatalogCapability, HomeFeedCapability, UserLibraryCapability, LibraryCollectionCapability,
     FavoriteCapability, FavoriteStateCapability, AuthenticationCapability, PlaybackCapability, DownloadCapability,
-    FallbackPlaybackCapability, LyricsCapability {
+    FallbackPlaybackCapability, LyricsCapability, PlaylistWriteCapability, PlaylistCreateCapability,
+    PlaylistRenameCapability, PlaylistDeleteCapability, PlaylistRemoveMemberCapability, PlaylistReorderCapability {
     internal var mediaAccess: (() -> PluginMediaAccess)? = null
     /** Set by the desktop runtime; guarantees the next worker invocation force-refreshes OAuth. */
     @Volatile internal var authorizationRefresh: (() -> Unit)? = null
     internal fun requestAuthorizationRefresh() { authorizationRefresh?.invoke() }
     override val sourceId = manifest.sourceId
     override val displayName = manifest.name
-    override val capabilities = manifest.capabilities.mapTo(mutableSetOf()) {
+    override val capabilities = manifest.capabilities.mapNotNullTo(mutableSetOf()) {
         when (it) {
+            PluginCapability.UserInterface, PluginCapability.LocalMedia -> null
             PluginCapability.Search -> MusicCapability.Search
             PluginCapability.Playback -> MusicCapability.Playback
             PluginCapability.Lyrics -> MusicCapability.Lyrics
             PluginCapability.Playlists -> MusicCapability.Playlists
+            PluginCapability.PlaylistWrite -> MusicCapability.PlaylistWrite
+            PluginCapability.PlaylistCreate -> MusicCapability.PlaylistCreate
+            PluginCapability.PlaylistRename -> MusicCapability.PlaylistRename
+            PluginCapability.PlaylistDelete -> MusicCapability.PlaylistDelete
+            PluginCapability.PlaylistRemoveMember -> MusicCapability.PlaylistRemoveMember
+            PluginCapability.PlaylistReorder -> MusicCapability.PlaylistReorder
             PluginCapability.Albums -> MusicCapability.Albums
             PluginCapability.Artists -> MusicCapability.Artists
             PluginCapability.Rankings -> MusicCapability.Rankings
@@ -54,6 +62,45 @@ class PluginMusicProvider(val manifest: PluginManifest, private val runtime: Plu
         catalog(PluginCapability.Search, "search", query, page, pageSize), page, pageSize)
     suspend fun playlists(page: Int = 1, pageSize: Int = 30) = codec.page(
         catalog(PluginCapability.Playlists, "playlists", null, page, pageSize), page, pageSize, codec::playlist)
+    override suspend fun writablePlaylists(page: Int, pageSize: Int) = codec.page(
+        catalog(PluginCapability.PlaylistWrite, "writablePlaylists", null, page, pageSize), page, pageSize) {
+        codec.playlist(it).copy(isEditable = true)
+    }
+    override suspend fun addTrackToPlaylist(track: MusicTrack, playlist: MusicPlaylistSummary) {
+        checkTrack(track); checkWritable(playlist)
+        require(track.id.value.toByteArray(Charsets.UTF_8).size <= 4096) { "resource id too large" }
+        call(PluginCapability.PlaylistWrite, "addTrackToPlaylist", trackJson(track), playlist.id.value)
+    }
+    override suspend fun createPlaylist(name: String): MusicPlaylistSummary {
+        require(name.isNotBlank() && name.codePointCount(0, name.length) <= 4096) { "invalid playlist name" }
+        return codec.playlist(JSONObject(call(PluginCapability.PlaylistCreate, "createPlaylist", name)))
+            .copy(isEditable = true)
+    }
+    override suspend fun renamePlaylist(playlist: MusicPlaylistSummary, name: String) {
+        checkWritable(playlist)
+        require(name.isNotBlank() && name.codePointCount(0, name.length) <= 4096) { "invalid playlist name" }
+        call(PluginCapability.PlaylistRename, "renamePlaylist", playlist.id.value, name)
+    }
+    override suspend fun deletePlaylist(playlist: MusicPlaylistSummary) {
+        checkWritable(playlist)
+        call(PluginCapability.PlaylistDelete, "deletePlaylist", playlist.id.value)
+    }
+    override suspend fun removePlaylistMember(playlist: MusicPlaylistSummary, memberId: String) {
+        checkWritable(playlist)
+        require(memberId.isNotBlank() && memberId.toByteArray(Charsets.UTF_8).size <= 4096) { "invalid member id" }
+        call(PluginCapability.PlaylistRemoveMember, "removePlaylistMember", playlist.id.value, memberId)
+    }
+    override suspend fun movePlaylistMember(playlist: MusicPlaylistSummary, memberId: String, anchorId: String, before: Boolean) {
+        checkWritable(playlist)
+        require(memberId != anchorId && listOf(memberId, anchorId).all {
+            it.isNotBlank() && it.toByteArray(Charsets.UTF_8).size <= 4096
+        }) { "invalid playlist member or anchor ID" }
+        call(PluginCapability.PlaylistReorder, "movePlaylistMember", playlist.id.value, memberId, anchorId, before)
+    }
+    private fun checkWritable(playlist: MusicPlaylistSummary) {
+        require(playlist.id.sourceId == sourceId && playlist.isEditable == true) { "playlist is not writable for this source" }
+        require(playlist.id.value.toByteArray(Charsets.UTF_8).size <= 4096) { "playlist id too large" }
+    }
     override suspend fun searchPlaylists(query: String, page: Int, pageSize: Int) = codec.page(
         catalog(PluginCapability.Playlists, "searchPlaylists", query, page, pageSize), page, pageSize, codec::playlist)
     override suspend fun searchAlbums(query: String, page: Int, pageSize: Int) = codec.page(
@@ -71,7 +118,10 @@ class PluginMusicProvider(val manifest: PluginManifest, private val runtime: Plu
         val value = detail(PluginCapability.Playlists, "playlistDetail", playlist.id, page, pageSize)
         val summary = codec.playlist(value.getJSONObject("summary")); require(summary.id == playlist.id)
         val tracks = codec.tracks(value.getJSONObject("tracks"), page, pageSize)
-        return MusicPlaylistDetail(summary, tracks.items, tracks.total, tracks.hasMore)
+        val memberIds = value.optJSONArray("memberIds")?.let { members ->
+            (0 until members.length()).map { index -> members.getString(index) }
+        }
+        return MusicPlaylistDetail(summary, tracks.items, tracks.total, tracks.hasMore, memberIds)
     }
     override suspend fun albumDetail(album: MusicAlbumSummary, page: Int, pageSize: Int): MusicAlbumDetail {
         val value = detail(PluginCapability.Albums, "albumDetail", album.id, page, pageSize)
@@ -192,6 +242,8 @@ class PluginMusicProvider(val manifest: PluginManifest, private val runtime: Plu
             JSONObject().put("name", artist.name).apply { artist.id?.takeIf { it.sourceId == sourceId }?.let { put("id", it.value) } }
         })).apply {
             track.durationMs?.let { put("durationMs", it) }
+            if (track.id.sourceId == sourceId) track.albumTrackId?.let { put("albumTrackId", it) }
+            track.isrc?.takeIf(melox.music.model.TrackIsrc::isValid)?.let { put("isrc", it) }
             track.album?.let { album -> put("album", JSONObject().put("name", album.name).apply {
                 album.id?.takeIf { it.sourceId == sourceId }?.let { put("id", it.value) }
             }) }
