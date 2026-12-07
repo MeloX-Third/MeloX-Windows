@@ -26,7 +26,7 @@
 
 最新增量：Windows AppContainer 受限启动器（`9cc247c`）、真实 JVM/V8 与宿主存储 IPC（`6a9b8a6`、`fc90f7e`）、OS 权限探针（`c5cc0bd`）、Provider 工厂（`81c307c`）和原子 RX bundle 部署（`643f3c7`）已完成专项验证。覆盖至 `643f3c7` 的完整回归共享 618 项通过，桌面 13 项通过／6 条件跳过，JAR 成功（证据 `f85dfc1`）。账号调用上下文（`d406f84`）、调用前 OAuth 刷新（`1b02dee`）、生产初始化（`39bcfaf`）和桌面插件管理/账号弹窗（`25fd768`）随后通过相关专项/桌面回归；真实窗口操作与公网 OAuth 仍待验收。当前补启动帧兼容性、媒体账号租约与重解析，继续剩余桌面审计；全量迁移仍未完成。
 
-- Windows 仓库：`D:\MeloX-Windows`，工作分支浅克隆；Windows 基线当前为 `1008685`，与 Android 历史不共享 Git ancestry。
+- Windows 仓库：`D:\MeloX-Windows`，工作分支浅克隆；Windows 本地基线当前为 `2282dc2`（未推送），与 Android 历史不共享 Git ancestry。
 - 默认电脑布局已改为新安装/无设置时启用；显式存量偏好保持原值。
 - 已迁移并通过 `:shared:compileKotlinDesktop`：循环模式持久化/恢复、上一首/下一首 300ms 防抖。
 - 上述既有工作区改动是用户工作成果，后续保留。
@@ -104,7 +104,8 @@
 | 动态 Provider 注册与搜索 | PARTIAL | `64ab50f` 注册表生命周期、`33c0a90` 共享动态注册及 SourceId 搜索分发、`c5e059d` 来源选择与聚合白名单持久化、`1d3d5d1` 桌面聚合查询及推荐候选收集校验；完整回归共享层 511 项通过、桌面 10 通过/6 条件跳过、JAR 成功。实际插件加载、动态来源管理控件、播放/下载解析及手机 UI 仍待迁移 |
 | 动态来源打包运行时 fixture | IMPLEMENTED | `dafce70` 用生产 `WindowsPluginWorkerBundle`+AppContainer 启动，安装打包 `manifest.json`/`index.js` 归档并经 `PluginManager.install/enable` 触发真实 JVM/V8 搜索；插件专项 34 suites / 98 tests 通过。仅覆盖匿名 search，账号/凭据/受控传输仍未覆盖 |
 | 插件清单与协议对齐 5b60a408 | IMPLEMENTED | `1008685` 对齐 `70f69074`：新增 ui/localMedia/playlistWrite/Create/Rename/Delete/RemoveMember/Reorder 能力，`contributions`/`PluginUiContract`、session 认证、LAN cookie/token、`mediaDomainSuffixes`、`albumTrackId`/`isrc`、`isEditable`/`memberIds`、词级歌词与 `localTrack` 结构校验；歌单写入接口与 `PlaylistWriteCapability` 接线。插件专项 34 suites / 98 tests 通过；本地媒体、LAN 和 UI 页面执行仍未迁移 |
-| 插件会话凭证与签名请求 | IMPLEMENTED | `47f2ef1` 迁移 session 认证字段与 DPAPI 保存、Cookie 模板、`{{auth}}`/`{{now}}`/`{{var}}` 绑定，md5/sha1/sha256/djb2/AES-128-ECB/URL/JSON 变换，PUT/DELETE 账号写、16 次调用配额、96 KiB 响应、base64 响应、媒体域名后缀 DNS/授权与匿名流；插件专项 35 suites / 106 tests 通过。`host.auth` 交互登录、登录 cookie jar 和 LAN NAS 授权仍待迁移 |
+| 插件会话凭证与签名请求 | IMPLEMENTED | `47f2ef1` 迁移 session 认证字段与 DPAPI 保存、Cookie 模板、`{{auth}}`/`{{now}}`/`{{var}}` 绑定，md5/sha1/sha256/djb2/AES-128-ECB/URL/JSON 变换，PUT/DELETE 账号写、16 次调用配额、96 KiB 响应、base64 响应、媒体域名后缀 DNS/授权与匿名流；插件专项 35 suites / 106 tests 通过。`3a0b1c3` 桌面管理界面支持 session 字段/Cookie 导入并展示完整权限；`host.auth` 交互登录、登录 cookie jar 和 LAN NAS 授权仍待迁移 |
+| 插件词级歌词映射 | IMPLEMENTED | `2282dc2` 将协议 `syllables` 映射为 `LyricSyllable`，按是否有逐字数据设置 `Precise`/`LineSynchronized` 与 `WordSynchronized`，校验每行 512、总计 8000、逐字起点和结束边界、未同步歌词禁止逐字；插件专项 35 suites / 107 tests 通过。歌词翻译/对唱合并和桌面逐字视觉验收待补 |
 | 动态媒体生产入口 | PARTIAL | `634c025` 下载身份与完整索引；`1df68a6` 动态播放解析、本地下载优先及来源变更拒绝，18 项播放专项通过；`94cfbf5` 桌面列表/收藏/菜单/音质动态身份接线，桌面测试和 JAR 通过；`9349aac` 推荐生产候选白名单；`31e9a3e` 动态歌曲 JSON 解析边界。实际插件运行时/受控传输、歌词身份和其余页面待迁移 |
 | Provider 下载任务恢复基础 | PARTIAL | `38910c1` 任务存储、PluginJson/PluginErrors；`bba0598` 生产恢复、手动重试、临时文件提交、HTTP 取消与等待所有者清理；`d40efe5` 桌面任务入口。下载专项 12 项通过，桌面 10 通过/6 条件跳过、JAR 成功。账号系统及受控插件媒体传输仍待完成；Android Provider 下载只提供重试/取消，暂停继续属于独立网易下载路径 |
 | 当前回归待查 | OPEN | 最新完整命令覆盖 `5be06e0`：共享层 592 项通过、0 跳过，桌面 13 通过/6 条件跳过，JAR 成功（3 分 2 秒）。覆盖推荐池/首页种子、动态首页/排行榜、音乐库及专辑/歌手分页、探索来源接线。先前 AutoMix 连续交接输出数失败未复现，尚未定位偶发原因，保留待查 |
@@ -133,4 +134,6 @@
 - 初版：锁定 Android 最新提交 `edc829e` 和独立 Desktop UI 真源；纠正旧计划仍以 0.6.5 为活跃 Android 基线的问题。
 - 原子提交约定已落地：计划 `4bb6237`、默认桌面布局 `30f35c9`、循环模式持久化 `9df75fe`、切歌防抖 `12cc1bb`、AutoMix 状态原子更新 `a812694`。原合并播放提交已拆分为两项独立提交。
 - 基线更新至 `5b60a408`：相对 `37e352d` 170 个提交、254 个文件；`70f69074..5b60a408` 仅 README。新增插件会话认证/签名请求、歌单写入、声明式 UI、本地媒体、LAN token、媒体域名后缀、词级歌词与播放/下载修复纳入缺口登记。
-- `dafce70` 新增生产打包运行时 fixture；`1008685` 将清单、能力、UI 契约和 wire 校验对齐新基线，插件专项 34 suites / 98 tests 通过。\n- `47f2ef1` 接通 session 凭证、签名绑定、账号写请求、媒体域名后缀和受限大响应，插件专项 35 suites / 106 tests 通过；交互登录与 LAN 仍待迁移。
+- `dafce70` 新增生产打包运行时 fixture；`1008685` 将清单、能力、UI 契约和 wire 校验对齐新基线，插件专项 34 suites / 98 tests 通过。
+- `47f2ef1` 接通 session 凭证、签名绑定、账号写请求、媒体域名后缀和受限大响应，插件专项 35 suites / 106 tests 通过；`3a0b1c3` 桌面管理界面支持 session 字段/Cookie 导入和完整权限展示，交互登录与 LAN 仍待迁移。
+- `2282dc2` 映射插件词级歌词并校验逐字边界，插件专项 35 suites / 107 tests 通过。
