@@ -103,7 +103,8 @@
 | 存储设置下载控制 | IMPLEMENTED | `69a36ca` 增加暂停/继续/取消和暂停任务展示；暂停专项两项及桌面编译通过，真实传输/指针回放待验收 |
 | 动态 Provider 注册与搜索 | PARTIAL | `64ab50f` 注册表生命周期、`33c0a90` 共享动态注册及 SourceId 搜索分发、`c5e059d` 来源选择与聚合白名单持久化、`1d3d5d1` 桌面聚合查询及推荐候选收集校验；完整回归共享层 511 项通过、桌面 10 通过/6 条件跳过、JAR 成功。实际插件加载、动态来源管理控件、播放/下载解析及手机 UI 仍待迁移 |
 | 动态来源打包运行时 fixture | IMPLEMENTED | `dafce70` 用生产 `WindowsPluginWorkerBundle`+AppContainer 启动，安装打包 `manifest.json`/`index.js` 归档并经 `PluginManager.install/enable` 触发真实 JVM/V8 搜索；插件专项 34 suites / 98 tests 通过。仅覆盖匿名 search，账号/凭据/受控传输仍未覆盖 |
-| 插件清单与协议对齐 5b60a408 | IMPLEMENTED | `1008685` 对齐 `70f69074`：新增 ui/localMedia/playlistWrite/Create/Rename/Delete/RemoveMember/Reorder 能力，`contributions`/`PluginUiContract`、session 认证、LAN cookie/token、`mediaDomainSuffixes`、`albumTrackId`/`isrc`、`isEditable`/`memberIds`、词级歌词与 `localTrack` 结构校验；歌单写入接口与 `PlaylistWriteCapability` 接线。插件专项 34 suites / 98 tests 通过；会话注入、签名请求、本地媒体和 UI 页面执行仍未迁移 |
+| 插件清单与协议对齐 5b60a408 | IMPLEMENTED | `1008685` 对齐 `70f69074`：新增 ui/localMedia/playlistWrite/Create/Rename/Delete/RemoveMember/Reorder 能力，`contributions`/`PluginUiContract`、session 认证、LAN cookie/token、`mediaDomainSuffixes`、`albumTrackId`/`isrc`、`isEditable`/`memberIds`、词级歌词与 `localTrack` 结构校验；歌单写入接口与 `PlaylistWriteCapability` 接线。插件专项 34 suites / 98 tests 通过；本地媒体、LAN 和 UI 页面执行仍未迁移 |
+| 插件会话凭证与签名请求 | IMPLEMENTED | `47f2ef1` 迁移 session 认证字段与 DPAPI 保存、Cookie 模板、`{{auth}}`/`{{now}}`/`{{var}}` 绑定，md5/sha1/sha256/djb2/AES-128-ECB/URL/JSON 变换，PUT/DELETE 账号写、16 次调用配额、96 KiB 响应、base64 响应、媒体域名后缀 DNS/授权与匿名流；插件专项 35 suites / 106 tests 通过。`host.auth` 交互登录、登录 cookie jar 和 LAN NAS 授权仍待迁移 |
 | 动态媒体生产入口 | PARTIAL | `634c025` 下载身份与完整索引；`1df68a6` 动态播放解析、本地下载优先及来源变更拒绝，18 项播放专项通过；`94cfbf5` 桌面列表/收藏/菜单/音质动态身份接线，桌面测试和 JAR 通过；`9349aac` 推荐生产候选白名单；`31e9a3e` 动态歌曲 JSON 解析边界。实际插件运行时/受控传输、歌词身份和其余页面待迁移 |
 | Provider 下载任务恢复基础 | PARTIAL | `38910c1` 任务存储、PluginJson/PluginErrors；`bba0598` 生产恢复、手动重试、临时文件提交、HTTP 取消与等待所有者清理；`d40efe5` 桌面任务入口。下载专项 12 项通过，桌面 10 通过/6 条件跳过、JAR 成功。账号系统及受控插件媒体传输仍待完成；Android Provider 下载只提供重试/取消，暂停继续属于独立网易下载路径 |
 | 当前回归待查 | OPEN | 最新完整命令覆盖 `5be06e0`：共享层 592 项通过、0 跳过，桌面 13 通过/6 条件跳过，JAR 成功（3 分 2 秒）。覆盖推荐池/首页种子、动态首页/排行榜、音乐库及专辑/歌手分页、探索来源接线。先前 AutoMix 连续交接输出数失败未复现，尚未定位偶发原因，保留待查 |
@@ -132,4 +133,4 @@
 - 初版：锁定 Android 最新提交 `edc829e` 和独立 Desktop UI 真源；纠正旧计划仍以 0.6.5 为活跃 Android 基线的问题。
 - 原子提交约定已落地：计划 `4bb6237`、默认桌面布局 `30f35c9`、循环模式持久化 `9df75fe`、切歌防抖 `12cc1bb`、AutoMix 状态原子更新 `a812694`。原合并播放提交已拆分为两项独立提交。
 - 基线更新至 `5b60a408`：相对 `37e352d` 170 个提交、254 个文件；`70f69074..5b60a408` 仅 README。新增插件会话认证/签名请求、歌单写入、声明式 UI、本地媒体、LAN token、媒体域名后缀、词级歌词与播放/下载修复纳入缺口登记。
-- `dafce70` 新增生产打包运行时 fixture；`1008685` 将清单、能力、UI 契约和 wire 校验对齐新基线，插件专项 34 suites / 98 tests 通过。
+- `dafce70` 新增生产打包运行时 fixture；`1008685` 将清单、能力、UI 契约和 wire 校验对齐新基线，插件专项 34 suites / 98 tests 通过。\n- `47f2ef1` 接通 session 凭证、签名绑定、账号写请求、媒体域名后缀和受限大响应，插件专项 35 suites / 106 tests 通过；交互登录与 LAN 仍待迁移。
