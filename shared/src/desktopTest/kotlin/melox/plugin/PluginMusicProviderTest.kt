@@ -8,8 +8,10 @@ import kotlin.test.*
 class PluginMusicProviderTest {
     private val source = SourceId.parse("plugin:example.provider")!!
     private val track = MusicTrack(MusicResourceId(source, "track"), "Title", emptyList())
-    private fun provider(capabilities: Set<PluginCapability> = PluginCapability.entries.toSet(), block: suspend (String) -> String) =
-        PluginMusicProvider(PluginManifest(source, "Provider", "1.0.0", 1, "index.js", capabilities, setOf("example.com")),
+    private fun provider(capabilities: Set<PluginCapability> = PluginCapability.entries.toSet(),
+        mediaSuffixes: Set<String> = emptySet(), block: suspend (String) -> String) =
+        PluginMusicProvider(PluginManifest(source, "Provider", "1.0.0", 1, "index.js", capabilities, setOf("example.com"),
+            mediaDomainSuffixes = mediaSuffixes),
             PluginInvoker { method, _ -> block(method) })
 
     @Test fun catalogFavoriteAccountAndLyricOperationsUseCheckedModels() = runBlocking {
@@ -119,5 +121,36 @@ class PluginMusicProviderTest {
         assertIs<PlaybackResolution.Playable>(external.resolveFallback(track.copy(id = MusicResourceId(MusicSource.Netease, "1")), quality))
         assertFails { provider { """{"type":"playable","url":"https://example.com/a.mp3","credential":"active"}""" }.resolveFallback(track, quality) }
         assertFails { provider { """{"type":"playable","url":"https://example.com/a.m3u8"}""" }.resolveDownload(track, quality) }
+    }
+
+    @Test fun mediaSuffixesAllowAnonymousStreamsButNotCredentialedOrCustomCookieRequests(): Unit = runBlocking {
+        val quality = AudioQualityTier.High
+        val suffixed = provider(mediaSuffixes = setOf("cdn.example.com")) { method ->
+            when (method) {
+                "resolvePlayback", "resolveDownload" -> """{"type":"playable","url":"https://edge1.cdn.example.com/a.mp3"}"""
+                "resolveFallback" -> """{"type":"playable","url":"https://elsewhere.example.net/a.mp3"}"""
+                else -> error(method)
+            }
+        }
+        assertIs<PlaybackResolution.Playable>(suffixed.resolvePlayback(track, quality))
+        assertIs<PlaybackResolution.Playable>(suffixed.resolveDownload(track, quality))
+        assertIs<PlaybackResolution.Playable>(suffixed.resolveFallback(
+            track.copy(id = MusicResourceId(MusicSource.Netease, "1")), quality))
+        assertFails { provider(mediaSuffixes = setOf("cdn.example.com")) {
+            """{"type":"playable","url":"https://cdn.example.com.evil.test/a.mp3"}"""
+        }.resolvePlayback(track, quality) }
+        val access = PluginMediaAccess(current = { true }) { error("Resolution must not open a transport") }
+        fun credentialed(host: String) = provider(mediaSuffixes = setOf("cdn.example.com")) {
+            """{"type":"playable","url":"https://$host/a.mp3","credential":"active"}"""
+        }.apply { mediaAccess = { access } }
+        val exact = assertIs<PlaybackResolution.Playable>(credentialed("example.com").resolvePlayback(track, quality))
+        assertSame(access, exact.pluginMediaAccess)
+        assertFailsWith<IllegalArgumentException> { credentialed("edge1.cdn.example.com").resolvePlayback(track, quality) }
+        assertFails { provider {
+            """{"type":"playable","url":"https://example.com/a.mp3","headers":{"Cookie":"plugin-owned"}}"""
+        }.resolvePlayback(track, quality) }
+        assertFails { provider {
+            """{"type":"playable","url":"https://example.com/a.mp3","headers":{"X-Test":"ok\r\nInjected: 1"}}"""
+        }.resolvePlayback(track, quality) }
     }
 }

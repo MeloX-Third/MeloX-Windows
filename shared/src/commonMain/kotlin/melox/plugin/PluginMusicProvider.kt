@@ -186,15 +186,19 @@ class PluginMusicProvider(val manifest: PluginManifest, private val runtime: Plu
         val value = JSONObject(call(capability, method, trackJson(track), wire(quality.name)))
         return when (value.getString("type")) {
             "playable" -> {
-                val url = value.getString("url"); validateMediaUrl(url, external)
-                val access = if (value.has("credential")) {
+                val url = value.getString("url")
+                val hasCredentialRef = value.has("credential")
+                validateMediaUrl(url, external, allowMediaSuffix = !hasCredentialRef)
+                val access = if (hasCredentialRef) {
                     require(!external && value.getString("credential") == "active") { "PERMISSION_DENIED" }
                     checkNotNull(capturedAccess) { "LOGIN_REQUIRED" }.also { check(it.current()) { "AUTH_EXPIRED" } }
                 } else null
                 val raw = value.optJSONObject("headers")
                 val headers = buildMap {
                     raw?.keys()?.forEach { key ->
-                        require(key.lowercase(java.util.Locale.ROOT) !in setOf("host", "connection", "content-length", "transfer-encoding", "proxy-authorization", "proxy-connection", "upgrade"))
+                        require(key.lowercase(java.util.Locale.ROOT) !in
+                            setOf("host", "connection", "content-length", "transfer-encoding", "proxy-authorization",
+                                "proxy-connection", "upgrade", "cookie")) { "forbidden media header" }
                         put(key, raw.getString(key))
                     }
                 }
@@ -265,11 +269,15 @@ class PluginMusicProvider(val manifest: PluginManifest, private val runtime: Plu
             pseudoTimingAllowed = false, isUnsynchronized = unsynchronized)
     }
     private fun checkTrack(track: MusicTrack) { require(track.id.sourceId == sourceId) { "track belongs to another source" } }
-    private fun validateMediaUrl(url: String, external: Boolean) {
+    private fun validateMediaUrl(url: String, external: Boolean, allowMediaSuffix: Boolean = true) {
         PluginResultValidator.validateUrlSyntax(url)
         val uri = java.net.URI(url)
         if (external) require(uri.port in setOf(-1, 80, 443))
-        else require(uri.scheme == "https" && uri.host in manifest.networkDomains && uri.port in setOf(-1, 443))
+        else {
+            val suffixes = if (allowMediaSuffix) manifest.mediaDomainSuffixes else emptySet()
+            require(uri.scheme == "https" && uri.port in setOf(-1, 443) &&
+                PluginPublicDns.matches(uri.host.orEmpty(), manifest.networkDomains, suffixes)) { "PERMISSION_DENIED" }
+        }
     }
     private fun trackJson(track: MusicTrack) = JSONObject().put("id", track.id.value).put("title", track.title)
         .put("source", track.id.sourceId.value).put("artists", JSONArray(track.artists.map { artist ->
