@@ -68,6 +68,8 @@ internal fun MeloXDesktopSongMenu(
     onSourcePlaylistChanged: (() -> Unit)? = null,
     wikiLoader: suspend (Long) -> List<melox.network.MeloXWikiSection> = ::loadDesktopSongWiki,
     onSelectLyrics: (() -> Unit)? = null,
+    previousMemberId: String? = null,
+    nextMemberId: String? = null,
 ) = key(song) {
     val scope = rememberCoroutineScope()
     val cookie = remember { { NeteaseSessionStore.readCookie() } }
@@ -77,8 +79,24 @@ internal fun MeloXDesktopSongMenu(
     val registry = remember { MeloXMusicProviders.create() }
     val providerGeneration by registry.changes.collectAsState()
     val provider = remember(track?.id?.sourceId, providerGeneration) { track?.let { registry[it.id.sourceId] } }
-    val writer = provider as? PlaylistWriteCapability
+    val capabilities = provider?.capabilities.orEmpty()
+    val writer = (provider as? PlaylistWriteCapability)?.takeIf {
+        provider?.sourceId?.builtIn != null || MusicCapability.PlaylistWrite in capabilities
+    }
     val sync = provider as? PlaylistSyncCapability
+    val creator = (provider as? PlaylistCreateCapability)?.takeIf {
+        sync != null || MusicCapability.PlaylistCreate in capabilities
+    }
+    val memberId = song.playlistMemberId
+    val memberPlaylist = sourceProviderPlaylist?.takeIf {
+        memberId != null && it.isEditable == true && it.id.sourceId == provider?.sourceId && track?.id?.sourceId == it.id.sourceId
+    }
+    val remover = (provider as? PlaylistRemoveMemberCapability)?.takeIf {
+        memberPlaylist != null && MusicCapability.PlaylistRemoveMember in capabilities
+    }
+    val reorder = (provider as? PlaylistReorderCapability)?.takeIf {
+        memberPlaylist != null && MusicCapability.PlaylistReorder in capabilities
+    }
     val favoriteReader = provider as? FavoriteStateCapability
     val favoriteWriter = provider as? FavoriteCapability
     val unifiedRevision by MeloXUnifiedFavorites.revision.collectAsState()
@@ -177,7 +195,7 @@ internal fun MeloXDesktopSongMenu(
                     .focusRequester(submenuFocus).onPreviewKeyEvent {
                         if (it.key == Key.Escape) { if (it.type == KeyEventType.KeyUp) addOpen = false; true } else false
                     }.focusable()) {
-                    DesktopSongMenuItem("ui.playlists.create.title", MeloXSymbol.Plus, "create", if (id != null) loggedIn else sync != null) {
+                    DesktopSongMenuItem("ui.playlists.create.title", MeloXSymbol.Plus, "create", if (id != null) loggedIn else creator != null) {
                         addOpen = false; menuOpen = false; creating = true
                     }
                     HorizontalDivider(Modifier.padding(vertical = 4.dp), thickness = .5.dp)
@@ -197,8 +215,23 @@ internal fun MeloXDesktopSongMenu(
                     } }
                 }
             }
-            if (sourceOwnedPlaylistId != null && id != null || sourceProviderPlaylist != null && sync != null) {
+            if (sourceOwnedPlaylistId != null && id != null || sourceProviderPlaylist != null && sync != null || remover != null) {
                 DesktopSongMenuItem("ui.playlists.remove_song", MeloXSymbol.Trash, "remove", !busy) { menuOpen = false; removing = true }
+            }
+            if (reorder != null) {
+                fun move(anchorId: String, before: Boolean) = operation {
+                    val playlist = requireNotNull(memberPlaylist)
+                    check(registry[playlist.id.sourceId] === provider) { "音源已变化" }
+                    reorder.movePlaylistMember(playlist, requireNotNull(memberId), anchorId, before)
+                    onSourcePlaylistChanged?.invoke()
+                    onDismiss()
+                }
+                previousMemberId?.let { anchorId ->
+                    DesktopSongMenuItem(null, null, "move-up", !busy, label = "上移") { move(anchorId, true) }
+                }
+                nextMemberId?.let { anchorId ->
+                    DesktopSongMenuItem(null, null, "move-down", !busy, label = "下移") { move(anchorId, false) }
+                }
             }
             DesktopMenuDivider()
             DesktopSongMenuItem(if (liked == true) "ui.song.unlike" else "ui.song.like", if (liked == true) MeloXSymbol.StarFill else MeloXSymbol.Star,
@@ -255,7 +288,7 @@ internal fun MeloXDesktopSongMenu(
     ) { name, private ->
         operation {
             // Mac's create action creates a playlist; adding to it is a separate menu action.
-            if (id != null) operations.createPlaylist(name, private) else requireNotNull(sync).createPlaylist(name)
+            if (id != null) operations.createPlaylist(name, private) else requireNotNull(creator).createPlaylist(name)
             onSourcePlaylistChanged?.invoke(); onDismiss()
         }
     }
@@ -263,7 +296,11 @@ internal fun MeloXDesktopSongMenu(
         onDismiss = { if (!busy) onDismiss() }, confirmKey = "ui.playlists.remove_song", enabled = !busy, onConfirm = {
             operation {
                 if (id != null && sourceOwnedPlaylistId != null) operations.removeSongFromPlaylist(id, sourceOwnedPlaylistId)
-                else requireNotNull(sync).removeTrackFromPlaylist(requireNotNull(track), requireNotNull(sourceProviderPlaylist))
+                else if (remover != null) {
+                    val playlist = requireNotNull(memberPlaylist)
+                    check(registry[playlist.id.sourceId] === provider) { "音源已变化" }
+                    remover.removePlaylistMember(playlist, requireNotNull(memberId))
+                } else requireNotNull(sync).removeTrackFromPlaylist(requireNotNull(track), requireNotNull(sourceProviderPlaylist))
                 onSourcePlaylistChanged?.invoke(); onDismiss()
             }
         })

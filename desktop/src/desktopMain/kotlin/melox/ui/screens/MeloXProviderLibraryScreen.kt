@@ -147,7 +147,9 @@ private fun ProviderLibraryContent(source: SourceId, requestedPage: String?, onL
     var createName by remember(source) { mutableStateOf("") }
     var createBusy by remember(source) { mutableStateOf(false) }
     var createError by remember(source) { mutableStateOf<String?>(null) }
-    val writer = provider as? PlaylistSyncCapability
+    val writer = (provider as? PlaylistCreateCapability)?.takeIf {
+        provider is PlaylistSyncCapability || (desktop && provider?.supports(MusicCapability.PlaylistCreate) == true)
+    }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
         .testTag(if (desktop) "desktop-provider-library:$sourceTag" else "mobile-provider-library:$sourceTag")
         .semantics { stateDescription = "$section;count=${if (section == "Songs") tracks.size else entries.size};more=$more" }) {
@@ -242,7 +244,8 @@ private fun ProviderLibraryContent(source: SourceId, requestedPage: String?, onL
         }
         MeloXDetailOverlay(detail, { detail = null }) { entry ->
             key(source, entry.key, section) {
-                if (entry.playlist != null) PlaylistDetailScreen(MeloXLegacyUiBridge.playlist(entry.playlist), onBack = { detail = null })
+                if (entry.playlist != null) PlaylistDetailScreen(MeloXLegacyUiBridge.playlist(entry.playlist),
+                    onBack = { detail = null }, onProviderPlaylistChanged = { reload++ })
                 else ProviderCollectionDetail(entry.title, entry.subtitle, entry.artwork, load = {
                     if (entry.album != null) loadProviderAlbumTracks(entry.album)
                     else loadProviderArtistTracks(requireNotNull(entry.artist))

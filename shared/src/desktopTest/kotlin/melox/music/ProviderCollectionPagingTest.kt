@@ -15,6 +15,27 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class ProviderCollectionPagingTest {
+    @Test fun pluginPlaylistPreservesMemberIdsForRepeatedTracksAcrossPages() = runBlocking<Unit> {
+        val source = requireNotNull(melox.music.model.SourceId.parse("plugin:example.members"))
+        val playlist = MusicPlaylistSummary(MusicResourceId(source, "list"), "List", isEditable = true)
+        val track = MusicTrack(MusicResourceId(source, "track"), "Track", emptyList())
+        var secondMember: String? = "second"
+        val provider = object : PlaylistCapability {
+            override suspend fun playlistDetail(playlist: MusicPlaylistSummary, page: Int, pageSize: Int): MusicPlaylistDetail {
+                assertEquals(100, pageSize)
+                val member = if (page == 1) "first" else secondMember
+                return MusicPlaylistDetail(playlist, listOf(track), 2, page == 1, member?.let(::listOf))
+            }
+        }
+        val result = provider.loadAllPlaylistTracks(playlist)
+        assertEquals(listOf(track, track), result.tracks)
+        assertEquals(listOf("first", "second"), melox.music.provider.MeloXLegacyUiBridge.playlistDetail(result).songs.map { it.playlistMemberId })
+        secondMember = null
+        assertEquals(null, provider.loadAllPlaylistTracks(playlist).memberIds)
+        secondMember = "first"
+        assertFailsWith<IllegalStateException> { provider.loadAllPlaylistTracks(playlist) }
+    }
+
     @Test fun pluginPlaylistPagesAndNativeIdentityRemainProviderScoped() = runBlocking {
         val source = requireNotNull(melox.music.model.SourceId.parse("plugin:example.paging"))
         val playlist = MusicPlaylistSummary(MusicResourceId(source, "list"), "Plugin list")

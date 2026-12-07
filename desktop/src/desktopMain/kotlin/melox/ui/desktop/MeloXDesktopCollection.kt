@@ -88,6 +88,7 @@ internal fun MeloXDesktopCollectionDetail(
     status: String? = null,
     extraContent: (androidx.compose.foundation.lazy.LazyListScope.() -> Unit)? = null,
     tag: String,
+    collectionActions: (@Composable ColumnScope.(() -> Unit) -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     var searchOpen by remember(tag) { mutableStateOf(false) }
@@ -138,15 +139,16 @@ internal fun MeloXDesktopCollectionDetail(
                             Box(Modifier.weight(1f)) {
                             DesktopCollectionDetails(kind, title, subtitle, metadata, description, hasSongs,
                                 onPlayAll, onShuffle, isFavorite, favoriteEnabled, onFavorite,
-                                if (onDownload == null) null else {
+                                 if (onDownload == null && collectionActions == null) null else {
                                     {
                                         Box {
                                             DesktopCollectionIconButton(MeloXSymbol.Ellipsis, "desktop-collection-actions", desktopString("ui.common.more"), { downloadMenu = true }, size = 22)
                                             DropdownMenu(downloadMenu, { downloadMenu = false }) {
-                                                DropdownMenuItem(text = { Text(desktopString("ui.desktop.collection.download_all")) },
+                                                 if (onDownload != null) DropdownMenuItem(text = { Text(desktopString("ui.desktop.collection.download_all")) },
                                                     enabled = hasSongs, leadingIcon = { MeloXSymbolIcon(MeloXSymbol.Download, size = 13) },
                                                     modifier = Modifier.testTag("desktop-collection-download"),
-                                                    onClick = { downloadMenu = false; onDownload() })
+                                                     onClick = { downloadMenu = false; onDownload() })
+                                                 collectionActions?.invoke(this) { downloadMenu = false }
                                             }
                                         }
                                     }

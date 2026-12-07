@@ -44,7 +44,9 @@ object MeloXLegacyUiBridge {
     fun playlistDetail(detail: MusicPlaylistDetail): NeteasePlaylistDetail =
         NeteasePlaylistDetail(
             summary = playlist(detail.summary),
-            songs = detail.tracks.map(::track),
+            songs = detail.tracks.mapIndexed { index, item ->
+                track(item).copy(playlistMemberId = detail.memberIds?.getOrNull(index))
+            },
         )
 
     fun library(playlists: List<MusicPlaylistSummary>): NeteaseLibrarySnapshot =

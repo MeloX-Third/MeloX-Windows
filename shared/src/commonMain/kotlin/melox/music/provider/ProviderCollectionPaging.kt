@@ -36,8 +36,12 @@ suspend fun PlaylistCapability.loadAllPlaylistTracks(
     playlist: MusicPlaylistSummary,
     pageSize: Int = 200,
 ): MusicPlaylistDetail {
-    val first = playlistDetail(playlist, page = 1, pageSize = pageSize)
+    val size = if (playlist.id.sourceId.builtIn == null) pageSize.coerceAtMost(100) else pageSize
+    val first = playlistDetail(playlist, page = 1, pageSize = size)
     val tracks = first.tracks.toMutableList()
+    val members = first.memberIds?.toMutableList()
+    val seenMembers = members?.toMutableSet()
+    var completeMembership = members != null
     var target = maxOf(
         first.total ?: 0L,
         first.summary.trackCount?.toLong() ?: 0L,
@@ -47,12 +51,22 @@ suspend fun PlaylistCapability.loadAllPlaylistTracks(
     var hasMore = first.hasMore
     // These services expose independently editable playlist entries, including
     // multiple entries pointing at the same track.
-    val preserveMemberships = playlist.id.sourceId.builtIn in setOf(MusicSource.YouTubeMusic, MusicSource.Jellyfin)
+    val preserveMemberships = members != null || playlist.id.sourceId.builtIn in setOf(MusicSource.YouTubeMusic, MusicSource.Jellyfin)
+    check(members == null || members.size == tracks.size && seenMembers?.size == members.size) { "歌单成员标识无效" }
     while ((hasMore ?: (tracks.size < target)) && page <= 100) {
+        currentCoroutineContext().ensureActive()
         val before = tracks.size
-        val next = playlistDetail(playlist, page = page, pageSize = pageSize)
+        val next = playlistDetail(playlist, page = page, pageSize = size)
         hasMore = next.hasMore
         target = maxOf(target, next.total ?: 0L, next.summary.trackCount?.toLong() ?: 0L)
+        if (completeMembership && next.tracks.isNotEmpty()) {
+            val nextMembers = next.memberIds
+            if (nextMembers == null) completeMembership = false
+            else {
+                check(nextMembers.size == next.tracks.size && nextMembers.all(requireNotNull(seenMembers)::add)) { "歌单成员标识无效" }
+                requireNotNull(members).addAll(nextMembers)
+            }
+        }
         tracks += next.tracks
         if (!preserveMemberships) {
             val distinct = tracks.distinctBy { it.id }
@@ -71,5 +85,6 @@ suspend fun PlaylistCapability.loadAllPlaylistTracks(
         tracks = tracks,
         total = maxOf(first.total ?: 0L, tracks.size.toLong()).takeIf { it > 0L },
         hasMore = hasMore,
+        memberIds = members?.takeIf { completeMembership && it.size == tracks.size },
     )
 }

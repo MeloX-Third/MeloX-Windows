@@ -31,11 +31,16 @@ import melox.library.NeteasePlaylistSummary
 import melox.model.SearchSong
 import melox.music.provider.MeloXLegacyUiBridge
 import melox.music.provider.MeloXMusicProviders
+import melox.music.provider.MusicCapability
 import melox.music.provider.PlaylistCapability
+import melox.music.provider.PlaylistDeleteCapability
+import melox.music.provider.PlaylistRenameCapability
 import melox.music.provider.loadAllPlaylistTracks
 import melox.playback.PlaybackCommands
 import melox.ui.desktop.desktopString
 import melox.ui.desktop.desktopFormat
+import melox.ui.desktop.MeloXDesktopSongMenu
+import melox.ui.desktop.DesktopTextDialog
 import melox.ui.theme.MeloXColors
 import melox.ui.theme.MeloXLanTingProFontFamily
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +65,7 @@ private fun formatTotalDuration(ms: Long): String {
 fun PlaylistDetailScreen(
     playlist: NeteasePlaylistSummary,
     onBack: () -> Unit,
+    onProviderPlaylistChanged: () -> Unit = {},
 ) {
     if (!MeloXSettingsRuntime.desktopLayoutEnabled) {
         val mobileClient = remember { NeteaseLibraryClient(cookieProvider = { NeteaseSessionStore.readCookie() }) }
@@ -85,7 +91,7 @@ fun PlaylistDetailScreen(
     val scope = rememberCoroutineScope()
     var filter by remember(playlist.id) { mutableStateOf("") }
     var showSearch by remember(playlist.id, MeloXSettingsRuntime.playlistSearchBarHidden) { mutableStateOf(!MeloXSettingsRuntime.playlistSearchBarHidden) }
-    var actionSong by remember(playlist.id, accountRevision) { mutableStateOf<SearchSong?>(null) }
+    var actionSong by remember(playlist.id, accountRevision, providerRevision) { mutableStateOf<SearchSong?>(null) }
     var refreshRevision by remember(playlist.id) { mutableStateOf(0) }
     var accountUserId by remember { mutableStateOf<Long?>(null) }
     var subscribed by remember(playlist.id) { mutableStateOf<Boolean?>(null) }
@@ -143,6 +149,33 @@ fun PlaylistDetailScreen(
 
     if (MeloXSettingsRuntime.desktopLayoutEnabled) {
         var menuAnchor by remember { mutableStateOf<androidx.compose.ui.unit.IntOffset?>(null) }
+        val writable = detail?.summary?.providerPlaylist?.takeIf { !loading && error == null && it.isEditable == true && it.id.sourceId.builtIn == null }
+        val provider = writable?.let { providerRegistry[it.id.sourceId] }
+        val capabilities = provider?.capabilities.orEmpty()
+        val renamer = (provider as? PlaylistRenameCapability)?.takeIf { MusicCapability.PlaylistRename in capabilities }
+        val deleter = (provider as? PlaylistDeleteCapability)?.takeIf { MusicCapability.PlaylistDelete in capabilities }
+        var renaming by remember(providerRevision) { mutableStateOf(false) }
+        var deleting by remember(providerRevision) { mutableStateOf(false) }
+        var name by remember(providerRevision) { mutableStateOf("") }
+
+        fun mutate(action: suspend () -> Unit, onSuccess: () -> Unit) {
+            if (busy || writable == null) return
+            busy = true
+            operation = null
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        check(providerRegistry[writable.id.sourceId] === provider) { "SOURCE_UNAVAILABLE" }
+                        action()
+                    }
+                    onSuccess()
+                    onProviderPlaylistChanged()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                catch (failure: Exception) { operation = melox.plugin.PluginErrors.describe(failure) }
+                finally { busy = false }
+            }
+        }
+
         melox.ui.desktop.MeloXDesktopCollectionDetail(
             kind = desktopString("ui.common.playlist"),
             title = shown.name,
@@ -192,13 +225,43 @@ fun PlaylistDetailScreen(
             onMenuAnchor = { menuAnchor = it },
             status = operation,
             tag = "desktop-playlist-detail",
+            collectionActions = if (renamer == null && deleter == null) null else { close ->
+                if (renamer != null) DropdownMenuItem(text = { Text("重命名") }, enabled = !busy,
+                    modifier = Modifier.testTag("desktop-plugin-playlist-rename"),
+                    onClick = { close(); name = shown.name; renaming = true })
+                if (deleter != null) DropdownMenuItem(text = { Text(desktopString("ui.playlists.delete.action")) }, enabled = !busy,
+                    modifier = Modifier.testTag("desktop-plugin-playlist-delete"),
+                    onClick = { close(); deleting = true })
+            },
+        )
+        if (renaming && renamer != null && writable != null) AlertDialog(
+            onDismissRequest = { if (!busy) renaming = false },
+            title = { Text("重命名歌单") },
+            text = { Column {
+                OutlinedTextField(name, { name = it.take(4096) }, singleLine = true, enabled = !busy,
+                    label = { Text(desktopString("ui.playlists.create.name")) })
+                operation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            } },
+            confirmButton = { TextButton(enabled = !busy && name.isNotBlank(), onClick = {
+                val submitted = name.trim()
+                mutate({ renamer.renamePlaylist(writable, submitted) }) { renaming = false; refreshRevision++ }
+            }) { Text(desktopString("ui.common.ok")) } },
+            dismissButton = { TextButton(enabled = !busy, onClick = { renaming = false }) { Text(desktopString("ui.common.cancel")) } },
+        )
+        if (deleting && deleter != null && writable != null) DesktopTextDialog(
+            desktopString("ui.playlists.delete.title"), operation ?: "将从${provider?.displayName.orEmpty()}中删除“${shown.name}”。",
+            onDismiss = { if (!busy) deleting = false }, confirmKey = "ui.playlists.delete.action", enabled = !busy,
+            onConfirm = { mutate({ deleter.deletePlaylist(writable) }) { deleting = false; onBack() } },
         )
         actionSong?.let { song ->
-            MeloXSongActionsOverlay(song, songs, true, { actionSong = null },
+            val memberIndex = song.playlistMemberId?.let { member -> songs.indexOfFirst { it.playlistMemberId == member } } ?: -1
+            MeloXDesktopSongMenu(song, { actionSong = null }, anchor = menuAnchor,
                 sourcePlaylist = if (playlist.providerPlaylist == null) melox.download.MeloXDownloadPlaylistRef(shown.id, shown.name, shown.coverUrl) else null,
                 sourceOwnedPlaylistId = shown.id.takeIf { playlist.providerPlaylist == null && accountUserId != null && shown.creatorUserId == accountUserId },
-                sourceProviderPlaylist = playlist.providerPlaylist,
-                onSourcePlaylistChanged = { refreshRevision++ }, desktopAnchor = menuAnchor)
+                sourceProviderPlaylist = shown.providerPlaylist,
+                onSourcePlaylistChanged = { refreshRevision++ },
+                previousMemberId = songs.getOrNull(memberIndex - 1)?.playlistMemberId,
+                nextMemberId = if (memberIndex >= 0) songs.getOrNull(memberIndex + 1)?.playlistMemberId else null)
         }
         return
     }
