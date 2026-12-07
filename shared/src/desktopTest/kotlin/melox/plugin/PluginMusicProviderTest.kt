@@ -2,6 +2,7 @@ package melox.plugin
 
 import kotlinx.coroutines.runBlocking
 import melox.music.model.*
+import melox.lyrics.*
 import kotlin.test.*
 
 class PluginMusicProviderTest {
@@ -77,6 +78,36 @@ class PluginMusicProviderTest {
         assertEquals(0, calls)
         assertFails { provider { "\"true\"" }.isFavorite(track) }
         assertFails { provider { """{"lines":[{"timeMs":1.5,"text":"Text"}]}""" }.lyrics(track) }
+    }
+
+    @Test fun wordTimedLyricsKeepLineAndSyllableBounds(): Unit = runBlocking {
+        val plugin = provider { method ->
+            assertEquals("lyrics", method)
+            """{"lines":[
+                {"timeMs":1000,"durationMs":1000,"text":"Hello world","translation":"你好","syllables":[
+                    {"text":"Hello ","startTimeMs":1000,"endTimeMs":1500},
+                    {"text":"world","startTimeMs":1500,"endTimeMs":2000}]},
+                {"timeMs":2500,"text":"","romanization":"romaji"}
+            ]}"""
+        }
+        val lyrics = plugin.lyrics(track)
+        assertEquals(LyricQuality.WordSynchronized, lyrics.quality)
+        assertFalse(lyrics.isUnsynchronized)
+        assertEquals(2, lyrics.lines.size)
+        val first = lyrics.lines.first()
+        assertEquals(LyricTimingKind.Precise, first.timingKind)
+        assertEquals(listOf(1000L, 1500L), first.syllables.map { it.startTimeMs })
+        assertEquals(2000L, first.syllables.last().endTimeMs)
+        assertEquals("你好", first.translation)
+        assertEquals("", lyrics.lines.last().text)
+        assertEquals(LyricTimingKind.LineSynchronized, lyrics.lines.last().timingKind)
+        assertEquals("romaji", lyrics.lines.last().romanization)
+
+        suspend fun words(line: String) = provider { """{"lines":[$line]}""" }.lyrics(track)
+        assertFails { words("""{"timeMs":100,"durationMs":100,"text":"x","syllables":[{"text":"x","startTimeMs":50,"endTimeMs":120}]}""") }
+        assertFails { words("""{"timeMs":100,"durationMs":100,"text":"x","syllables":[{"text":"x","startTimeMs":100,"endTimeMs":250}]}""") }
+        assertFails { words("""{"timeMs":100,"text":"x","syllables":[{"text":"a","startTimeMs":100,"endTimeMs":100}]}""") }
+        assertFails { provider { """{"isUnsynchronized":true,"lines":[{"timeMs":0,"text":"x","syllables":[{"text":"x","startTimeMs":0,"endTimeMs":1}]}]}""" }.lyrics(track) }
     }
 
     @Test fun mediaRestrictsNativeDomainsAndResolverCredentials(): Unit = runBlocking {

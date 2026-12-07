@@ -222,13 +222,47 @@ class PluginMusicProvider(val manifest: PluginManifest, private val runtime: Plu
         checkTrack(track)
         val value = JSONObject(call(PluginCapability.Lyrics, "lyrics", trackJson(track)))
         val lines = value.getJSONArray("lines")
-        return LyricsDocument((0 until lines.length()).map { i ->
-            val line = lines.getJSONObject(i)
-            LyricLine(timeMs = line.getLong("timeMs"), text = line.getString("text"), durationMs = codec.optionalLong(line, "durationMs"),
-                translation = line.optString("translation").takeIf(String::isNotEmpty),
-                romanization = line.optString("romanization").takeIf(String::isNotEmpty))
-        }, quality = LyricQuality.LineSynchronized, pseudoTimingAllowed = false,
-            isUnsynchronized = value.optBoolean("isUnsynchronized", false))
+        require(lines.length() <= 2000) { "too many lyric lines" }
+        val unsynchronized = value.optBoolean("isUnsynchronized", false)
+        var syllableCount = 0
+        val mapped = (0 until lines.length()).map { index ->
+            val line = lines.getJSONObject(index)
+            fun lyricText(key: String, owner: JSONObject = line): String? {
+                if (!owner.has(key)) return null
+                require(owner.opt(key) is String) { "lyric text must be a string" }
+                return owner.getString(key).also { require(it.codePointCount(0, it.length) <= 4096) { "lyric text too long" } }
+            }
+            fun lyricNumber(key: String, owner: JSONObject = line, minimum: Long = 0): Long? {
+                if (!owner.has(key)) return null
+                val number = owner.getDouble(key)
+                require(number.isFinite() && number == kotlin.math.floor(number) &&
+                    number >= minimum && number <= 86_400_000) { "invalid lyric timing" }
+                return number.toLong()
+            }
+            val time = requireNotNull(lyricNumber("timeMs"))
+            val duration = lyricNumber("durationMs")
+            val timing = line.optJSONArray("syllables")
+            require(!line.has("syllables") || timing != null) { "syllables must be an array" }
+            val count = timing?.length() ?: 0
+            syllableCount += count
+            require(count <= 512 && syllableCount <= 8000 && (!unsynchronized || count == 0)) { "invalid syllable count" }
+            var previousStart = time
+            val syllables = List(count) { syllableIndex ->
+                val word = requireNotNull(timing).getJSONObject(syllableIndex)
+                val start = requireNotNull(lyricNumber("startTimeMs", word, previousStart))
+                val end = requireNotNull(lyricNumber("endTimeMs", word, start + 1))
+                require(duration == null || end <= time + duration) { "syllable exceeds line duration" }
+                previousStart = start
+                LyricSyllable(requireNotNull(lyricText("text", word)), start, end)
+            }
+            LyricLine(timeMs = time, text = requireNotNull(lyricText("text")), durationMs = duration, syllables = syllables,
+                timingKind = if (syllables.isEmpty()) LyricTimingKind.LineSynchronized else LyricTimingKind.Precise,
+                translation = lyricText("translation")?.takeIf(String::isNotEmpty),
+                romanization = lyricText("romanization")?.takeIf(String::isNotEmpty))
+        }
+        return LyricsDocument(mapped,
+            quality = if (syllableCount == 0) LyricQuality.LineSynchronized else LyricQuality.WordSynchronized,
+            pseudoTimingAllowed = false, isUnsynchronized = unsynchronized)
     }
     private fun checkTrack(track: MusicTrack) { require(track.id.sourceId == sourceId) { "track belongs to another source" } }
     private fun validateMediaUrl(url: String, external: Boolean) {
