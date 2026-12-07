@@ -29,6 +29,19 @@ class PluginHttpBrokerTest {
         }
     }
 
+    @Test fun mediaStreamsRejectLoginAndApiErrorBodiesWithSuccessfulStatus() {
+        for (mime in listOf("Text/Html; charset=UTF-8", "application/json", "application/problem+json", "application/xml", "text/xml")) {
+            PluginHttpBroker(manifest, internalTransport = Interceptor {
+                response(it.request(), 200, "authentication required", "Content-Type" to mime)
+            }).use { broker ->
+                val failure = assertFailsWith<IllegalArgumentException> {
+                    broker.openMediaResponse("https://api.example.com/audio").close()
+                }
+                assertEquals("UNSUPPORTED_MEDIA_FORMAT", failure.message, mime)
+            }
+        }
+    }
+
     private val manifest = PluginManifest(SourceId.parse("plugin:example.http")!!, "HTTP", "1.0.0", 1,
         "index.js", emptySet(), setOf("api.example.com"))
 
