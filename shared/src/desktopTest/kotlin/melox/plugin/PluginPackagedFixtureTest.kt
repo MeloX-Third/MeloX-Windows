@@ -19,7 +19,7 @@ import melox.playback.NeteasePlaybackResolver
 import melox.playback.ProviderPlaybackResolver
 import melox.player.FfmpegPcmDecoder
 import melox.provider.local.LocalMusicRepository
-import melox.provider.local.LocalTrackRecord
+import melox.provider.local.LocalScanRoot
 import kotlin.test.*
 import okhttp3.Interceptor
 import okhttp3.Protocol
@@ -141,23 +141,29 @@ class PluginPackagedFixtureTest {
             val sample = (if (frame < frameCount / 2) 1000 else -2000).toShort()
             wave.putShort(sample).putShort(sample)
         }
-        val file = File(root, "fixture.wav").apply { writeBytes(wave.array()) }
-        val id = "a".repeat(24)
-        repository.replaceTracks(listOf(LocalTrackRecord(id, file.toURI().toString(), file.name,
-            "Indexed song", "Fixture artist", "Fixture album", 500, "audio/wav", file.length(), file.lastModified())))
+        val music = File(root, "Fixture album").apply { check(mkdir()) }
+        val file = File(music, "Fixture artist - Indexed song.wav").apply { writeBytes(wave.array()) }
+        repository.addScanRoot(LocalScanRoot(music.absolutePath, 0))
         val manifest = JSONObject().put("id", "example.localfixture").put("name", "Local fixture").put("version", "1.0.0")
             .put("apiVersion", 1).put("entry", "index.js").put("networkDomains", emptyList<String>())
-            .put("capabilities", listOf("localMedia", "search", "playback", "favorites"))
+            .put("capabilities", listOf("localMedia", "search", "playback", "favorites", "ui"))
+            .put("contributions", listOf(mapOf("id" to "scan", "title" to "Scan fixture", "slot" to "extensions")))
         val script = """
             globalThis.meloxPlugin = {
               search: async (query, page, pageSize, host) => {
-                if (query === 'denied') await host.localMedia.setFavorite('$id', true);
+                 if (query === 'denied') await host.localMedia.scan();
                 const result = await host.localMedia.search(query, page, pageSize);
                 if (JSON.stringify(result).includes('file:')) throw {code:'PLUGIN_ERROR'};
                 return result;
               },
-              isFavorite: (track, host) => host.localMedia.isFavorite(track.id),
-              setFavorite: (track, favorite, host) => host.localMedia.setFavorite(track.id, favorite),
+               isFavorite: (track, host) => host.localMedia.isFavorite(track.id),
+               setFavorite: (track, favorite, host) => host.localMedia.setFavorite(track.id, favorite),
+               uiPage: () => ({template:'settings', title:'Scan fixture', controls:[{id:'scan', type:'button', label:'Scan'}]}),
+               uiAction: async ({control}, host) => {
+                 if (control !== 'scan') throw {code:'INVALID_ARGUMENT'};
+                 const result = await host.localMedia.scan();
+                 return {message:String(result.added), refresh:false};
+               },
               resolvePlayback: track => ({type:'localTrack', id:track.title === 'Mismatch' ? '${"b".repeat(24)}' : track.id})
             };
         """.trimIndent()
@@ -181,10 +187,19 @@ class PluginPackagedFixtureTest {
             val source = manager.install(archive).sourceId
             manager.enable(source)
             val provider = assertIs<PluginMusicProvider>(registry[source])
-            val track = provider.searchSongs("Indexed", 1, 20).items.single()
-            assertEquals(MusicResourceId(source, id), track.id)
-            assertFalse(provider.isFavorite(track))
+            assertTrue(provider.searchSongs("Indexed song", 1, 20).items.isEmpty())
             assertEquals("PERMISSION_DENIED", assertFails { provider.searchSongs("denied", 1, 20) }.message)
+            val enabled = manager.plugins.value.getValue(source)
+            val scan = PluginUiRequest(enabled.manifest.contributions.single())
+            assertEquals("Scan fixture", manager.uiPage(enabled, scan).content.getString("title"))
+            assertTrue(assertNotNull(manager.uiAction(enabled, scan, "scan").message).toInt() >= 1)
+            val record = repository.tracks().single { it.contentUri == file.toURI().toString() }
+            val id = record.fileKey
+            val track = provider.searchSongs("Indexed song", 1, 20).items.single { it.id.value == id }
+            assertEquals(MusicResourceId(source, id), track.id)
+            assertEquals("Indexed song", track.title)
+            assertEquals("Fixture artist", track.artistText)
+            assertFalse(provider.isFavorite(track))
             provider.setFavorite(track, true)
             assertTrue(provider.isFavorite(track))
             assertEquals("PERMISSION_DENIED", assertFails { provider.resolvePlayback(track.copy(title = "Mismatch"), AudioQualityTier.Standard) }.message)
