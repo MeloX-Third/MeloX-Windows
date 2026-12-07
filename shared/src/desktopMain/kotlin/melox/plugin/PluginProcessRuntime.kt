@@ -27,6 +27,7 @@ internal interface PluginWorkerProcess : Closeable {
 internal class PluginInvocationContext(
     val account: JSONObject?,
     val current: () -> Boolean,
+    val takeAccountChange: () -> (() -> Unit)? = { null },
     val hostCalls: (String, () -> Boolean) -> PluginHostCalls,
 )
 
@@ -44,7 +45,9 @@ internal class PluginProcessRuntime(
     private val active = AtomicReference<Closeable?>()
     private val busy = AtomicBoolean()
 
-    suspend fun invoke(method: String, args: JSONArray): String = runInterruptible(Dispatchers.IO) {
+    suspend fun invoke(method: String, args: JSONArray): String = invokeWithResult(method, args).json
+
+    suspend fun invokeWithResult(method: String, args: JSONArray): PluginInvocationResult = runInterruptible(Dispatchers.IO) {
         check(!closed.get() && current()) { "CANCELLED" }
         require(PluginIpcPolicy.methodAllowed(plugin.manifest, method)) { "UNSUPPORTED_OPERATION" }
         require(busy.compareAndSet(false, true)) { "BUSY" }
@@ -73,7 +76,11 @@ internal class PluginProcessRuntime(
                     PluginIpcFrames.write(process.output, request, PluginIpcFrames.MAX_START_BYTES)
                     PluginWorkerChannel(token, calls, valid).receive(process.input, process.output)
                 }
-                try { future.get(8, TimeUnit.SECONDS).also { check(valid()) { "CANCELLED" } } }
+                try {
+                    val json = future.get(8, TimeUnit.SECONDS)
+                    check(valid()) { "CANCELLED" }
+                    PluginInvocationResult(json, selected?.takeAccountChange?.invoke())
+                }
                 catch (_: TimeoutException) { error("PLUGIN_TIMEOUT") }
                 catch (failure: java.util.concurrent.ExecutionException) { throw failure.cause ?: failure }
             } finally {

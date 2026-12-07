@@ -41,7 +41,9 @@ class PluginHttpBroker internal constructor(
             internalTls?.let { (factory, trust) -> sslSocketFactory(factory, trust) }
         }.build()
 
-    fun request(json: String): String {
+    fun request(json: String): String = request(json, null)
+
+    internal fun request(json: String, loginJar: PluginLoginJar?): String {
         checkCurrent()
         require(json.toByteArray(Charsets.UTF_8).size <= 48 * 1024) { "request too large" }
         PluginJson.check(json, 48 * 1024)
@@ -50,13 +52,16 @@ class PluginHttpBroker internal constructor(
             (!input.has("body") || input.opt("body") is String) && (!input.has("headers") || input.opt("headers") is JSONObject) &&
             (!input.has("bindings") || input.opt("bindings") is JSONArray) &&
             (!input.has("responseEncoding") || input.opt("responseEncoding") is String)) { "invalid HTTP request model" }
-        require(!input.has("jar")) { "login jar is not available" }
         val responseEncoding = input.optString("responseEncoding", "utf8")
         require(responseEncoding in setOf("utf8", "base64")) { "invalid responseEncoding" }
         val wantsCredential = if (input.has("credential")) {
             require(input.opt("credential") == "active") { "unknown credential reference" }
             true
         } else false
+        val jar = if (input.has("jar")) {
+            require(input.opt("jar") == "login" && !wantsCredential) { "INVALID_ARGUMENT" }
+            requireNotNull(loginJar) { "PERMISSION_DENIED" }
+        } else null
         val responseLimit = responseLimit(input)
         val rawUrl = input.getString("url")
         val rawAuthority = rawUrl.substringAfter("://", "").substringBefore('/').substringBefore('?').substringBefore('#')
@@ -79,14 +84,17 @@ class PluginHttpBroker internal constructor(
                 "PERMISSION_DENIED"
             }
         }
+        val jarHosts = manifest.authentication?.takeIf { it.type in setOf("apiToken", "session") }
+            ?.let { it.domains + it.loginDomains }.orEmpty()
+        if (jar != null) require(initialPreviewUrl.host in jarHosts) { "PERMISSION_DENIED" }
 
         val authFields = if (wantsCredential) activeAuthFields() else null
         val cryptoContext = PluginBrokerCrypto.Context(
             nowMillis = System.currentTimeMillis(),
             authFields = authFields,
-            jarCookies = null,
+            jarCookies = jar?.matching(initialPreviewUrl),
             authAllowed = wantsCredential && manifest.authentication?.let { initialPreviewUrl.host in it.domains } == true,
-            jarAllowed = false,
+            jarAllowed = jar != null,
         )
         val vars = PluginBrokerCrypto.evaluateBindings(rawBindings, cryptoContext)
         val (resolvedUrlString, urlUsedSecret) = PluginBrokerCrypto.resolve(rawUrl, cryptoContext, vars)
@@ -121,6 +129,10 @@ class PluginHttpBroker internal constructor(
             if (wantsCredential) {
                 val (name, value) = credentialHeader(url, cryptoContext, vars)
                 builder.header(name, value)
+            } else if (jar != null) {
+                val cookies = jar.matching(url).entries.joinToString("; ") { "${it.key}=${it.value}" }
+                require(cookies.length <= 16 * 1024) { "INVALID_ARGUMENT" }
+                if (cookies.isNotEmpty()) builder.header("Cookie", cookies)
             }
             when (method) {
                 "POST" -> builder.post(body.toRequestBody(mediaType))
@@ -135,15 +147,22 @@ class PluginHttpBroker internal constructor(
             try {
                 checkCurrent()
                 call.execute().use { response ->
+                    checkCurrent()
+                    jar?.capture(url, response.headers.values("Set-Cookie"))
                     if (response.code in setOf(301, 302, 303, 307, 308)) {
                         val canFollow = !accountWrite && !usedSecret && redirect < 3
+                        val next = response.header("Location")?.let(url::resolve)
+                        if (jar != null && (!canFollow || next == null || next.host !in jarHosts ||
+                                next.scheme != "https" || next.port != 443 || next.username.isNotEmpty() ||
+                                next.password.isNotEmpty() || next.toString().length > 4096)) {
+                            return buildResponseJson(response, responseLimit, responseEncoding)
+                        }
                         require(canFollow) { "too many redirects" }
-                        val next = url.resolve(response.header("Location") ?: error("redirect missing location"))
-                            ?: error("invalid redirect")
-                        authorize(next)
-                        if (next.host != url.host) sendHeaders = emptyList()
+                        val destination = checkNotNull(next) { "invalid redirect" }
+                        authorize(destination)
+                        if (destination.host != url.host) sendHeaders = emptyList()
                         if (response.code == 303 || (method == "POST" && response.code in setOf(301, 302))) method = "GET"
-                        url = next
+                        url = destination
                     } else {
                         return buildResponseJson(response, responseLimit, responseEncoding)
                     }

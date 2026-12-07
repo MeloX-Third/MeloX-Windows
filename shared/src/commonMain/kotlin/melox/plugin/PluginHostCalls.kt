@@ -10,6 +10,8 @@ internal class PluginHostCalls(
     private val broker: PluginHttpBroker,
     private val storage: PluginStorage,
     private val current: () -> Boolean,
+    private val loginJar: PluginLoginJar? = null,
+    private val authentication: ((String, JSONObject) -> Any)? = null,
 ) : Closeable {
     private val closed = AtomicBoolean()
     private val seen = mutableSetOf<Int>()
@@ -32,8 +34,10 @@ internal class PluginHostCalls(
             val value = when (operation) {
                 "http" -> {
                     require(input.opt("request") is JSONObject)
-                    JSONObject(broker.request(input.getJSONObject("request").toString()))
+                    JSONObject(broker.request(input.getJSONObject("request").toString(), loginJar))
                 }
+                "auth.clearJar", "auth.commitSession", "auth.signOut" ->
+                    (authentication ?: error("PERMISSION_DENIED"))(operation, input)
                 "storage.get", "storage.set", "storage.remove" -> synchronized(seen) {
                     check(!closed.get() && current()) { "CANCELLED" }
                     require(input.opt("key") is String && (operation != "storage.set" || input.opt("value") is String))

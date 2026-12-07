@@ -62,6 +62,47 @@ class PluginHttpBrokerTest {
         Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code).message("fixture")
             .body(body.toResponseBody()).apply { headers.forEach { (name, value) -> header(name, value) } }.build()
 
+    @Test fun loginJarStaysOnAuthorizedHostsAndDoesNotExposeSetCookie() {
+        val loginHost = "login.example.com"
+        val auth = PluginAuthentication("session", domains = manifest.networkDomains, loginDomains = setOf(loginHost), fields = listOf("sid"))
+        val allowed = manifest.copy(authentication = auth, networkDomains = manifest.networkDomains + setOf(loginHost, "public.example.com"))
+        var now = System.currentTimeMillis()
+        val jar = PluginLoginJar { now }
+        val sent = mutableListOf<Request>()
+        PluginHttpBroker(allowed, internalTransport = Interceptor { chain ->
+            val request = chain.request().also(sent::add)
+            when (request.url.encodedPath) {
+                "/start" -> response(request, 302, "", "Set-Cookie" to "sid=fixture; Path=/login; Secure; HttpOnly",
+                    "Location" to "https://$loginHost/login/step")
+                "/login/step" -> response(request, 302, "", "Location" to "https://public.example.com/")
+                else -> response(request)
+            }
+        }).use { broker ->
+            val request = """{"url":"https://$loginHost/start","jar":"login"}"""
+            assertFailsWith<IllegalArgumentException> { broker.request(request) }
+            val result = JSONObject(broker.request(request, jar))
+            assertEquals(302, result.getInt("status"))
+            assertEquals(2, sent.size)
+            assertNull(sent.first().header("Cookie"))
+            assertEquals("sid=fixture", sent.last().header("Cookie"))
+            assertFalse(result.getJSONObject("headers").keys().asSequence().any { it.equals("Set-Cookie", ignoreCase = true) })
+            assertEquals("fixture", jar.valueForCommit("sid"))
+            broker.request("""{"url":"https://api.example.com/login/next","jar":"login"}""", jar)
+            assertNull(sent.last().header("Cookie"))
+            broker.request("""{"url":"https://$loginHost/outside","jar":"login"}""", jar)
+            assertNull(sent.last().header("Cookie"))
+            broker.request("""{"url":"https://$loginHost/login/finish","jar":"login","headers":{"X-Test":"{{jar.sid}}"}}""", jar)
+            assertEquals("fixture", sent.last().header("X-Test"))
+            now += 10 * 60_000L
+            assertNull(jar.valueForCommit("sid"))
+            assertFailsWith<IllegalArgumentException> { broker.request("""{"url":"https://public.example.com/","jar":"login"}""", jar) }
+            assertFailsWith<IllegalArgumentException> {
+                broker.request("""{"url":"https://$loginHost/","jar":"login","credential":"active"}""", jar)
+            }
+            assertEquals(5, sent.size)
+        }
+    }
+
     @Test fun redirectsAuthorizeEachOriginDropHeadersAndConvertPostToGet() {
         val requests = mutableListOf<Request>()
         val transport = Interceptor { chain ->

@@ -10,6 +10,8 @@ fun interface PluginInvoker {
     suspend fun invoke(method: String, args: JSONArray): String
 }
 
+internal class PluginInvocationResult(val json: String, val accountChange: (() -> Unit)? = null)
+
 /** Maps API v1 results after structural checks. Install/runtime ownership belongs to PluginManager. */
 class PluginMusicProvider(val manifest: PluginManifest, private val runtime: PluginInvoker) :
     MusicProvider, SearchCapability, CatalogSearchCapability, PlaylistCapability, AlbumCapability,
@@ -18,6 +20,7 @@ class PluginMusicProvider(val manifest: PluginManifest, private val runtime: Plu
     FallbackPlaybackCapability, LyricsCapability, PlaylistWriteCapability, PlaylistCreateCapability,
     PlaylistRenameCapability, PlaylistDeleteCapability, PlaylistRemoveMemberCapability, PlaylistReorderCapability {
     internal var mediaAccess: (() -> PluginMediaAccess)? = null
+    internal var uiActionInvoker: (suspend (String, JSONArray) -> PluginInvocationResult)? = null
     /** Set by the desktop runtime; guarantees the next worker invocation force-refreshes OAuth. */
     @Volatile internal var authorizationRefresh: (() -> Unit)? = null
     internal fun requestAuthorizationRefresh() { authorizationRefresh?.invoke() }
@@ -61,10 +64,15 @@ class PluginMusicProvider(val manifest: PluginManifest, private val runtime: Plu
         return PluginUiPage(content, tracks)
     }
 
-    internal suspend fun uiAction(request: PluginUiRequest, control: String, value: Any?): PluginUiActionResult {
+    internal suspend fun uiAction(request: PluginUiRequest, control: String, value: Any?): Pair<PluginUiActionResult, (() -> Unit)?> {
         val action = PluginUiContract.requestAction(PluginUiContract.request(manifest, request), control, value)
-        val result = JSONObject(call(PluginCapability.UserInterface, "uiAction", action))
-        return PluginUiActionResult(result.optString("message").takeIf(String::isNotBlank), result.optBoolean("refresh", true))
+        require(PluginCapability.UserInterface in manifest.capabilities) { "UNSUPPORTED_OPERATION" }
+        val result = uiActionInvoker?.invoke("uiAction", JSONArray().put(action))
+            ?: PluginInvocationResult(runtime.invoke("uiAction", JSONArray().put(action)))
+        PluginWireContract.check("uiAction", result.json)
+        val content = JSONObject(result.json)
+        return PluginUiActionResult(content.optString("message").takeIf(String::isNotBlank), content.optBoolean("refresh", true)) to
+            result.accountChange
     }
     private suspend fun catalog(capability: PluginCapability, method: String, query: String?, page: Int, size: Int): JSONObject {
         require(page > 0 && size in 1..100 && (query == null || query.length <= 1024))

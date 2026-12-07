@@ -34,14 +34,14 @@ class PluginAccountVault internal constructor(
         return File(root, "$id.dpapi")
     }
 
-    fun importToken(displayName: String, token: String, policy: PluginAuthentication): Account = synchronized(lock) {
+    fun importToken(displayName: String, token: String, policy: PluginAuthentication, accountId: String? = null): Account = synchronized(lock) {
         require(policy.type == "apiToken" && policy.domains.isNotEmpty())
-        create(displayName, Tokens(token), policy)
+        create(displayName, Tokens(token), policy, accountId = accountId)
     }
-    fun importTokenAndActivate(displayName: String, token: String, policy: PluginAuthentication): Account = synchronized(lock) {
-        activateNew { importToken(displayName, token, policy) }
+    fun importTokenAndActivate(displayName: String, token: String, policy: PluginAuthentication, accountId: String? = null): Account = synchronized(lock) {
+        activateNew { importToken(displayName, token, policy, accountId) }
     }
-    fun importSession(displayName: String, fields: Map<String, String>, policy: PluginAuthentication): Account = synchronized(lock) {
+    fun importSession(displayName: String, fields: Map<String, String>, policy: PluginAuthentication, accountId: String? = null): Account = synchronized(lock) {
         require(policy.type == "session" && policy.domains.isNotEmpty() && policy.fields.isNotEmpty())
         val allowed = policy.fields.toSet()
         require(fields.keys.all { it in allowed } && fields.values.any { it.isNotEmpty() }) { "invalid session fields" }
@@ -52,10 +52,10 @@ class PluginAccountVault internal constructor(
             }
             value
         }
-        create(displayName, Tokens("session"), policy, fields = sanitized)
+        create(displayName, Tokens("session"), policy, fields = sanitized, accountId = accountId)
     }
-    fun importSessionAndActivate(displayName: String, fields: Map<String, String>, policy: PluginAuthentication): Account = synchronized(lock) {
-        activateNew { importSession(displayName, fields, policy) }
+    fun importSessionAndActivate(displayName: String, fields: Map<String, String>, policy: PluginAuthentication, accountId: String? = null): Account = synchronized(lock) {
+        activateNew { importSession(displayName, fields, policy, accountId) }
     }
     internal fun importOAuthAndActivate(displayName: String, tokens: Tokens, policy: PluginAuthentication): Account = synchronized(lock) {
         require(policy.type == "oauth2Pkce" && policy.oauth != null)

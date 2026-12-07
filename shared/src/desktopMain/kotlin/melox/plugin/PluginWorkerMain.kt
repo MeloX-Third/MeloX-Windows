@@ -67,6 +67,11 @@ internal object PluginWorkerMain {
           const host = Object.freeze({
             apiVersion:1, platform:'windows', get account() { return account; },
             http:Object.freeze({request:request => callHost({operation:'http',request})}),
+            auth:Object.freeze({
+              clearJar:() => callHost({operation:'auth.clearJar'}),
+              commitSession:spec => callHost({operation:'auth.commitSession',spec}),
+              signOut:() => callHost({operation:'auth.signOut'})
+            }),
             storage:Object.freeze({
               get:key => callHost({operation:'storage.get',key}),
               set:(key,value) => callHost({operation:'storage.set',key,value}),

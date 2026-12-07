@@ -1,8 +1,12 @@
 package melox.plugin
 
 import java.io.Closeable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import melox.music.model.SourceId
 import melox.music.provider.DynamicMusicProviders
 import melox.music.provider.MusicProvider
@@ -34,12 +38,17 @@ class PluginManager(
     private val recoveryIssue = MutableStateFlow<String?>(null)
     val recoveryError = recoveryIssue.asStateFlow()
 
-    suspend fun uiPage(expected: State, request: PluginUiRequest): PluginUiPage = invokeUi(expected) { uiPage(request) }
+    suspend fun uiPage(expected: State, request: PluginUiRequest): PluginUiPage = invokeUi(expected, { it }) { uiPage(request) }
 
     suspend fun uiAction(expected: State, request: PluginUiRequest, control: String, value: Any? = null): PluginUiActionResult =
-        invokeUi(expected) { uiAction(request, control, value) }
+        withContext(Dispatchers.IO) {
+            invokeUi(expected, { (result, accountChange) ->
+                accountChange?.let { replaceAccountContext(expected.manifest.sourceId, it) }
+                result
+            }) { uiAction(request, control, value) }
+        }
 
-    private suspend fun <T> invokeUi(expected: State, call: suspend PluginMusicProvider.() -> T): T {
+    private suspend fun <T, R> invokeUi(expected: State, complete: (T) -> R, call: suspend PluginMusicProvider.() -> T): R {
         val source = expected.manifest.sourceId
         val target = synchronized(lock) {
             check(state.value[source] === expected && expected.status == Status.Enabled) { "SOURCE_UNAVAILABLE" }
@@ -47,10 +56,12 @@ class PluginManager(
         }
         val provider = target.provider as? PluginMusicProvider ?: error("UNSUPPORTED_OPERATION")
         val result = provider.call()
+        val context = currentCoroutineContext()
         synchronized(lock) {
+            context.ensureActive()
             check(loaded[source] === target && state.value[source] === expected) { "CANCELLED" }
+            return complete(result)
         }
-        return result
     }
 
     fun install(archive: ByteArray, approvedPublisherArchive: String? = null): PluginManifest = synchronized(lock) {

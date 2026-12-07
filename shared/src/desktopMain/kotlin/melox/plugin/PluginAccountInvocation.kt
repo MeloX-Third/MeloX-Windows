@@ -1,6 +1,7 @@
 package melox.plugin
 
 import java.io.File
+import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONObject
 
 /** Capture one account selection for the entire invocation; secrets stay in the host broker. */
@@ -12,6 +13,8 @@ internal class PluginAccountInvocation(
         PluginHttpBroker(manifest, accountCurrent = active, credential = lease)
     },
 ) {
+    private val loginJar = PluginLoginJar()
+
     fun capture(method: String = "__validate", forceRefresh: Boolean = false): PluginInvocationContext {
         var stamp = vault.sessionStamp()
         val selected = vault.selected()
@@ -41,11 +44,69 @@ internal class PluginAccountInvocation(
         }
         val account = lease?.account?.let {
             JSONObject().put("id", it.id).put("displayName", it.displayName)
+                .put("accountId", it.accountId)
         }
         val current = { vault.sessionStamp() == stamp }
-        return PluginInvocationContext(account, current) { token, active ->
-            PluginHostCalls(token, broker(manifest, { active() && current() }, lease),
-                PluginStorage(manifest.sourceId, selected, storageBase), { active() && current() })
+        val policy = manifest.authentication?.takeIf {
+            it.type in setOf("apiToken", "session") && method in PluginCapability.UserInterface.methods
+        }
+        val pending = AtomicReference<(() -> Unit)?>(null)
+        return PluginInvocationContext(account, current, { pending.getAndSet(null) }) { token, active ->
+            val valid = { active() && current() }
+            PluginHostCalls(token, broker(manifest, valid, lease), PluginStorage(manifest.sourceId, selected, storageBase),
+                valid, loginJar.takeIf { policy != null }, policy?.let { auth ->
+                    { operation, input ->
+                        check(valid()) { "CANCELLED" }
+                        if (operation == "auth.clearJar") loginJar.clear() else {
+                            require(method == "uiAction" && pending.get() == null) { "PERMISSION_DENIED" }
+                            val change: () -> Unit = when (operation) {
+                                "auth.signOut" -> ({ vault.activate(null) })
+                                "auth.commitSession" -> sessionChange(input.getJSONObject("spec"), auth)
+                                else -> error("UNSUPPORTED_OPERATION")
+                            }
+                            pending.set {
+                                check(current()) { "CANCELLED" }
+                                change()
+                                loginJar.clear()
+                            }
+                        }
+                        JSONObject.NULL
+                    }
+                })
+        }
+    }
+
+    private fun sessionChange(spec: JSONObject, policy: PluginAuthentication): () -> Unit {
+        val label = (spec.opt("displayName") as? String)?.trim().orEmpty()
+        require(label.isNotEmpty() && label.length <= 120) { "INVALID_ARGUMENT" }
+        val id = if (spec.has("accountId")) {
+            (spec.opt("accountId") as? String ?: throw IllegalArgumentException("INVALID_ARGUMENT")).trim().also {
+                require(it.length <= 128 && it.none(Char::isISOControl)) { "INVALID_ARGUMENT" }
+            }.takeIf(String::isNotEmpty)
+        } else null
+        val fields = linkedMapOf<String, String>()
+        for (key in listOf("fields", "jarFields")) {
+            if (!spec.has(key)) continue
+            val map = spec.optJSONObject(key) ?: throw IllegalArgumentException("INVALID_ARGUMENT")
+            require(map.length() <= 32) { "INVALID_ARGUMENT" }
+            for (name in map.keys()) {
+                require(name.matches(Regex("[A-Za-z0-9_.-]{1,64}")) &&
+                    (policy.type != "session" || name in policy.fields)) { "INVALID_ARGUMENT" }
+                val value = map.opt(name) as? String ?: throw IllegalArgumentException("INVALID_ARGUMENT")
+                val resolved = if (key == "jarFields") loginJar.valueForCommit(value) else value
+                if (resolved != null) fields[name] = resolved
+            }
+        }
+        return if (policy.type == "apiToken") {
+            val token = fields["token"] ?: fields.values.firstOrNull(String::isNotEmpty) ?: error("AUTH_EXPIRED")
+            require(token.length in 1..4096 && token.all { it.code in 33..126 }) { "INVALID_ARGUMENT" }
+            ({ vault.importTokenAndActivate(label, token, policy, id) })
+        } else {
+            check(fields.values.any(String::isNotEmpty)) { "AUTH_EXPIRED" }
+            require(fields.values.all { value -> value.length <= 4096 && value.all { it.code in 32..126 && it != ';' } }) {
+                "INVALID_ARGUMENT"
+            }
+            ({ vault.importSessionAndActivate(label, fields, policy, id) })
         }
     }
 }
