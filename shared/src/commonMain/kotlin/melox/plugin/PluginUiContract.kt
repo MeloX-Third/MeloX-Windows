@@ -1,5 +1,7 @@
 package melox.plugin
 
+import melox.music.model.MusicResourceId
+import melox.music.model.MusicTrack
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -13,10 +15,54 @@ enum class PluginUiSlot(val wire: String, val contextType: String? = null) {
 
 data class PluginUiEntry(val id: String, val title: String, val slot: PluginUiSlot)
 
+data class PluginUiRequest(
+    val entry: PluginUiEntry,
+    val page: String = entry.id,
+    val index: Int = 1,
+    val query: String = "",
+    val resource: MusicResourceId? = null,
+)
+
+data class PluginUiPage(val content: JSONObject, val tracks: List<MusicTrack>)
+data class PluginUiActionResult(val message: String?, val refresh: Boolean)
+
 internal object PluginUiContract {
     val templates = setOf("settings", "connection", "collection", "detail", "search", "status")
     private val idPattern = Regex("[A-Za-z0-9_-]{1,64}")
     private val kinds = setOf("toggle", "singleChoice", "multiChoice", "slider", "number", "text", "secret", "url", "button", "link", "status", "qr")
+
+    fun request(manifest: PluginManifest, request: PluginUiRequest): JSONObject {
+        require(request.entry in manifest.contributions) { "PERMISSION_DENIED" }
+        require(idPattern.matches(request.page) && request.index in 1..10000 && request.query.length <= 1024) { "INVALID_ARGUMENT" }
+        val scopeType = request.entry.slot.contextType
+        val resource = request.resource
+        require((scopeType == null) == (resource == null)) { "INVALID_ARGUMENT" }
+        return JSONObject().put("entry", request.entry.id).put("page", request.page)
+            .put("index", request.index).put("query", request.query).apply {
+                if (resource != null) {
+                    require(resource.sourceId == manifest.sourceId) { "PERMISSION_DENIED" }
+                    require(resource.value.isNotBlank() && resource.value.toByteArray(Charsets.UTF_8).size <= 4096) { "INVALID_ARGUMENT" }
+                    put("scope", JSONObject().put("type", scopeType).put("id", resource.value))
+                }
+            }
+    }
+
+    fun requestAction(request: JSONObject, control: String, value: Any?): JSONObject {
+        require(idPattern.matches(control)) { "INVALID_ARGUMENT" }
+        val wireValue = when (value) {
+            null, is Boolean -> value
+            is String -> value.also { require(it.length <= 2048) { "INVALID_ARGUMENT" } }
+            is Number -> value.toDouble().also { require(it.isFinite() && it in -1e9..1e9) { "INVALID_ARGUMENT" } }
+            is List<*> -> {
+                require(value.size <= 30 && value.all { it is String && idPattern.matches(it) } && value.distinct().size == value.size) {
+                    "INVALID_ARGUMENT"
+                }
+                JSONArray(value)
+            }
+            else -> throw IllegalArgumentException("INVALID_ARGUMENT")
+        }
+        return request.put("control", control).apply { if (wireValue != null) put("value", wireValue) }
+    }
 
     fun entries(values: JSONArray): List<PluginUiEntry> {
         require(values.length() in 1..32)

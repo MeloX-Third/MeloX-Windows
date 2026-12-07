@@ -25,6 +25,7 @@ internal fun PluginSettings() {
     var error by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<Pair<ByteArray, PluginArchiveReader.Package>?>(null) }
     var accountsFor by remember { mutableStateOf<SourceId?>(null) }
+    var contribution by remember { mutableStateOf<Pair<PluginManager.State, PluginUiEntry>?>(null) }
     var diagnostics by remember { mutableStateOf<String?>(null) }
     var diagnosticSource by remember { mutableStateOf<SourceId?>(null) }
     fun action(block: suspend () -> Unit) {
@@ -101,6 +102,14 @@ internal fun PluginSettings() {
                     confirmButton = { TextButton(onClick = { confirmRemove = false; action { owner.uninstall(id) } }) { Text("卸载") } },
                     dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("取消") } })
             }
+            if (entry.status == PluginManager.Status.Enabled) {
+                entry.manifest.contributions.filter {
+                    it.slot in setOf(PluginUiSlot.Extensions, PluginUiSlot.PluginDetails, PluginUiSlot.Services)
+                }.forEach { item ->
+                    TextButton(enabled = !busy, onClick = { contribution = entry to item },
+                        modifier = Modifier.testTag("plugin-contribution-${item.id}")) { Text(item.title) }
+                }
+            }
             }
         }
         damaged.forEach { item ->
@@ -126,6 +135,9 @@ internal fun PluginSettings() {
                 dismissButton = { TextButton(enabled = !busy, onClick = { pending = null }) { Text("取消") } })
         }
         accountsFor?.let { id -> PluginAccountsDialog(id, owner, onDismiss = { accountsFor = null }) }
+        contribution?.let { (state, entry) ->
+            PluginContributionDialog(owner, state, PluginUiRequest(entry)) { contribution = null }
+        }
     }
     diagnostics?.let { value -> AlertDialog(onDismissRequest = { diagnostics = null }, title = { Text("插件诊断") },
         text = { Text(value, Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) }, confirmButton = { TextButton(onClick = { diagnostics = null }) { Text("关闭") } },

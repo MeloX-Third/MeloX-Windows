@@ -5,8 +5,12 @@ import java.io.Closeable
 import java.nio.file.Files
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
 import melox.music.model.*
 import melox.music.provider.*
+import org.json.JSONObject
 import kotlin.test.*
 
 class PluginManagerTest {
@@ -53,14 +57,47 @@ class PluginManagerTest {
     }
 
     private val source = SourceId.parse("plugin:example.manager")!!
-    private fun archive(version: String, domain: String? = null) = ByteArrayOutputStream().apply {
+    private fun archive(version: String, domain: String? = null, ui: Boolean = false) = ByteArrayOutputStream().apply {
         val manifest = org.json.JSONObject().put("id", "example.manager").put("name", "Manager").put("version", version)
-            .put("apiVersion", 1).put("entry", "index.js").put("capabilities", emptyList<String>())
-            .put("networkDomains", listOfNotNull(domain)).toString()
-        ZipOutputStream(this).use { zip -> mapOf("manifest.json" to manifest, "index.js" to "globalThis.meloxPlugin={};").forEach { (name, text) ->
+            .put("apiVersion", 1).put("entry", "index.js").put("capabilities", if (ui) listOf("ui") else emptyList<String>())
+            .put("networkDomains", listOfNotNull(domain))
+        if (ui) manifest.put("contributions", listOf(mapOf("id" to "settings", "title" to "Settings", "slot" to "pluginDetails")))
+        ZipOutputStream(this).use { zip -> mapOf("manifest.json" to manifest.toString(), "index.js" to "globalThis.meloxPlugin={};").forEach { (name, text) ->
             zip.putNextEntry(ZipEntry(name)); zip.write(text.toByteArray()); zip.closeEntry()
         } }
     }.toByteArray()
+
+    @Test fun uiDiscardsResultsFromReplacedProviderAndRejectsStaleDialogs() = runBlocking {
+        val root = Files.createTempDirectory("manager-ui").toFile()
+        val started = CompletableDeferred<JSONObject>()
+        val resume = CompletableDeferred<Unit>()
+        val registry = MusicProviderRegistry(listOf(melox.provider.local.LocalProvider()))
+        val manager = PluginManager(PluginPackageStore(root), registry, PluginManager.ProviderFactory { plugin ->
+            val provider = PluginMusicProvider(plugin.manifest, PluginInvoker { method, args ->
+                assertEquals("uiPage", method)
+                started.complete(args.getJSONObject(0))
+                resume.await()
+                """{"title":"Settings","template":"settings","controls":[]}"""
+            })
+            PluginManager.LoadedProvider(provider, Closeable {})
+        })
+        try {
+            manager.install(archive("1.0.0", ui = true))
+            manager.enable(source)
+            val initial = manager.plugins.value.getValue(source)
+            val request = PluginUiRequest(initial.manifest.contributions.single())
+            val pending = async { assertFailsWith<IllegalStateException> { manager.uiPage(initial, request) } }
+            try {
+                assertFalse(started.await().has("scope"))
+                manager.accountChanged(source)
+            } finally { resume.complete(Unit) }
+            assertEquals("CANCELLED", pending.await().message)
+            assertEquals("SOURCE_UNAVAILABLE", assertFailsWith<IllegalStateException> { manager.uiPage(initial, request) }.message)
+            val current = manager.plugins.value.getValue(source)
+            assertNotEquals(initial, current)
+            assertEquals("Settings", manager.uiPage(current, request).content.getString("title"))
+        } finally { manager.close(); root.deleteRecursively() }
+    }
 
     @Test fun installedDisabledThenSharedEnableUpdateRestoreDisableAndUninstall() {
         val root = Files.createTempDirectory("manager").toFile()

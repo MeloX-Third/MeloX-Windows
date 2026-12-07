@@ -54,6 +54,18 @@ class PluginMusicProvider(val manifest: PluginManifest, private val runtime: Plu
         PluginWireContract.check(method, result)
         return result
     }
+
+    internal suspend fun uiPage(request: PluginUiRequest): PluginUiPage {
+        val content = JSONObject(call(PluginCapability.UserInterface, "uiPage", PluginUiContract.request(manifest, request)))
+        val tracks = if (content.has("tracks")) codec.list(content, "tracks", 30, codec::track) else emptyList()
+        return PluginUiPage(content, tracks)
+    }
+
+    internal suspend fun uiAction(request: PluginUiRequest, control: String, value: Any?): PluginUiActionResult {
+        val action = PluginUiContract.requestAction(PluginUiContract.request(manifest, request), control, value)
+        val result = JSONObject(call(PluginCapability.UserInterface, "uiAction", action))
+        return PluginUiActionResult(result.optString("message").takeIf(String::isNotBlank), result.optBoolean("refresh", true))
+    }
     private suspend fun catalog(capability: PluginCapability, method: String, query: String?, page: Int, size: Int): JSONObject {
         require(page > 0 && size in 1..100 && (query == null || query.length <= 1024))
         return JSONObject(if (query == null) call(capability, method, page, size) else call(capability, method, query, page, size))

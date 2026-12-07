@@ -21,9 +21,11 @@ class PluginManager(
     data class LoadedProvider(val provider: MusicProvider, val resources: Closeable)
     enum class Status { Disabled, Enabled, Failed }
     data class State(val manifest: PluginManifest, val status: Status, val error: String? = null,
-        val publisher: PluginPackageTrust.Publisher? = null, val archiveSha256: String = "", val integrityChecked: Boolean = false)
+        val publisher: PluginPackageTrust.Publisher? = null, val archiveSha256: String = "", val integrityChecked: Boolean = false,
+        internal val revision: Long = 0)
     private val lock = Any()
     private var closed = false
+    private var revision = 0L
     private val loaded = mutableMapOf<SourceId, LoadedProvider>()
     private val state = MutableStateFlow<Map<SourceId, State>>(emptyMap())
     val plugins = state.asStateFlow()
@@ -31,6 +33,25 @@ class PluginManager(
     val damagedPackages = damaged.asStateFlow()
     private val recoveryIssue = MutableStateFlow<String?>(null)
     val recoveryError = recoveryIssue.asStateFlow()
+
+    suspend fun uiPage(expected: State, request: PluginUiRequest): PluginUiPage = invokeUi(expected) { uiPage(request) }
+
+    suspend fun uiAction(expected: State, request: PluginUiRequest, control: String, value: Any? = null): PluginUiActionResult =
+        invokeUi(expected) { uiAction(request, control, value) }
+
+    private suspend fun <T> invokeUi(expected: State, call: suspend PluginMusicProvider.() -> T): T {
+        val source = expected.manifest.sourceId
+        val target = synchronized(lock) {
+            check(state.value[source] === expected && expected.status == Status.Enabled) { "SOURCE_UNAVAILABLE" }
+            loaded.getValue(source)
+        }
+        val provider = target.provider as? PluginMusicProvider ?: error("UNSUPPORTED_OPERATION")
+        val result = provider.call()
+        synchronized(lock) {
+            check(loaded[source] === target && state.value[source] === expected) { "CANCELLED" }
+        }
+        return result
+    }
 
     fun install(archive: ByteArray, approvedPublisherArchive: String? = null): PluginManifest = synchronized(lock) {
         checkOpen()
@@ -223,7 +244,7 @@ class PluginManager(
     }
     private fun publish(plugin: PluginArchiveReader.Package, status: Status, error: String? = null) {
         state.value = state.value + (plugin.manifest.sourceId to State(plugin.manifest, status, error,
-            plugin.publisher, plugin.archiveSha256, plugin.integrityChecked))
+            plugin.publisher, plugin.archiveSha256, plugin.integrityChecked, ++revision))
     }
     private fun checkOpen() { check(!closed) { "plugin manager is closed" } }
 }
