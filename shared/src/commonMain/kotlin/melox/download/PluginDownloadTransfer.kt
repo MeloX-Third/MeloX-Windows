@@ -22,7 +22,7 @@ internal object PluginDownloadTransfer {
             it.total in 1..AudioDownloadLimit.MAX_BYTES && destination.isFile && destination.length() in 1 until it.total }
         if (saved == null) clear(destination)
         val offset = if (saved == null) 0L else destination.length()
-        var resumable = false
+        var resumable = saved != null
         try {
             check(active()) { "SOURCE_UNAVAILABLE" }
             open(offset.takeIf { saved != null }, saved?.etag).use { response ->
@@ -46,6 +46,7 @@ internal object PluginDownloadTransfer {
                 require(total == -1L || total in 1..AudioDownloadLimit.MAX_BYTES) { "INVALID_ARGUMENT" }
                 PluginDownloadStagingBudget.reserve(destination, total.takeIf { it > 0 } ?: AudioDownloadLimit.MAX_BYTES).use {
                     FileOutputStream(destination, append).use { output ->
+                        resumable = false
                         if (!append) output.fd.sync()
                         if (scope != null && etag != null && total > 0) {
                             write(metadata, Resume(scope, etag, total))
@@ -61,7 +62,7 @@ internal object PluginDownloadTransfer {
                             require(received <= AudioDownloadLimit.MAX_BYTES && (total < 0 || received <= total)) { "INVALID_ARGUMENT" }
                             output.write(buffer, 0, count)
                         }
-                        require(received > 0 && (total < 0 || received == total)) { "INVALID_ARGUMENT" }
+                        if (received == 0L || (total > 0 && received < total)) throw java.io.EOFException("Incomplete audio download")
                         output.fd.sync()
                     }
                 }
@@ -69,7 +70,8 @@ internal object PluginDownloadTransfer {
                 metadata.delete()
             }
         } catch (failure: Throwable) {
-            if (!resumable || failure !is java.io.IOException || !runCatching(active).getOrDefault(false)) clear(destination)
+            if (!resumable || failure !is java.io.IOException || failure is melox.plugin.PluginMediaHttpException ||
+                !runCatching(active).getOrDefault(false)) clear(destination)
             throw failure
         }
     }

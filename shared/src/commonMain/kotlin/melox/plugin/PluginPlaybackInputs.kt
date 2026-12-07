@@ -5,6 +5,7 @@ import java.io.InputStream
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import kotlinx.coroutines.*
 import melox.music.provider.MusicProviderRegistry
@@ -19,16 +20,20 @@ internal object PluginPlaybackInputs {
     fun register(provider: PluginMusicProvider, registry: MusicProviderRegistry, generation: Long,
         url: String, headers: Map<String, String>, expiresAt: Long?,
         refresh: (() -> MediaRequest)? = null, access: PluginMediaAccess? = null): String {
-        val current = { registry.generation == generation && registry[provider.sourceId] === provider && (access?.current?.invoke() ?: true) }
-        val requestHeaders = headers.toMap()
+        val selectionCurrent = {
+            registry.generation == generation && registry[provider.sourceId] === provider && (access?.sameSelection?.invoke() ?: true)
+        }
+        val latest = AtomicReference(MediaRequest(url, headers.toMap(), expiresAt, access))
+        val current = { selectionCurrent() && (latest.get().access?.current?.invoke() ?: true) }
         PluginMediaFormats.check(url)
         PluginHttpBroker(provider.manifest).use { it.authorizeMediaUrl(url) }
         fun open(request: MediaRequest): InputStream {
-            check(current()) { "CANCELLED" }
+            val valid = { selectionCurrent() && (request.access?.current?.invoke() ?: true) }
+            check(valid()) { "CANCELLED" }
             check(request.expiresAt?.let { it > System.currentTimeMillis() } != false) { "AUTH_EXPIRED" }
-            val broker = request.access?.broker(current) ?: PluginHttpBroker(provider.manifest, accountCurrent = current)
+            val broker = request.access?.broker(valid) ?: PluginHttpBroker(provider.manifest, accountCurrent = valid)
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-            scope.launch { registry.changes.collect { if (!current()) broker.close() } }
+            scope.launch { registry.changes.collect { if (!valid()) broker.close() } }
             try {
                 val input = broker.openMedia(request.url, request.headers, request.access != null)
                 return object : java.io.FilterInputStream(input) {
@@ -38,13 +43,21 @@ internal object PluginPlaybackInputs {
                 scope.cancel(); broker.close(); throw failure
             }
         }
-        val initial = MediaRequest(url, requestHeaders, expiresAt, access)
+        val openLock = Any()
         return register(expiresAt, current) {
-            openWithRefresh(current, { open(initial) }, refresh?.let { resolve -> { open(resolve()) } }) { status ->
-                // A credential-bound media rejection means the token may have been
-                // revoked before its nominal expiry; refresh OAuth once before the
-                // single re-resolution. 410 is a gone format, not an auth failure.
-                if (status in setOf(401, 403) && access != null) provider.requestAuthorizationRefresh()
+            synchronized(openLock) {
+                check(current()) { "CANCELLED" }
+                val request = latest.get()
+                openWithRefresh(selectionCurrent, { open(request) }, refresh?.let { resolve ->
+                    {
+                        val updated = resolve()
+                        val input = open(updated)
+                        latest.set(updated)
+                        input
+                    }
+                }) { status ->
+                    if (status in setOf(401, 403) && request.access != null) provider.requestAuthorizationRefresh()
+                }
             }
         }
     }

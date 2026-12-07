@@ -153,6 +153,7 @@ class PluginAccountVault internal constructor(
     private fun selection(): String? = try { PluginPrivateFiles.read(selectedFile, 128).toString(Charsets.UTF_8) }
         catch (_: FileNotFoundException) { null }
     fun selected(): String? = synchronized(lock) { selection()?.substringBefore('\n')?.takeIf(String::isNotEmpty) }
+    internal fun selectionStamp(): String? = synchronized(lock) { selection() }
     internal fun sessionStamp(): String? = synchronized(lock) {
         val selection = selection() ?: return@synchronized null
         val id = selection.substringBefore('\n').takeIf(String::isNotEmpty) ?: return@synchronized selection

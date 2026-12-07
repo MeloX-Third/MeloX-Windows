@@ -10,7 +10,11 @@ fun interface PluginInvoker {
     suspend fun invoke(method: String, args: JSONArray): String
 }
 
-internal class PluginInvocationResult(val json: String, val accountChange: (() -> Unit)? = null)
+internal class PluginInvocationResult(
+    val json: String,
+    val accountChange: (() -> Unit)? = null,
+    val mediaAccess: PluginMediaAccess? = null,
+)
 
 /** Maps API v1 results after structural checks. Install/runtime ownership belongs to PluginManager. */
 class PluginMusicProvider(val manifest: PluginManifest, private val runtime: PluginInvoker) :
@@ -20,6 +24,9 @@ class PluginMusicProvider(val manifest: PluginManifest, private val runtime: Plu
     FallbackPlaybackCapability, LyricsCapability, PlaylistWriteCapability, PlaylistCreateCapability,
     PlaylistRenameCapability, PlaylistDeleteCapability, PlaylistRemoveMemberCapability, PlaylistReorderCapability {
     internal var mediaAccess: (() -> PluginMediaAccess)? = null
+    internal var audioInvoker: (suspend (String, JSONArray) -> PluginInvocationResult)? = null
+    internal var downloadResumeScope: (() -> String)? = null
+    internal var downloadAccountScope: (() -> String)? = null
     internal var uiActionInvoker: (suspend (String, JSONArray) -> PluginInvocationResult)? = null
     internal var localPlaybackFile: ((String) -> java.io.File?)? = null
     /** Set by the desktop runtime; guarantees the next worker invocation force-refreshes OAuth. */
@@ -202,9 +209,17 @@ class PluginMusicProvider(val manifest: PluginManifest, private val runtime: Plu
     private suspend fun resolveAudio(capability: PluginCapability, method: String, track: MusicTrack,
         quality: AudioQualityTier, external: Boolean = false): PlaybackResolution {
         if (!external) checkTrack(track)
-        // Bind authorization before script execution, so a switch cannot authorize an old URL.
-        val capturedAccess = if (!external) mediaAccess?.let { runCatching(it).getOrNull() } else null
-        val value = JSONObject(call(capability, method, trackJson(track), wire(quality.name)))
+        val trackArg = trackJson(track)
+        val qualityArg = wire(quality.name)
+        val invokeAudio = audioInvoker.takeUnless { external }
+        val result = if (invokeAudio != null) {
+            require(capability in manifest.capabilities && method in capability.methods) { "UNSUPPORTED_OPERATION" }
+            invokeAudio(method, JSONArray().put(trackArg).put(qualityArg)).also { PluginWireContract.check(method, it.json) }
+        } else {
+            val access = if (!external) mediaAccess?.let { runCatching(it).getOrNull() } else null
+            PluginInvocationResult(call(capability, method, trackArg, qualityArg), mediaAccess = access)
+        }
+        val value = JSONObject(result.json)
         return when (value.getString("type")) {
             "localTrack" -> {
                 require(method == "resolvePlayback" && !external && PluginCapability.LocalMedia in manifest.capabilities &&
@@ -220,7 +235,7 @@ class PluginMusicProvider(val manifest: PluginManifest, private val runtime: Plu
                 validateMediaUrl(url, external, allowMediaSuffix = !hasCredentialRef)
                 val access = if (hasCredentialRef) {
                     require(!external && value.getString("credential") == "active") { "PERMISSION_DENIED" }
-                    checkNotNull(capturedAccess) { "LOGIN_REQUIRED" }.also { check(it.current()) { "AUTH_EXPIRED" } }
+                    checkNotNull(result.mediaAccess) { "LOGIN_REQUIRED" }.also { check(it.current()) { "AUTH_EXPIRED" } }
                 } else null
                 val raw = value.optJSONObject("headers")
                 val headers = buildMap {

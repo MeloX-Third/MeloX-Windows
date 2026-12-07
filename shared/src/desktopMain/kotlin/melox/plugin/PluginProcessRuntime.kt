@@ -28,6 +28,7 @@ internal class PluginInvocationContext(
     val account: JSONObject?,
     val current: () -> Boolean,
     val takeAccountChange: () -> (() -> Unit)? = { null },
+    val mediaAccess: PluginMediaAccess? = null,
     val hostCalls: (String, () -> Boolean) -> PluginHostCalls,
 )
 
@@ -87,7 +88,7 @@ internal class PluginProcessRuntime(
                 try {
                     val json = future.get(8, TimeUnit.SECONDS)
                     check(valid()) { "CANCELLED" }
-                    PluginInvocationResult(json, selected?.takeAccountChange?.invoke())
+                    PluginInvocationResult(json, selected?.takeAccountChange?.invoke(), selected?.mediaAccess)
                 }
                 catch (_: TimeoutException) { error("PLUGIN_TIMEOUT") }
                 catch (failure: java.util.concurrent.ExecutionException) { throw failure.cause ?: failure }

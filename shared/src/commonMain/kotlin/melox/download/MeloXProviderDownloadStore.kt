@@ -75,11 +75,19 @@ class MeloXProviderDownloadStore internal constructor(
                 if (identity !in removedIdentities && recordsByKey.putIfAbsent(identity, record) == null) downloads += record
             }
             val tasks = withContext(Dispatchers.IO) {
-                // Resume scopes are session-local; no network or stale partial reuse on restore.
-                directory.listFiles().orEmpty().filter { it.name.endsWith(".part") }.forEach(PluginDownloadTransfer::clear)
-                directory.listFiles().orEmpty().filter { it.name.endsWith(".part.resume.json") || it.name.endsWith(".part.resume.json.tmp") }
-                    .forEach { it.delete() }
-                taskStore.load()
+                taskStore.load().also { saved ->
+                    val parts = saved.filter { it.track.id.sourceId.builtIn == null && !isDownloaded(it.track.id) }
+                        .mapTo(hashSetOf()) { partFile(key(it.track.id), it.revision).name }
+                    directory.listFiles().orEmpty().forEach { file ->
+                        when {
+                            file.name.endsWith(".part") && file.name !in parts -> PluginDownloadTransfer.clear(file)
+                            file.name.endsWith(".part.resume.json") &&
+                                (file.name.removeSuffix(".resume.json") !in parts ||
+                                    !File(directory, file.name.removeSuffix(".resume.json")).isFile) -> file.delete()
+                            file.name.endsWith(".part.resume.json.tmp") -> file.delete()
+                        }
+                    }
+                }
             }
             for (task in tasks) {
                 if (isDownloaded(task.track.id)) {
@@ -107,10 +115,6 @@ class MeloXProviderDownloadStore internal constructor(
 
     fun retry(id: MusicResourceId) {
         val attempt = attempts[key(id)] ?: return
-        if (attempt.accountScope != null) {
-            downloadErrors[key(id)] = melox.plugin.PluginErrors.message("DOWNLOAD_ACCOUNT_CHANGED")
-            return
-        }
         start(attempt.track, attempt.quality)
     }
 
@@ -123,7 +127,7 @@ class MeloXProviderDownloadStore internal constructor(
             try {
                 restoreReady.await()
                 taskStore.remove(id, attempt.revision)
-                PluginDownloadTransfer.clear(File(directory, "${digest(identity)}-${attempt.revision}.part"))
+                PluginDownloadTransfer.clear(partFile(identity, attempt.revision))
                 withContext(Dispatchers.Main) {
                     if (attempts[identity]?.revision == attempt.revision) attempts.remove(identity)
                     downloadErrors.remove(identity)
@@ -149,7 +153,7 @@ class MeloXProviderDownloadStore internal constructor(
                 restoreReady.await()
                 attempts[idKey]?.let { attempt ->
                     withContext(Dispatchers.IO) { taskStore.remove(id, attempt.revision) }
-                    PluginDownloadTransfer.clear(File(directory, "${digest(idKey)}-${attempt.revision}.part"))
+                    PluginDownloadTransfer.clear(partFile(idKey, attempt.revision))
                 }
                 recordsByKey.remove(idKey)?.let { record ->
                     withContext(Dispatchers.IO) { File(directory, record.fileName).delete() }
@@ -173,32 +177,41 @@ class MeloXProviderDownloadStore internal constructor(
     fun start(track: MusicTrack, quality: AudioQualityTier = AudioQualityTier.Standard) {
         val idKey = key(track.id)
         if (isDownloaded(track.id) || jobs.containsKey(idKey) || idKey in removing) return
-        val previous = attempts[idKey]
-        val attempt = ProviderDownloadAttempt(track, quality,
-            revision = previous?.takeIf { it.quality == quality }?.revision ?: java.util.UUID.randomUUID().toString())
-        attempts[idKey] = attempt
         downloadErrors.remove(idKey)
         activeDownloads[idKey] = true
         lateinit var job: Job
         job = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
-            val staging = File(directory, "${digest(idKey)}-${attempt.revision}.part")
+            restoreReady.await()
+            val previous = withContext(Dispatchers.Main) { attempts[idKey] }
+            var attempt = previous ?: ProviderDownloadAttempt(track, quality)
+            var staging = partFile(idKey, attempt.revision)
             var destination: File? = null
             var committed = false
             var retainPartial = false
             try {
-                restoreReady.await()
-                previous?.takeIf { it.revision != attempt.revision }?.let {
-                    PluginDownloadTransfer.clear(File(directory, "${digest(idKey)}-${it.revision}.part"))
-                }
                 if (isDownloaded(track.id)) {
                     committed = true
                     withContext(Dispatchers.Main) { attempts.remove(idKey) }
                     return@launch
                 }
-                taskStore.save(ProviderDownloadTaskStore.Task(track, quality, attempt.revision))
                 val registry = registryFactory()
                 val generation = registry.generation
                 val provider = registry[track.id.sourceId] ?: error("SOURCE_UNAVAILABLE")
+                val plugin = provider as? melox.plugin.PluginMusicProvider
+                val account = plugin?.downloadAccountScope
+                val selectedAccount = account?.invoke()
+                check(attempt.accountScope == null || attempt.accountScope == selectedAccount) { "DOWNLOAD_ACCOUNT_CHANGED" }
+                val next = ProviderDownloadAttempt(track, quality,
+                    revision = previous?.takeIf { it.quality == quality }?.revision ?: java.util.UUID.randomUUID().toString(),
+                    accountScope = selectedAccount)
+                taskStore.save(ProviderDownloadTaskStore.Task(track, quality, next.revision, accountScope = selectedAccount))
+                attempt = next
+                staging = partFile(idKey, attempt.revision)
+                previous?.takeIf { it.revision != attempt.revision }?.let {
+                    PluginDownloadTransfer.clear(partFile(idKey, it.revision))
+                }
+                val current = { registry.generation == generation && registry[track.id.sourceId] === provider && account?.invoke() == selectedAccount }
+                withContext(Dispatchers.Main) { attempts[idKey] = attempt }
                 val downloader = provider as? DownloadCapability ?: error("UNSUPPORTED_OPERATION")
                 val resolution = try { kotlinx.coroutines.withTimeout(12_000L) { downloader.resolveDownload(track, quality) } }
                     catch (timeout: kotlinx.coroutines.TimeoutCancellationException) { throw java.io.IOException("Download resolution timed out", timeout) }
@@ -208,10 +221,9 @@ class MeloXProviderDownloadStore internal constructor(
                 val fileName = "${digest(idKey)}.$extension"
                 val target = File(directory, fileName)
                 destination = target
-                check(registry.generation == generation && registry[track.id.sourceId] === provider) { "SOURCE_UNAVAILABLE" }
+                check(current()) { "SOURCE_UNAVAILABLE" }
                 if (track.id.sourceId.builtIn == null) {
-                    val plugin = provider as? melox.plugin.PluginMusicProvider ?: error("SOURCE_UNAVAILABLE")
-                    val current = { registry.generation == generation && registry[track.id.sourceId] === provider }
+                    checkNotNull(plugin) { "SOURCE_UNAVAILABLE" }
                     try {
                         downloadPlugin(plugin, playable, staging, registry.changes, current,
                             "$transferSession|$idKey|$generation|$quality|${playable.format}")
@@ -231,7 +243,7 @@ class MeloXProviderDownloadStore internal constructor(
                     }
                 } else download(playable, staging)
                 currentCoroutineContext().ensureActive()
-                check(registry.generation == generation && registry[track.id.sourceId] === provider) { "SOURCE_UNAVAILABLE" }
+                check(current()) { "SOURCE_UNAVAILABLE" }
                 java.nio.file.Files.move(staging.toPath(), target.toPath(),
                     java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
                 val record = MeloXProviderDownloadedSong(
@@ -265,10 +277,17 @@ class MeloXProviderDownloadStore internal constructor(
                 }
                 throw cancelled
             } catch (failure: Exception) {
-                retainPartial = failure is java.io.IOException && File(staging.path + ".resume.json").isFile
                 val code = melox.plugin.PluginErrors.code(failure)
-                val saved = runCatching { taskStore.save(ProviderDownloadTaskStore.Task(track, quality, attempt.revision, code)) }.isSuccess
-                withContext(Dispatchers.Main) { downloadErrors[idKey] = melox.plugin.PluginErrors.message(if (saved) code else "PERSISTENCE_FAILED") }
+                retainPartial = (failure is java.io.IOException || code in setOf("DOWNLOAD_ACCOUNT_CHANGED", "SOURCE_UNAVAILABLE")) &&
+                    File(staging.path + ".resume.json").isFile
+                val saved = runCatching {
+                    taskStore.save(ProviderDownloadTaskStore.Task(attempt.track, attempt.quality, attempt.revision, code, attempt.accountScope))
+                }.isSuccess
+                if (!saved) retainPartial = false
+                withContext(Dispatchers.Main) {
+                    if (saved) attempts[idKey] = attempt
+                    downloadErrors[idKey] = melox.plugin.PluginErrors.message(if (saved) code else "PERSISTENCE_FAILED")
+                }
             } finally {
                 if (!retainPartial) PluginDownloadTransfer.clear(staging)
                 if (!committed) {
@@ -305,16 +324,28 @@ class MeloXProviderDownloadStore internal constructor(
         }
         try {
             broker.use { transport ->
-                // Until account leases expose a durable scope, authenticated transfers restart safely.
                 val active = { current() && (resolution.pluginMediaAccess?.current?.invoke() ?: true) }
-                PluginDownloadTransfer.run(destination,
-                    if (resolution.pluginMediaAccess == null) digest(scopeIdentity) else null, active) { offset, etag ->
+                val stamp = provider.downloadResumeScope?.invoke()
+                val identity = stamp ?: scopeIdentity.takeIf { resolution.pluginMediaAccess == null }
+                val resumeScope = identity?.let {
+                    val headers = JSONArray(resolution.requestHeaders.toSortedMap().map { (name, value) ->
+                        JSONArray(listOf(name, value))
+                    })
+                    val representation = JSONArray().put(it).put(destination.name).put(resolution.requestedQuality.name)
+                        .put(resolution.format.orEmpty()).put(resolution.pluginMediaAccess != null).put(resolution.url).put(headers)
+                    digest(representation.toString())
+                }
+                PluginDownloadTransfer.run(destination, resumeScope, active) { offset, etag ->
+                    check(provider.downloadResumeScope?.invoke() == stamp) { "DOWNLOAD_ACCOUNT_CHANGED" }
                     transport.openMediaResponse(resolution.url, resolution.requestHeaders,
                         resolution.pluginMediaAccess != null, offset, etag)
                 }
+                check(provider.downloadResumeScope?.invoke() == stamp) { "DOWNLOAD_ACCOUNT_CHANGED" }
             }
         } finally { cancellation.dispose(); observer.cancel() }
     }
+
+    private fun partFile(identity: String, revision: String) = File(directory, "${digest(identity)}-$revision.part")
 
     @OptIn(kotlinx.coroutines.InternalCoroutinesApi::class)
     private suspend fun download(resolution: PlaybackResolution.Playable, destination: File) {

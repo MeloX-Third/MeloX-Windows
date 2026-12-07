@@ -17,11 +17,12 @@ internal class PluginAccountInvocation(
     private val lan = manifest.takeIf(PluginManifest::usesLan)?.let { DesktopPluginLan(it, storageBase) }
 
     fun capture(method: String = "__validate", forceRefresh: Boolean = false): PluginInvocationContext {
+        val selectionStamp = vault.selectionStamp()
         var stamp = vault.sessionStamp()
         val selected = vault.selected()
         // Unreadable credentials leave public methods available; explicit credential calls fail.
         var lease = runCatching { vault.lease() }.getOrNull()?.takeIf { it.policy == manifest.authentication }
-        check(vault.sessionStamp() == stamp) { "CANCELLED" }
+        check(vault.sessionStamp() == stamp && vault.selectionStamp() == selectionStamp) { "CANCELLED" }
         val previous = lease
         if (method != "__validate" && previous?.policy?.type == "oauth2Pkce" &&
             (forceRefresh || previous.expiresAt?.let { it <= System.currentTimeMillis() + 30_000 } == true)) {
@@ -53,7 +54,12 @@ internal class PluginAccountInvocation(
             it.type in setOf("apiToken", "session") && method in PluginCapability.UserInterface.methods
         }
         val pending = AtomicReference<(() -> Unit)?>(null)
-        return PluginInvocationContext(account, current, { pending.getAndSet(null) }) { token, active ->
+        val mediaAccess = lease?.takeIf { method in setOf("resolvePlayback", "resolveDownload") }?.let { captured ->
+            PluginMediaAccess({ captured.isCurrent() && current() }, { vault.selectionStamp() == selectionStamp }) { active ->
+                broker(manifest, active, captured)
+            }
+        }
+        return PluginInvocationContext(account, current, { pending.getAndSet(null) }, mediaAccess) { token, active ->
             val valid = { active() && current() }
             val transport = if (lanSnapshot == null) broker(manifest, valid, lease)
                 else PluginHttpBroker(manifest, accountCurrent = valid, lan = lanSnapshot.access)

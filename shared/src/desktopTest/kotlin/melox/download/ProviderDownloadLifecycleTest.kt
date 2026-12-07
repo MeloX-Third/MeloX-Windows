@@ -107,6 +107,99 @@ class ProviderDownloadLifecycleTest {
         } finally { Dispatchers.resetMain(); main.close(); directory.deleteRecursively() }
     }
 
+    @Test fun restoredCredentialedDownloadChecksAccountAndResumesWithFreshResolution() = runBlocking {
+        val main = newSingleThreadContext("download-resume-main")
+        Dispatchers.setMain(main)
+        val directory = Files.createTempDirectory("download-credentialed-resume").toFile()
+        val source = requireNotNull(SourceId.parse("plugin:example.downloadresume"))
+        val track = MusicTrack(MusicResourceId(source, "download"), "Resume fixture", emptyList())
+        val host = "media.example.com"
+        val policy = melox.plugin.PluginAuthentication("apiToken", domains = setOf(host))
+        val manifest = melox.plugin.PluginManifest(source, "Resume", "1.0.0", 1, "index.js",
+            setOf(melox.plugin.PluginCapability.Download), policy.domains, authentication = policy)
+        var account = "a".repeat(64)
+        val ranges = mutableListOf<String?>()
+        var resolutions = 0
+        fun registry(): MusicProviderRegistry {
+            val provider = melox.plugin.PluginMusicProvider(manifest) { method, _ ->
+                assertEquals("resolveDownload", method)
+                resolutions++
+                """{"type":"playable","url":"https://$host/audio","credential":"active","format":"mp3"}"""
+            }
+            provider.downloadAccountScope = { account }
+            provider.downloadResumeScope = { "stable-package-and-session:$account" }
+            provider.mediaAccess = {
+                val selected = account
+                val lease = object : melox.plugin.PluginCredentialLease {
+                    override val source = provider.sourceId
+                    override val policy = manifest.authentication!!
+                    override val token = "host-only-token"
+                    override val expiresAt: Long? = null
+                    override fun isCurrent() = selected == account
+                }
+                melox.plugin.PluginMediaAccess(lease::isCurrent) { active ->
+                    melox.plugin.PluginHttpBroker(manifest, accountCurrent = active, credential = lease,
+                        internalTransport = okhttp3.Interceptor { chain ->
+                            val request = chain.request()
+                            assertEquals("Bearer host-only-token", request.header("Authorization"))
+                            ranges.add(request.header("Range"))
+                            val response = okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1)
+                                .message("fixture").header("ETag", "\"audio-v1\"")
+                            if (ranges.size == 1) {
+                                val truncated = object : okhttp3.ResponseBody() {
+                                    override fun contentType(): okhttp3.MediaType? = null
+                                    override fun contentLength(): Long = 6
+                                    override fun source(): okio.BufferedSource = okio.Buffer().writeUtf8("abc")
+                                }
+                                response.code(200).body(truncated).build()
+                            } else {
+                                assertEquals("bytes=3-", request.header("Range"))
+                                assertEquals("\"audio-v1\"", request.header("If-Range"))
+                                response.code(206).header("Content-Range", "bytes 3-5/6").body("def".toResponseBody()).build()
+                            }
+                        })
+                }
+            }
+            return MusicProviderRegistry(listOf(melox.provider.local.LocalProvider())).also { it.registerDynamic(provider) }
+        }
+        try {
+            val firstRegistry = registry()
+            val first = MeloXProviderDownloadStore(directory) { firstRegistry }
+            withContext(main) { first.start(track) }
+            awaitIdle(first)
+            val saved = ProviderDownloadTaskStore(directory).load().single()
+            assertEquals(account, saved.accountScope)
+            assertFalse(first.isDownloaded(track.id))
+            val part = directory.listFiles()!!.single { it.extension == "part" }
+            assertEquals("abc", part.readText())
+            for (file in directory.listFiles()!!.filter { it.extension == "json" }) {
+                assertFalse(file.readText().contains(host))
+                assertFalse(file.readText().contains("host-only-token"))
+            }
+
+            account = "b".repeat(64)
+            val restoredRegistry = registry()
+            val restored = MeloXProviderDownloadStore(directory) { restoredRegistry }
+            withTimeout(5000) { while (withContext(main) { restored.attempts.isEmpty() }) delay(10) }
+            withContext(main) { restored.start(track, AudioQualityTier.Lossless) }
+            awaitIdle(restored)
+            val blocked = ProviderDownloadTaskStore(directory).load().single()
+            assertEquals("DOWNLOAD_ACCOUNT_CHANGED", blocked.errorCode)
+            assertEquals(saved.revision, blocked.revision)
+            assertEquals(saved.quality, blocked.quality)
+            assertEquals(1, resolutions)
+            assertEquals(listOf<String?>(null), ranges)
+
+            account = saved.accountScope!!
+            withContext(main) { restored.retry(track.id) }
+            awaitIdle(restored)
+            assertEquals(listOf(null, "bytes=3-"), ranges)
+            assertEquals(2, resolutions)
+            assertEquals("abcdef", java.io.File(java.net.URI(requireNotNull(restored.localPlaybackUri(track.id)))).readText())
+            assertTrue(ProviderDownloadTaskStore(directory).load().isEmpty())
+        } finally { Dispatchers.resetMain(); main.close(); directory.deleteRecursively() }
+    }
+
     private suspend fun awaitIdle(store: MeloXProviderDownloadStore) {
         @Suppress("UNCHECKED_CAST")
         val jobs = MeloXProviderDownloadStore::class.java.getDeclaredField("jobs").let {
