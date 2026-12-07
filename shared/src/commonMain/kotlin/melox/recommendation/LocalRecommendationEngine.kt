@@ -3,7 +3,6 @@ package melox.recommendation
 import melox.music.provider.MeloXMusicProviders
 import melox.music.provider.TrackAggregation
 import melox.music.provider.UnifiedMusicService
-import melox.music.model.MusicSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,17 +48,16 @@ object LocalRecommendationEngine {
         job = scope.launch {
             val existing = withContext(Dispatchers.IO) { LocalRecommendationStore.readFeatures() }
             LocalRecommendationStore.progress.value = LocalAnalysisProgress(LocalAnalysisStage.SyncPreparing, 0, 0, message = "准备本地聚合数据", isFullAnalysis = true)
-            val trainingTracks = runCatching {
-                val registry = MeloXMusicProviders.create()
-                UnifiedMusicService(registry).collectAggregationTracks(MusicSource.entries.toSet(), pageSizePerProvider = 100).tracks
-            }.onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyList())
-            val candidateTracks = runCatching {
-                val registry = MeloXMusicProviders.create()
-                val selection = melox.music.provider.MusicProviderSelectionStore
-                val dynamic = if (selection.unifiedEnabled()) selection.unifiedSourceIds().filter { it.builtIn == null } else emptyList()
-                val sources = MusicSource.entries.mapTo(linkedSetOf(), melox.music.model.SourceId::fromBuiltIn) + dynamic
-                UnifiedMusicService(registry).collectRecommendationCandidatesSourceIds(sources, limitPerProvider = 30)
-            }.onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyList())
+            val registry = MeloXMusicProviders.create()
+            val service = UnifiedMusicService(registry)
+            val selection = melox.music.provider.MusicProviderSelectionStore
+            val optedIn = if (selection.unifiedEnabled()) selection.unifiedSourceIds() else emptySet()
+            val sources = (registry.providers + registry.enabledDynamicProviders().filter { it.sourceId in optedIn })
+                .mapTo(linkedSetOf()) { it.sourceId }
+            val trainingTracks = runCatching { service.collectAggregationTracks(sources, pageSizePerProvider = 100).tracks }
+                .onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyList())
+            val candidateTracks = runCatching { service.collectRecommendationCandidatesSourceIds(sources, limitPerProvider = 30) }
+                .onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyList())
             currentCoroutineContext().ensureActive()
             LocalRecommendationStore.progress.value = LocalAnalysisProgress(LocalAnalysisStage.Syncing, trainingTracks.size, trainingTracks.size + candidateTracks.size, message = "已采集 ${trainingTracks.size} 个训练来源和 ${candidateTracks.size} 个候选来源", isFullAnalysis = true)
             val trainingGroups = TrackAggregation.aggregate(trainingTracks)

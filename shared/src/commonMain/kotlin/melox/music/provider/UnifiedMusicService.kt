@@ -115,22 +115,29 @@ class UnifiedMusicService(
         val failures: List<SearchFailure> = emptyList(),
     )
 
+    /** Training data follows the live registry, including plugins the user opted into. */
     suspend fun collectAggregationTracks(
-        sources: Set<MusicSource>,
+        sources: Set<SourceId>,
         pageSizePerProvider: Int = 100,
     ): AggregationResult = coroutineScope {
-        val results = MusicSource.entries.filter(sources::contains).map { source ->
+        val generation = registry.generation
+        val results = sources.sortedBy { it.value }.map { source ->
             async {
-                val capability = registry[source] as? LocalAggregationCapability
-                if (capability == null) {
-                    ProviderResult(source, emptyList(), null)
-                } else {
-                    runCatching { capability.aggregationTracks(page = 1, pageSize = pageSizePerProvider.coerceIn(1, 200)).items }
-                        .fold({ ProviderResult(source, it, null) }, {
-                            if (it is CancellationException) throw it
-                            ProviderResult(source, emptyList(), SearchFailure(source, it.message ?: "${source.displayName} 聚合数据读取失败"))
-                        })
+                val provider = registry[source] ?: return@async ProviderResult(source, emptyList(), null)
+                val capability = provider as? LocalAggregationCapability
+                    ?: return@async ProviderResult(source, emptyList(), null)
+                val page = try {
+                    capability.aggregationTracks(page = 1, pageSize = pageSizePerProvider.coerceIn(1, 200))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    return@async ProviderResult(source, emptyList(), SearchFailure(source, error.message ?: "${source.displayName} 聚合数据读取失败"))
                 }
+                if (registry.generation != generation || registry[source] !== provider) {
+                    return@async ProviderResult(source, emptyList(), SearchFailure(source, "音源状态已变化"))
+                }
+                require(page.items.all { it.id.sourceId == source }) { "aggregation source identity mismatch" }
+                ProviderResult(source, page.items, null)
             }
         }.awaitAll()
         AggregationResult(results.flatMap(ProviderResult::tracks), results.mapNotNull(ProviderResult::failure))

@@ -31,6 +31,47 @@ class DynamicProviderRegistryTest {
         assertTrue(service.collectRecommendationCandidatesSourceIds(setOf(id)).isEmpty())
     }
 
+    @Test fun trainingAggregationFollowsTheLiveRegistryAndStopsAcceptingStaleProviders() = runBlocking {
+        val registry = MusicProviderRegistry(listOf(builtIn))
+        val id = SourceId.parse("plugin:example.catalog")!!
+        val liteId = SourceId.parse("plugin:example.lite")!!
+        val own = MusicTrack(MusicResourceId(id, "123"), "Track", listOf(MusicArtistRef(name = "Artist")))
+        var foreign = false
+        var changeDuringRead = false
+        val provider = object : MusicProvider, LocalAggregationCapability {
+            override val sourceId = id
+            override val displayName = "Example"
+            override val capabilities = emptySet<MusicCapability>()
+            override suspend fun aggregationTracks(page: Int, pageSize: Int): MusicPage<MusicTrack> {
+                if (changeDuringRead) registry.setDynamicEnabled(id, false)
+                return MusicPage(listOf(if (foreign) own.copy(id = MusicResourceId(MusicSource.Netease, "123")) else own), page, pageSize)
+            }
+        }
+        val failing = object : MusicProvider, LocalAggregationCapability {
+            override val sourceId = liteId
+            override val displayName = "Lite"
+            override val capabilities = emptySet<MusicCapability>()
+            override suspend fun aggregationTracks(page: Int, pageSize: Int): MusicPage<MusicTrack> =
+                throw IllegalStateException("Lite offline")
+        }
+        registry.registerDynamic(provider)
+        registry.registerDynamic(failing)
+        val service = UnifiedMusicService(registry)
+        val sources = setOf(id, liteId, SourceId.fromBuiltIn(MusicSource.Netease))
+        val collected = service.collectAggregationTracks(sources)
+        assertEquals(listOf(own), collected.tracks)
+        assertEquals(listOf(liteId), collected.failures.map { it.sourceId })
+        assertEquals("Lite offline", collected.failures.single().message)
+        assertTrue(service.collectAggregationTracks(emptySet()).tracks.isEmpty())
+
+        foreign = true
+        assertFailsWith<IllegalArgumentException> { service.collectAggregationTracks(setOf(id)) }
+        foreign = false
+        changeDuringRead = true
+        assertTrue(service.collectAggregationTracks(setOf(id)).tracks.isEmpty())
+        assertTrue(service.collectAggregationTracks(setOf(id)).tracks.isEmpty())
+    }
+
     @Test fun searchRejectsForeignIdentitiesAndResultsFromDisabledProvider() = runBlocking {
         val registry = MusicProviderRegistry(listOf(builtIn))
         val id = SourceId.parse("plugin:example.catalog")!!
