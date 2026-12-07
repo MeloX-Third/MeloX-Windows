@@ -73,6 +73,13 @@ object DesktopPluginRuntime {
             PluginAccountVault(source).importTokenAndActivate(label, token, requireNotNull(expected.authentication))
         }
     }
+    fun importSession(source: melox.music.model.SourceId, label: String, fields: Map<String, String>) {
+        val manager = manager()
+        val expected = manager.plugins.value[source]?.manifest ?: error("SOURCE_UNAVAILABLE")
+        manager.changeAccount(source, expected) {
+            PluginAccountVault(source).importSessionAndActivate(label, fields, requireNotNull(expected.authentication))
+        }
+    }
 
     suspend fun login(source: melox.music.model.SourceId, label: String, replaceSelected: Boolean = false) {
         val state = manager().plugins.value[source] ?: error("SOURCE_UNAVAILABLE")

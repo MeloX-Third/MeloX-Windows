@@ -113,9 +113,7 @@ internal fun PluginSettings() {
                 text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                     Text("${candidate.manifest.name} · ${candidate.manifest.version}")
                     Text(candidate.manifest.sourceId.value)
-                    Text("能力：${candidate.manifest.capabilities.joinToString { it.wireName }}")
-                    Text("网络域名：${candidate.manifest.networkDomains.joinToString()}")
-                    Text("认证方式：${candidate.manifest.authentication?.type ?: "无"}")
+                    Text(PluginPermissions.describe(candidate.manifest))
                     Text("当前发布者：${previous?.publisher?.fingerprint ?: "未签名或尚未安装"}")
                     Text("候选发布者：${candidate.publisher?.fingerprint ?: "未签名"}")
                     Text("包摘要：${candidate.archiveSha256}")
@@ -144,6 +142,8 @@ private fun PluginAccountsDialog(source: SourceId, manager: PluginManager, onDis
     var selected by remember(source) { mutableStateOf<String?>(null) }
     var label by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
+    var sessionFields by remember(source) { mutableStateOf(emptyMap<String, String>()) }
+    var cookieText by remember(source) { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var loginJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -168,7 +168,7 @@ private fun PluginAccountsDialog(source: SourceId, manager: PluginManager, onDis
             error = PluginErrors.describe(failure)
         }
     }
-    DisposableEffect(source) { onDispose { loginJob?.cancel(); token = "" } }
+    DisposableEffect(source) { onDispose { loginJob?.cancel(); token = ""; sessionFields = emptyMap(); cookieText = "" } }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("${entry?.manifest?.name ?: "插件"}账号") }, text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
         accounts.forEach { account ->
             Text(account.displayName + if (selected == account.id) "（当前）" else "")
@@ -185,6 +185,26 @@ private fun PluginAccountsDialog(source: SourceId, manager: PluginManager, onDis
                 TextButton(enabled = !busy && label.isNotBlank() && token.isNotBlank(), onClick = {
                     val value = token; token = ""
                     action { DesktopPluginRuntime.importToken(source, label, value) }
+                }) { Text("导入并选择") }
+            }
+            "session" -> {
+                val auth = entry?.manifest?.authentication
+                auth?.fields?.forEach { field ->
+                    OutlinedTextField(sessionFields[field].orEmpty(), { value ->
+                        sessionFields = sessionFields + (field to value)
+                    }, label = { Text(field) }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                }
+                if (auth?.cookieImport == true) {
+                    OutlinedTextField(cookieText, { cookieText = it }, label = { Text("粘贴 Cookie（可选）") }, singleLine = true)
+                    TextButton(enabled = !busy && cookieText.isNotBlank(), onClick = {
+                        val parsed = PluginAccountVault.parseCookieImport(cookieText, auth.fields.toSet())
+                        if (parsed.isNotEmpty()) { sessionFields = sessionFields + parsed; cookieText = "" }
+                    }) { Text("解析 Cookie") }
+                }
+                TextButton(enabled = !busy && label.isNotBlank() && sessionFields.values.any { it.isNotBlank() }, onClick = {
+                    val fields = sessionFields
+                    action { DesktopPluginRuntime.importSession(source, label, fields) }
+                    sessionFields = emptyMap(); cookieText = ""
                 }) { Text("导入并选择") }
             }
             "oauth2Pkce" -> {
