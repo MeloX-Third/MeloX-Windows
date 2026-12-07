@@ -47,15 +47,8 @@ fun requestedLyricPreference(): MeloXLyricPreference =
     MeloXLyricPreference.fromSetting(melox.settings.MeloXSettingsRuntime.lyricLanguage)
 
 fun applyLyricTranslationPreference(document: LyricsDocument, preference: MeloXLyricPreference): LyricsDocument {
-    val decision = LyricTranslationPolicy.decide(LyricTranslationPolicy.detectLanguage(document), preference)
-    val translations = document.lines.flatMap { line ->
-        listOfNotNull(line.translation) + line.accompaniment.mapNotNull { it.translation }
-    }
-    val selected = if (decision != LyricTranslationDecision.NeedTranslation ||
-        !LyricTranslationPolicy.translationMatches(translations, preference)) {
-        LyricTranslationPolicy.withoutTranslations(document)
-    } else document
-    return MeloXLyricScriptConverter.convert(selected, preference.script)
+    val filtered = LyricTranslationPolicy.filterTranslations(document, preference)
+    return MeloXLyricScriptConverter.convert(filtered, preference.script)
 }
 
 /** ICU4J is the JVM equivalent of Android ICU. Transliterator is not thread safe. */

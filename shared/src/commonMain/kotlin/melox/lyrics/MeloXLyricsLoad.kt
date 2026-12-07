@@ -146,16 +146,14 @@ class MeloXLyricsLoad(
 
     private suspend fun supplementTranslations(main: LyricsDocument, jobs: List<Deferred<LyricsDocument>>,
         preference: MeloXLyricPreference): LyricsDocument {
-        if (LyricTranslationPolicy.decide(LyricTranslationPolicy.detectLanguage(main), preference) !=
-            LyricTranslationDecision.NeedTranslation) return main
-        var combined = applyLyricTranslationPreference(main, preference)
+        val filtered = LyricTranslationPolicy.filterTranslations(main, preference)
+        fun needsTranslation(line: LyricLine) = LyricTranslationPolicy.needsTranslation(line.text, preference)
+        if (filtered.lines.none { it.translation.isNullOrBlank() && needsTranslation(it) }) return filtered
+        var combined = filtered
         withTimeoutOrNull(2_000L) {
             jobs.forEach { job ->
                 if (!job.isCompleted || job.isCancelled) return@forEach
-                val candidate = job.await()
-                if (LyricTranslationPolicy.translationMatches(candidate.lines.mapNotNull { it.translation }, preference)) {
-                    combined = LyricTranslationPolicy.combineTranslations(combined, candidate) ?: combined
-                }
+                combined = LyricTranslationPolicy.mergeAvailableTranslations(combined, job.await(), preference)
             }
         }
         return combined

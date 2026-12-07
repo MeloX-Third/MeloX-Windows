@@ -45,6 +45,7 @@ data class LyricAccompaniment(
     val romanization: String? = null,
     val agent: LyricAgent? = null,
     val timingKind: LyricTimingKind = LyricTimingKind.Precise,
+    val translationLanguage: String? = null,
 )
 
 enum class LyricSource { Netease, QQMusic, Kugou, AppleMusic, AmlL, Local }
@@ -63,6 +64,7 @@ data class LyricLine(
     val agent: LyricAgent? = null,
     val timingKind: LyricTimingKind = LyricTimingKind.Precise,
     val accompaniment: List<LyricAccompaniment> = emptyList(),
+    val translationLanguage: String? = null,
 )
 
 data class LyricsDocument(
@@ -163,9 +165,8 @@ object NeteaseLyricParser {
         val primary = if (yrcLines.isNotEmpty()) yrcLines else lrcLines
         if (primary.isEmpty()) return LyricsDocument(emptyList())
 
-        val translated = selectSecondary(translatedYrc, translatedLrc)
-        val romanized = selectSecondary(romanizedYrc, romanizedLrc)
-        val alignedTranslations = alignSecondary(primary, translated)
+        val alignedTranslations = alignTranslations(primary, lrcLines, translatedYrc, translatedLrc, yrcLines.isNotEmpty())
+        val romanized = selectSecondary(romanizedYrc, romanizedLrc, hasYrc = yrcLines.isNotEmpty())
         val alignedRomanizations = alignSecondary(primary, romanized)
 
         return LyricsDocument(
@@ -284,9 +285,58 @@ object NeteaseLyricParser {
         return result.sortedBy { it.timeMs }
     }
 
-    private fun selectSecondary(yrc: String, lrc: String): List<LyricLine> {
-        val synchronized = parseYrc(yrc)
-        return if (synchronized.isNotEmpty()) synchronized else parseLrc(lrc)
+    private fun alignTranslations(
+        primary: List<LyricLine>,
+        lrcLines: List<LyricLine>,
+        translatedYrc: String,
+        translatedLrc: String,
+        hasYrc: Boolean,
+    ): List<LyricLine?> {
+        val lineTranslations = parseLrc(translatedLrc)
+        if (!hasYrc) return alignTranslationTrack(primary, lineTranslations)
+
+        val wordTranslations = parseYrc(translatedYrc).ifEmpty { parseLrc(translatedYrc) }
+        val preferred = alignTranslationTrack(primary, wordTranslations)
+        if (lrcLines.isEmpty()) {
+            val fallback = alignTranslationTrack(primary, lineTranslations)
+            return preferred.mapIndexed { index, match -> match ?: fallback[index] }
+        }
+
+        // Match ordinary translations against their own original timestamps first.
+        val ordinary = alignTranslationTrack(lrcLines, lineTranslations)
+        val indices = lrcLines.withIndex().associate { (index, line) -> line.timeMs to index }
+        val offset = estimateSecondaryOffset(primary, lrcLines)
+        val originals = alignSecondary(primary, lrcLines)
+        // When both originals have the same structure, small transcription
+        // differences (e.g. "at time" vs "at times") can still share a line.
+        val sameStructure = primary.size == lrcLines.size &&
+            primary.indices.count { originalKey(primary[it]) == originalKey(lrcLines[it]) } * 5 >= primary.size * 4
+        return preferred.mapIndexed { index, match ->
+            if (match != null) return@mapIndexed match
+            val original = originals[index] ?: return@mapIndexed null
+            val partnerIndex = indices[original.timeMs + offset] ?: return@mapIndexed null
+            if (originalKey(primary[index]) == originalKey(original) || (sameStructure && index == partnerIndex)) {
+                ordinary[partnerIndex]
+            } else null
+        }
+    }
+
+    private fun originalKey(line: LyricLine): String = line.text.lowercase().filter(Char::isLetterOrDigit)
+
+    private fun alignTranslationTrack(primary: List<LyricLine>, translations: List<LyricLine>): List<LyricLine?> {
+        if (translations.isEmpty()) return List(primary.size) { null }
+        val byTime = translations.associateBy(LyricLine::timeMs)
+        val exact = primary.map { byTime[it.timeMs] }
+        // A shared timestamp grid is stronger evidence than a nearby line.
+        // In particular, blank translation rows are omitted during parsing.
+        if (exact.count { it != null } * 2 >= translations.size) return exact
+        return alignSecondary(primary, translations)
+    }
+
+    private fun selectSecondary(yrc: String, lrc: String, hasYrc: Boolean): List<LyricLine> {
+        // ytlrc and yromalrc can use LRC syntax while following the YRC timeline.
+        val wordTimeline = if (hasYrc) parseYrc(yrc).ifEmpty { parseLrc(yrc) } else emptyList()
+        return wordTimeline.ifEmpty { parseLrc(lrc) }
     }
 
     internal fun alignSecondary(
