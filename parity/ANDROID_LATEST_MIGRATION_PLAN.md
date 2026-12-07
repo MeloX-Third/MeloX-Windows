@@ -2,10 +2,10 @@
 
 ## 基线与规则
 
-- Android 唯一功能基线：`D:\MeloX-Android` 当前 `main`，提交 `37e352d`（MeloX 0.7.5+）。`edc829e..37e352d` 共 3 个提交（`2ebe5fd`、`01c8592`、`37e352d`），仅改动仓库地址、更新清单校验地址和 legal 联系地址，无功能差异。
-- 本基线比原活跃基线 `53244b9` 前进 **258 个提交**（`edc829e` 为 255）；不能把旧矩阵中的 `IMPLEMENTED` 当作对最新源码的验收结论。
+- Android 唯一功能基线：`D:\MeloX-Android` 当前 `main`，提交 `5b60a408`（MeloX 0.7.5+）。相对旧基线 `37e352d` 前进 **170 个提交**，覆盖 254 个文件（+14,290/−3,186）；`70f69074..5b60a408` 仅 README 文档，无功能差异。
+- 本基线比原活跃基线 `53244b9` 前进 **428 个提交**（`37e352d` 为 258）；不能把旧矩阵中的 `IMPLEMENTED` 当作对最新源码的验收结论。
 - 桌面 UI 另以 `parity/desktop-a41ea0e/MATRIX.md` 锁定的 MeloX Desktop `a41ea0e1e1fa69fb543d827b853fe3aff5420951` 为唯一桌面视觉/交互真源。Android 手机页面不得直接充当 Windows 桌面页面模板；业务、模型、持久化及服务可以复用。
-- 手机 UI 在桌面完成并回归后，以 Android `37e352d` 的 Android 页面与交互为真源，独立实施和验收。
+- 手机 UI 在桌面完成并回归后，以 Android `5b60a408` 的 Android 页面与交互为真源，独立实施和验收。
 - Android 工作区存在用户未提交修改。只读比较提交内容，不覆盖、不暂存、不清理 Android 工作区。
 - 原子提交：每完成一个独立功能或修改一个功能，验证后立即本地 commit；计划和文档另行提交，不混入无关功能。不自动 push。
 - 本计划按“已实现 / 部分实现 / 缺失 / 平台不适用 / 受外部验收阻塞”逐项登记。代码存在不等于迁移完成；需要测试、桌面生产场景或设备证据的分别验证。
@@ -26,7 +26,7 @@
 
 最新增量：Windows AppContainer 受限启动器（`9cc247c`）、真实 JVM/V8 与宿主存储 IPC（`6a9b8a6`、`fc90f7e`）、OS 权限探针（`c5cc0bd`）、Provider 工厂（`81c307c`）和原子 RX bundle 部署（`643f3c7`）已完成专项验证。覆盖至 `643f3c7` 的完整回归共享 618 项通过，桌面 13 项通过／6 条件跳过，JAR 成功（证据 `f85dfc1`）。账号调用上下文（`d406f84`）、调用前 OAuth 刷新（`1b02dee`）、生产初始化（`39bcfaf`）和桌面插件管理/账号弹窗（`25fd768`）随后通过相关专项/桌面回归；真实窗口操作与公网 OAuth 仍待验收。当前补启动帧兼容性、媒体账号租约与重解析，继续剩余桌面审计；全量迁移仍未完成。
 
-- Windows 仓库：`D:\MeloX-Windows`，工作分支浅克隆；Windows 基线当前为 `8e4b47f`，与 Android 历史不共享 Git ancestry。
+- Windows 仓库：`D:\MeloX-Windows`，工作分支浅克隆；Windows 基线当前为 `1008685`，与 Android 历史不共享 Git ancestry。
 - 默认电脑布局已改为新安装/无设置时启用；显式存量偏好保持原值。
 - 已迁移并通过 `:shared:compileKotlinDesktop`：循环模式持久化/恢复、上一首/下一首 300ms 防抖。
 - 上述既有工作区改动是用户工作成果，后续保留。
@@ -78,7 +78,8 @@
 
 | 阶段/范围 | 状态 | 证据/备注 |
 |---|---|---|
-| 基线锁定 | DONE | Android `37e352d`；258 commits after `53244b9`（`edc829e` 为 255）；`edc829e..37e352d` 无功能差异；旧矩阵只作历史证据 |
+| 基线锁定 | DONE | Android `5b60a408`；相对 `37e352d` 170 commits / 254 files；`70f69074..5b60a408` 仅 README；相对 `53244b9` 共 428 commits；旧矩阵只作历史证据 |
+| 基线重定差分 | IN_PROGRESS | `37e352d..5b60a408` 新增插件会话认证/签名请求、歌单写入、UI 扩展、本地媒体、LAN token、媒体域名后缀、词级歌词、音频修复与下载进度；逐 subsystem 审计中 |
 | 默认电脑 UI | DONE | `MeloXSettingsRuntime.kt` 两个缺省读取均为 `true`；显式偏好不覆盖 |
 | repeat 持久化 + 切歌防抖 | DONE | `MeloXPlaybackModePreferences.kt`、`PlaybackCommands.kt`；桌面编译成功 |
 | 最新提交 AutoMix race / system lyrics job | AUDIT | 先按 Windows PCM/歌词任务模型做生命周期审计，再落等价修复和测试 |
@@ -101,6 +102,8 @@
 | 动态音源身份基础类型 | PARTIAL | `70ac17a` 迁移 SourceId 和严格 SourceResourceUri；`fdd6d93` 将 MusicResourceId 接到完整身份，保留内置构造兼容，未知来源旧 API 明确拒绝。完整回归共享层 498 项通过、桌面 10 通过/6 条件跳过、JAR 成功；Provider、持久化及 UI 接线仍在迁移，不能视为插件可用 |
 | 存储设置下载控制 | IMPLEMENTED | `69a36ca` 增加暂停/继续/取消和暂停任务展示；暂停专项两项及桌面编译通过，真实传输/指针回放待验收 |
 | 动态 Provider 注册与搜索 | PARTIAL | `64ab50f` 注册表生命周期、`33c0a90` 共享动态注册及 SourceId 搜索分发、`c5e059d` 来源选择与聚合白名单持久化、`1d3d5d1` 桌面聚合查询及推荐候选收集校验；完整回归共享层 511 项通过、桌面 10 通过/6 条件跳过、JAR 成功。实际插件加载、动态来源管理控件、播放/下载解析及手机 UI 仍待迁移 |
+| 动态来源打包运行时 fixture | IMPLEMENTED | `dafce70` 用生产 `WindowsPluginWorkerBundle`+AppContainer 启动，安装打包 `manifest.json`/`index.js` 归档并经 `PluginManager.install/enable` 触发真实 JVM/V8 搜索；插件专项 34 suites / 98 tests 通过。仅覆盖匿名 search，账号/凭据/受控传输仍未覆盖 |
+| 插件清单与协议对齐 5b60a408 | IMPLEMENTED | `1008685` 对齐 `70f69074`：新增 ui/localMedia/playlistWrite/Create/Rename/Delete/RemoveMember/Reorder 能力，`contributions`/`PluginUiContract`、session 认证、LAN cookie/token、`mediaDomainSuffixes`、`albumTrackId`/`isrc`、`isEditable`/`memberIds`、词级歌词与 `localTrack` 结构校验；歌单写入接口与 `PlaylistWriteCapability` 接线。插件专项 34 suites / 98 tests 通过；会话注入、签名请求、本地媒体和 UI 页面执行仍未迁移 |
 | 动态媒体生产入口 | PARTIAL | `634c025` 下载身份与完整索引；`1df68a6` 动态播放解析、本地下载优先及来源变更拒绝，18 项播放专项通过；`94cfbf5` 桌面列表/收藏/菜单/音质动态身份接线，桌面测试和 JAR 通过；`9349aac` 推荐生产候选白名单；`31e9a3e` 动态歌曲 JSON 解析边界。实际插件运行时/受控传输、歌词身份和其余页面待迁移 |
 | Provider 下载任务恢复基础 | PARTIAL | `38910c1` 任务存储、PluginJson/PluginErrors；`bba0598` 生产恢复、手动重试、临时文件提交、HTTP 取消与等待所有者清理；`d40efe5` 桌面任务入口。下载专项 12 项通过，桌面 10 通过/6 条件跳过、JAR 成功。账号系统及受控插件媒体传输仍待完成；Android Provider 下载只提供重试/取消，暂停继续属于独立网易下载路径 |
 | 当前回归待查 | OPEN | 最新完整命令覆盖 `5be06e0`：共享层 592 项通过、0 跳过，桌面 13 通过/6 条件跳过，JAR 成功（3 分 2 秒）。覆盖推荐池/首页种子、动态首页/排行榜、音乐库及专辑/歌手分页、探索来源接线。先前 AutoMix 连续交接输出数失败未复现，尚未定位偶发原因，保留待查 |
@@ -128,3 +131,5 @@
 
 - 初版：锁定 Android 最新提交 `edc829e` 和独立 Desktop UI 真源；纠正旧计划仍以 0.6.5 为活跃 Android 基线的问题。
 - 原子提交约定已落地：计划 `4bb6237`、默认桌面布局 `30f35c9`、循环模式持久化 `9df75fe`、切歌防抖 `12cc1bb`、AutoMix 状态原子更新 `a812694`。原合并播放提交已拆分为两项独立提交。
+- 基线更新至 `5b60a408`：相对 `37e352d` 170 个提交、254 个文件；`70f69074..5b60a408` 仅 README。新增插件会话认证/签名请求、歌单写入、声明式 UI、本地媒体、LAN token、媒体域名后缀、词级歌词与播放/下载修复纳入缺口登记。
+- `dafce70` 新增生产打包运行时 fixture；`1008685` 将清单、能力、UI 契约和 wire 校验对齐新基线，插件专项 34 suites / 98 tests 通过。
