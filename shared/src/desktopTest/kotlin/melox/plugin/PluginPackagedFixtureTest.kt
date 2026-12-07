@@ -2,6 +2,8 @@ package melox.plugin
 
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.file.Files
 import java.util.UUID
 import java.util.zip.ZipEntry
@@ -15,6 +17,7 @@ import melox.platform.getPreferences
 import melox.platform.WindowsDpapi
 import melox.playback.NeteasePlaybackResolver
 import melox.playback.ProviderPlaybackResolver
+import melox.player.FfmpegPcmDecoder
 import melox.provider.local.LocalMusicRepository
 import melox.provider.local.LocalTrackRecord
 import kotlin.test.*
@@ -127,10 +130,21 @@ class PluginPackagedFixtureTest {
         val launcher = fixtureLauncher(root)
         val prefs = getPreferences("melox_test_local_plugin_$suffix")
         val repository = LocalMusicRepository(prefs)
-        val file = File(root, "fixture.wav").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val sampleRate = 44_100
+        val frameBytes = 4
+        val frameCount = sampleRate / 2
+        val wave = ByteBuffer.allocate(44 + frameCount * frameBytes).order(ByteOrder.LITTLE_ENDIAN)
+        wave.put("RIFF".toByteArray()).putInt(36 + frameCount * frameBytes).put("WAVEfmt ".toByteArray())
+            .putInt(16).putShort(1).putShort(2).putInt(sampleRate).putInt(sampleRate * frameBytes).putShort(4).putShort(16)
+            .put("data".toByteArray()).putInt(frameCount * frameBytes)
+        repeat(frameCount) { frame ->
+            val sample = (if (frame < frameCount / 2) 1000 else -2000).toShort()
+            wave.putShort(sample).putShort(sample)
+        }
+        val file = File(root, "fixture.wav").apply { writeBytes(wave.array()) }
         val id = "a".repeat(24)
         repository.replaceTracks(listOf(LocalTrackRecord(id, file.toURI().toString(), file.name,
-            "Indexed song", "Fixture artist", "Fixture album", 1000, "audio/wav", file.length(), file.lastModified())))
+            "Indexed song", "Fixture artist", "Fixture album", 500, "audio/wav", file.length(), file.lastModified())))
         val manifest = JSONObject().put("id", "example.localfixture").put("name", "Local fixture").put("version", "1.0.0")
             .put("apiVersion", 1).put("entry", "index.js").put("networkDomains", emptyList<String>())
             .put("capabilities", listOf("localMedia", "search", "playback", "favorites"))
@@ -178,7 +192,17 @@ class PluginPackagedFixtureTest {
                 registry, localSourceProvider = { null })
             val request = resolver.resolveProviderRequest(ProviderPlaybackResolver.uriForTrack(track, AudioQualityTier.Standard))
             assertTrue(PluginPlaybackInputs.isPrivate(request.uri))
-            assertContentEquals(byteArrayOf(1, 2, 3), PluginPlaybackInputs.open(request.uri).use { it.readBytes() })
+            assertContentEquals(wave.array(), PluginPlaybackInputs.open(request.uri).use { it.readBytes() })
+            for ((startMs, firstFrame) in listOf(0L to 0, 250L to frameCount / 2)) {
+                val expected = wave.array().copyOfRange(44 + firstFrame * frameBytes, wave.capacity())
+                FfmpegPcmDecoder(request.uri, startMs = startMs).use { decoder ->
+                    val pcm = ByteArray(expected.size)
+                    assertEquals(pcm.size, decoder.read(pcm))
+                    assertEquals(0, decoder.read(ByteArray(frameBytes)))
+                    decoder.verifyExit()
+                    assertContentEquals(expected, pcm)
+                }
+            }
             manager.disable(source)
             assertFailsWith<IllegalStateException> { PluginPlaybackInputs.open(request.uri) }
         } finally { manager.close(); prefs.clear(); root.deleteRecursively() }
