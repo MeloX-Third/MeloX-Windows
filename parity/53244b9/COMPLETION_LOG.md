@@ -162,3 +162,12 @@
 - 四组 Dock 生产指针回放共 28 scenes／20 assertions；AutoMix on/off/leave/reduced 四组共 39 scenes／73 assertions 全通过，每组实际输出 PCM 均由独立频谱工具确认主曲→双路重叠→下一首。Windows workflow 加入同样回放与证据上传。
 - 设置即时启停30 scenes／24 assertions、独立JVM恢复6 scenes／9 assertions、原有手机播放器及歌词页恢复145 scenes／28 assertions全部通过；本批UI合计248 scenes／154 assertions。既有真实双路播放集成9 tests零失败／错误／跳过，原始XML与日志归档。
 - 详见 `MOBILE_DOCK_AUTOMIX.md` 与 `evidence/mobile-dock-automix/`；实际扬声器可听及 Android 同内容逐像素验收仍未完成。
+
+## 21. `5b60a408` 动态来源实机验收
+
+| 项目 | 验收口径 | 状态 |
+|---|---|---|
+| 真实账号媒体 401／403 | 播放、下载分别记录首次状态、单次重解析结果和第二次拒绝后的终态。 | 待用户实测 |
+| 真实媒体 410 | 记录单次重解析后的播放或下载结果，以及是否发生 OAuth 刷新。 | 待用户实测 |
+| 真实账号 OAuth 刷新 | 确认拒绝后刷新与重解析，随后验证账号退出时旧媒体授权失效。 | 待用户实测 |
+| 物理网络切换 | 播放及下载进行中切换网络，记录中断、恢复或手动重试后的结果。 | 待用户实测 |
