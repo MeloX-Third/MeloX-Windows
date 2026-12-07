@@ -62,6 +62,41 @@ class PluginHttpBrokerTest {
         Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code).message("fixture")
             .body(body.toResponseBody()).apply { headers.forEach { (name, value) -> header(name, value) } }.build()
 
+    @Test fun nasRequestsUseOnlyTheAuthorizedOriginAndHostManagedCredential() {
+        val origin = PluginLanAccess.parse("http://192.168.1.10:5666")
+        val nas = manifest.copy(networkDomains = emptySet(), authentication = null, lanTokenHeader = "X-NAS-Token")
+        val lan = PluginLanAccess(origin, "X-NAS-Token", "fixture-token")
+        assertEquals(listOf("192.168.1.10"), lan.dns.lookup(origin.host).map { it.hostAddress })
+        for (invalid in listOf("http://example.com", "http://10.0.0.1/path", "http://127.0.0.1", "http://192.168.001.10")) {
+            assertFailsWith<IllegalArgumentException> { PluginLanAccess.parse(invalid) }
+        }
+        val requests = mutableListOf<Request>()
+        val transport = Interceptor { chain ->
+            val request = chain.request().also(requests::add)
+            if (request.url.encodedPath == "/redirect") response(request, 302, "", "Location" to "${origin}login")
+            else response(request)
+        }
+        PluginHttpBroker(nas, internalTransport = transport).use { broker ->
+            assertFailsWith<IllegalArgumentException> { broker.request("""{"url":"${origin}login"}""") }
+        }
+        PluginHttpBroker(nas, internalTransport = transport, lan = lan).use { broker ->
+            broker.request("""{"url":"${origin}login"}""")
+            assertNull(requests.single().header("X-NAS-Token"))
+            broker.request("""{"url":"${origin}item","method":"DELETE","credential":"active"}""")
+            assertEquals("fixture-token", requests.last().header("X-NAS-Token"))
+            assertEquals("DELETE", requests.last().method)
+            for (url in listOf("https://192.168.1.10:5666/path", "http://192.168.1.11:5666/path", "http://192.168.1.10/path")) {
+                assertFailsWith<IllegalArgumentException> { broker.request("""{"url":"$url","credential":"active"}""") }
+            }
+            assertFailsWith<IllegalArgumentException> {
+                broker.request("""{"url":"${origin}login","headers":{"x-nas-token":"override"}}""")
+            }
+            assertFailsWith<IllegalArgumentException> { broker.authorizeMediaUrl("${origin}audio.mp3") }
+            assertFailsWith<IllegalArgumentException> { broker.request("""{"url":"${origin}redirect","credential":"active"}""") }
+            assertEquals(listOf("/login", "/item", "/redirect"), requests.map { it.url.encodedPath })
+        }
+    }
+
     @Test fun loginJarStaysOnAuthorizedHostsAndDoesNotExposeSetCookie() {
         val loginHost = "login.example.com"
         val auth = PluginAuthentication("session", domains = manifest.networkDomains, loginDomains = setOf(loginHost), fields = listOf("sid"))

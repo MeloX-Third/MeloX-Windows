@@ -27,15 +27,19 @@ class PluginHttpBroker internal constructor(
     private val credential: PluginCredentialLease? = null,
     internalDns: okhttp3.Dns? = null,
     internalTls: Pair<javax.net.ssl.SSLSocketFactory, javax.net.ssl.X509TrustManager>? = null,
+    private val lan: PluginLanAccess? = null,
 ) : Closeable {
-    init { require(credential == null || credential.source == manifest.sourceId) { "credential source mismatch" } }
+    init {
+        require(credential == null || credential.source == manifest.sourceId) { "credential source mismatch" }
+        require(lan == null || manifest.usesLan && credential == null) { "PERMISSION_DENIED" }
+    }
     private val requests = AtomicInteger()
     private val calls = ConcurrentHashMap.newKeySet<Call>()
     @Volatile private var closed = false
     private val client = OkHttpClient.Builder().proxy(Proxy.NO_PROXY)
         .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
         .callTimeout(5, TimeUnit.SECONDS).connectTimeout(3, TimeUnit.SECONDS).readTimeout(3, TimeUnit.SECONDS)
-        .dns(internalDns ?: PluginPublicDns(manifest.networkDomains, manifest.mediaDomainSuffixes)).apply {
+        .dns(lan?.dns ?: internalDns ?: PluginPublicDns(manifest.networkDomains, manifest.mediaDomainSuffixes)).apply {
             // Internal deterministic transport fixtures; production uses the isolated client above.
             internalTransport?.let(::addInterceptor)
             internalTls?.let { (factory, trust) -> sslSocketFactory(factory, trust) }
@@ -69,7 +73,8 @@ class PluginHttpBroker internal constructor(
         var method = input.optString("method", "GET")
         val accountWrite = method in setOf("PUT", "DELETE") && wantsCredential &&
             manifest.authentication?.type in setOf("apiToken", "oauth2Pkce", "session")
-        require(method == "GET" || method == "POST" || accountWrite) { "unsupported HTTP method" }
+        require(method == "GET" || method == "POST" || accountWrite ||
+            (method == "DELETE" && lan != null && wantsCredential)) { "unsupported HTTP method" }
         val rawBody = input.optString("body", "")
         require(rawBody.toByteArray(Charsets.UTF_8).size <= 32 * 1024) { "request body too large" }
         var rawHeaders = input.optJSONObject("headers") ?: JSONObject()
@@ -77,8 +82,9 @@ class PluginHttpBroker internal constructor(
         val rawBindings = input.optJSONArray("bindings")
 
         val initialPreviewUrl = rawUrl.substringBefore('?').substringBefore('#').toHttpUrl()
-        authorize(initialPreviewUrl)
-        if (wantsCredential) {
+        if (manifest.usesLan) requireNotNull(lan) { "PERMISSION_DENIED" }.authorize(initialPreviewUrl)
+        else authorize(initialPreviewUrl)
+        if (wantsCredential && lan == null) {
             val auth = manifest.authentication ?: error("credential permission denied")
             require(auth.type in setOf("apiToken", "oauth2Pkce", "session") && initialPreviewUrl.host in auth.domains) {
                 "PERMISSION_DENIED"
@@ -88,7 +94,7 @@ class PluginHttpBroker internal constructor(
             ?.let { it.domains + it.loginDomains }.orEmpty()
         if (jar != null) require(initialPreviewUrl.host in jarHosts) { "PERMISSION_DENIED" }
 
-        val authFields = if (wantsCredential) activeAuthFields() else null
+        val authFields = if (wantsCredential && lan == null) activeAuthFields() else null
         val cryptoContext = PluginBrokerCrypto.Context(
             nowMillis = System.currentTimeMillis(),
             authFields = authFields,
@@ -108,7 +114,8 @@ class PluginHttpBroker internal constructor(
         val resolvedHeadersList = buildList {
             rawHeaders.keys().forEach { name ->
                 require(rawHeaders.opt(name) is String) { "HTTP header must be a string" }
-                require(name.lowercase(Locale.ROOT) !in forbiddenHeaders && !name.equals("Cookie", ignoreCase = true)) {
+                require(name.lowercase(Locale.ROOT) !in forbiddenHeaders && !name.equals("Cookie", ignoreCase = true) &&
+                    !name.equals(lan?.header, ignoreCase = true)) {
                     "forbidden request header"
                 }
                 val (resolved, headerSecret) = PluginBrokerCrypto.resolve(rawHeaders.getString(name), cryptoContext, vars)
@@ -121,13 +128,14 @@ class PluginHttpBroker internal constructor(
         var sendHeaders = resolvedHeadersList.filterNot { it.first.equals("Content-Type", ignoreCase = true) }
 
         repeat(4) { redirect ->
-            authorize(url)
+            if (lan == null) authorize(url) else lan.authorize(url)
             checkCurrent()
             require(requests.incrementAndGet() <= MAX_REQUESTS) { "plugin request quota exceeded" }
             val builder = Request.Builder().url(url)
             sendHeaders.forEach { (name, value) -> builder.header(name, value) }
             if (wantsCredential) {
-                val (name, value) = credentialHeader(url, cryptoContext, vars)
+                val (name, value) = if (lan == null) credentialHeader(url, cryptoContext, vars)
+                    else lan.header to checkNotNull(lan.credential) { "LOGIN_REQUIRED" }
                 builder.header(name, value)
             } else if (jar != null) {
                 val cookies = jar.matching(url).entries.joinToString("; ") { "${it.key}=${it.value}" }
@@ -150,6 +158,7 @@ class PluginHttpBroker internal constructor(
                     checkCurrent()
                     jar?.capture(url, response.headers.values("Set-Cookie"))
                     if (response.code in setOf(301, 302, 303, 307, 308)) {
+                        require(lan == null) { "PERMISSION_DENIED" }
                         val canFollow = !accountWrite && !usedSecret && redirect < 3
                         val next = response.header("Location")?.let(url::resolve)
                         if (jar != null && (!canFollow || next == null || next.host !in jarHosts ||
@@ -208,6 +217,7 @@ class PluginHttpBroker internal constructor(
     }
 
     private fun authorize(url: HttpUrl, allowMediaSuffix: Boolean = false) {
+        require(!manifest.usesLan) { "PERMISSION_DENIED" }
         val allowed = if (allowMediaSuffix) {
             PluginPublicDns.matches(url.host, manifest.networkDomains, manifest.mediaDomainSuffixes)
         } else {

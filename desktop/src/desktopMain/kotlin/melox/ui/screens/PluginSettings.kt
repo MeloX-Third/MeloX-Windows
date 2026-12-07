@@ -25,6 +25,7 @@ internal fun PluginSettings() {
     var error by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<Pair<ByteArray, PluginArchiveReader.Package>?>(null) }
     var accountsFor by remember { mutableStateOf<SourceId?>(null) }
+    var lanFor by remember { mutableStateOf<SourceId?>(null) }
     var contribution by remember { mutableStateOf<Pair<PluginManager.State, PluginUiEntry>?>(null) }
     var diagnostics by remember { mutableStateOf<String?>(null) }
     var diagnosticSource by remember { mutableStateOf<SourceId?>(null) }
@@ -90,7 +91,8 @@ internal fun PluginSettings() {
                 TextButton(enabled = !busy, onClick = { action {
                     if (entry.status == PluginManager.Status.Enabled) owner.disable(id) else owner.enable(id)
                 } }) { Text(if (entry.status == PluginManager.Status.Enabled) "禁用" else "启用") }
-                TextButton(enabled = !busy, onClick = { accountsFor = id }) { Text("账号") }
+                if (entry.manifest.usesLan) TextButton(enabled = !busy, onClick = { lanFor = id }) { Text("NAS 地址") }
+                else TextButton(enabled = !busy, onClick = { accountsFor = id }) { Text("账号") }
                 TextButton(enabled = !busy, onClick = { action {
                     val lines = owner.diagnostics(id).joinToString("\n")
                     withContext(Dispatchers.Swing) { diagnosticSource = id; diagnostics = lines }
@@ -135,6 +137,7 @@ internal fun PluginSettings() {
                 dismissButton = { TextButton(enabled = !busy, onClick = { pending = null }) { Text("取消") } })
         }
         accountsFor?.let { id -> PluginAccountsDialog(id, owner, onDismiss = { accountsFor = null }) }
+        lanFor?.let { id -> PluginLanDialog(id, onDismiss = { lanFor = null }) }
         contribution?.let { (state, entry) ->
             PluginContributionDialog(owner, state, PluginUiRequest(entry)) { contribution = null }
         }
@@ -145,6 +148,52 @@ internal fun PluginSettings() {
             owner?.clearDiagnostics(requireNotNull(diagnosticSource))
             withContext(Dispatchers.Swing) { diagnostics = null }
         } }) { Text("清除诊断") } }) }
+}
+
+@Composable
+private fun PluginLanDialog(source: SourceId, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var saved by remember(source) { mutableStateOf<String?>(null) }
+    var address by remember(source) { mutableStateOf("") }
+    var busy by remember(source) { mutableStateOf(true) }
+    var error by remember(source) { mutableStateOf<String?>(null) }
+    LaunchedEffect(source) {
+        try {
+            saved = withContext(Dispatchers.IO) { DesktopPluginRuntime.lanOrigin(source) }
+            address = saved.orEmpty()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch (failure: Exception) { error = PluginErrors.describe(failure) }
+        finally { busy = false }
+    }
+    fun save(value: String?) {
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { DesktopPluginRuntime.authorizeLan(source, value) }
+                onDismiss()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (failure: Exception) {
+                error = if (PluginErrors.code(failure) == "INVALID_ARGUMENT") "请输入带 http:// 或 https:// 的私有 IPv4 地址，可附端口。"
+                else PluginErrors.describe(failure)
+            } finally { busy = false }
+        }
+    }
+    AlertDialog(onDismissRequest = { if (!busy) onDismiss() }, title = { Text("NAS 地址") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(address, { address = it.take(256) }, singleLine = true, enabled = !busy,
+                label = { Text("局域网地址") }, placeholder = { Text("http://192.168.1.10:5666") },
+                modifier = Modifier.testTag("plugin-lan-address"))
+            Text("授权此插件连接所填地址。使用 HTTP 时，会话通过局域网明文传输。")
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        } },
+        confirmButton = {
+            TextButton(enabled = !busy && address.isNotBlank() && address != saved, onClick = { save(address) }) { Text("授权连接") }
+        },
+        dismissButton = { Row {
+            TextButton(enabled = !busy, onClick = onDismiss) { Text("取消") }
+            if (saved != null) TextButton(enabled = !busy, onClick = { save(null) }) { Text("撤销授权") }
+        } })
 }
 
 @Composable

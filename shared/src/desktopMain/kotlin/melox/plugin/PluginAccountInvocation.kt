@@ -14,6 +14,7 @@ internal class PluginAccountInvocation(
     },
 ) {
     private val loginJar = PluginLoginJar()
+    private val lan = manifest.takeIf(PluginManifest::usesLan)?.let { DesktopPluginLan(it, storageBase) }
 
     fun capture(method: String = "__validate", forceRefresh: Boolean = false): PluginInvocationContext {
         var stamp = vault.sessionStamp()
@@ -46,14 +47,17 @@ internal class PluginAccountInvocation(
             JSONObject().put("id", it.id).put("displayName", it.displayName)
                 .put("accountId", it.accountId)
         }
-        val current = { vault.sessionStamp() == stamp }
+        val lanSnapshot = lan?.takeIf { method in PluginCapability.UserInterface.methods }?.capture()
+        val current = { vault.sessionStamp() == stamp && (lanSnapshot == null || lan?.current(lanSnapshot) == true) }
         val policy = manifest.authentication?.takeIf {
             it.type in setOf("apiToken", "session") && method in PluginCapability.UserInterface.methods
         }
         val pending = AtomicReference<(() -> Unit)?>(null)
         return PluginInvocationContext(account, current, { pending.getAndSet(null) }) { token, active ->
             val valid = { active() && current() }
-            PluginHostCalls(token, broker(manifest, valid, lease), PluginStorage(manifest.sourceId, selected, storageBase),
+            val transport = if (lanSnapshot == null) broker(manifest, valid, lease)
+                else PluginHttpBroker(manifest, accountCurrent = valid, lan = lanSnapshot.access)
+            PluginHostCalls(token, transport, PluginStorage(manifest.sourceId, selected, storageBase),
                 valid, loginJar.takeIf { policy != null }, policy?.let { auth ->
                     { operation, input ->
                         check(valid()) { "CANCELLED" }
@@ -71,6 +75,25 @@ internal class PluginAccountInvocation(
                             }
                         }
                         JSONObject.NULL
+                    }
+                }, lanSnapshot?.let { snapshot ->
+                    { operation, input ->
+                        check(valid()) { "CANCELLED" }
+                        when (operation) {
+                            "lan.origin" -> snapshot.access.origin?.toString() ?: JSONObject.NULL
+                            "lan.signedIn" -> snapshot.access.credential != null
+                            "lan.sha256" -> {
+                                require(method == "uiAction") { "PERMISSION_DENIED" }
+                                val value = input.opt("value") as? String ?: throw IllegalArgumentException("INVALID_ARGUMENT")
+                                PluginPackageTrust.sha256(value.toByteArray(Charsets.UTF_8))
+                            }
+                            else -> {
+                                require(method == "uiAction" && pending.get() == null) { "PERMISSION_DENIED" }
+                                val change = requireNotNull(lan).changeSession(snapshot, input, signIn = operation == "lan.signIn")
+                                pending.set(change)
+                                JSONObject.NULL
+                            }
+                        }
                     }
                 })
         }

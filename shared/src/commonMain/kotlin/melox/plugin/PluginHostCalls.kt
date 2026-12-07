@@ -12,6 +12,7 @@ internal class PluginHostCalls(
     private val current: () -> Boolean,
     private val loginJar: PluginLoginJar? = null,
     private val authentication: ((String, JSONObject) -> Any)? = null,
+    private val lan: ((String, JSONObject) -> Any)? = null,
 ) : Closeable {
     private val closed = AtomicBoolean()
     private val seen = mutableSetOf<Int>()
@@ -38,6 +39,8 @@ internal class PluginHostCalls(
                 }
                 "auth.clearJar", "auth.commitSession", "auth.signOut" ->
                     (authentication ?: error("PERMISSION_DENIED"))(operation, input)
+                "lan.origin", "lan.signedIn", "lan.sha256", "lan.signIn", "lan.signOut" ->
+                    (lan ?: error("PERMISSION_DENIED"))(operation, input)
                 "storage.get", "storage.set", "storage.remove" -> synchronized(seen) {
                     check(!closed.get() && current()) { "CANCELLED" }
                     require(input.opt("key") is String && (operation != "storage.set" || input.opt("value") is String))

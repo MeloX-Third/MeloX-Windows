@@ -53,6 +53,18 @@ object DesktopPluginRuntime {
 
     fun accounts(source: melox.music.model.SourceId) = PluginAccountVault(source).accounts()
     fun selectedAccount(source: melox.music.model.SourceId) = PluginAccountVault(source).selected()
+    fun lanOrigin(source: melox.music.model.SourceId): String? {
+        val manifest = manager().plugins.value[source]?.manifest ?: error("SOURCE_UNAVAILABLE")
+        return DesktopPluginLan(manifest, dataRoot).capture().access.origin?.toString()
+    }
+
+    fun authorizeLan(source: melox.music.model.SourceId, address: String?) {
+        val manager = manager()
+        val manifest = manager.plugins.value[source]?.manifest ?: error("SOURCE_UNAVAILABLE")
+        address?.let(PluginLanAccess::parse)
+        manager.changeAccount(source, manifest) { DesktopPluginLan(manifest, dataRoot).save(address) }
+    }
+
     fun selectAccount(source: melox.music.model.SourceId, id: String?) {
         val manager = manager()
         val expected = manager.plugins.value[source]?.manifest ?: error("SOURCE_UNAVAILABLE")
