@@ -1,0 +1,1410 @@
+{
+  "desktop_reference": "a41ea0e1e1fa69fb543d827b853fe3aff5420951",
+  "status": "PASSED",
+  "scope": "Windows implementation replay/source geometry/real PCM; native source same-content pixel and hardware acceptance pending",
+  "totals": {
+    "replays": 8,
+    "scenes": 90,
+    "assertions": 167
+  },
+  "replays": [
+    {
+      "mode": "controls",
+      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-home",
+      "scenes": 29,
+      "assertions": 68,
+      "capture_sha256": "21c2a720434bafc1931101179142b48481a131a35da20705a50f5c5b2e22605d",
+      "geometries": [
+        {
+          "scene": "07-desktop-0.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "07-desktop-0.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "09-desktop-1.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "09-desktop-1.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "11-desktop-2.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "11-desktop-2.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "12-pause.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "12-pause.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "13-resume.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "13-resume.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "14-queue.png",
+          "tag": "desktop-inspector:Queue",
+          "bounds": [
+            1022,
+            0,
+            1280,
+            800
+          ]
+        },
+        {
+          "scene": "14-queue.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "14-queue.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "15-select-real-track.png",
+          "tag": "desktop-inspector:Queue",
+          "bounds": [
+            1022,
+            0,
+            1280,
+            800
+          ]
+        },
+        {
+          "scene": "15-select-real-track.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "15-select-real-track.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "16-close-queue.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "16-close-queue.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "17-volume.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "17-volume.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "18-set-volume.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "18-set-volume.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "19-collapse-volume.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "19-collapse-volume.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "20-expand-player.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "21-full-queue.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "22-full-pause.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "23-full-resume.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "24-collapse-player.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "24-collapse-player.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "25-search.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "25-search.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "26-songs.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "26-songs.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "27-settings.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "27-settings.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "28-reopen-general.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "28-reopen-general.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        }
+      ],
+      "pcm": [
+        {
+          "file": "pcm-output-0.s16le",
+          "bytes": 5632416,
+          "written_frames": 1408104,
+          "sha256": "5ac0437f7e661e838dccafc6959285475e31e9b274c315b94c8d21cad7a0d353",
+          "sample_frames": 8192,
+          "rms_s16": 2001.5551875842225,
+          "strongest_test_frequency_hz": 220,
+          "spectral_power": {
+            "110": 44660762490.65625,
+            "220": 134678544341504.0,
+            "330": 27356312933.82422,
+            "440": 798704210.4945984
+          }
+        },
+        {
+          "file": "pcm-output-1.s16le",
+          "bytes": 6956256,
+          "written_frames": 1739064,
+          "sha256": "38c35758e1f1ccc30553544a1908db34a610e87f3df4e39beca36774c484306d",
+          "sample_frames": 8192,
+          "rms_s16": 2000.3734697687548,
+          "strongest_test_frequency_hz": 330,
+          "spectral_power": {
+            "110": 1794805522.3518677,
+            "220": 33182470186.890625,
+            "330": 134357364655602.0,
+            "440": 30931988927.328125
+          }
+        }
+      ],
+      "status": "PASSED"
+    },
+    {
+      "mode": "reload",
+      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-home",
+      "scenes": 7,
+      "assertions": 6,
+      "capture_sha256": "ae6e9455cf8e870d1da1eb93d02644cd9f53d8685ad2052e909202d48c6403ac",
+      "geometries": [
+        {
+          "scene": "00-settings.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "00-settings.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "01-persisted-mode.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "01-persisted-mode.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "02-warm-navigation.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "02-warm-navigation.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "03-return-settings.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "03-return-settings.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "04-general.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "04-general.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "05-reveal-switch.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "05-reveal-switch.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "06-playback-ready.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "06-playback-ready.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        }
+      ],
+      "pcm": [
+        {
+          "file": "pcm-output-0.s16le",
+          "bytes": 1886080,
+          "written_frames": 471520,
+          "sha256": "f68b053d1d684ac4bdb4f73d82516ac69fea8226c1659ffefe14ebdd10292de0",
+          "sample_frames": 8192,
+          "rms_s16": 2001.5551875842225,
+          "strongest_test_frequency_hz": 220,
+          "spectral_power": {
+            "110": 44660762490.65625,
+            "220": 134678544341504.0,
+            "330": 27356312933.82422,
+            "440": 798704210.4945984
+          }
+        }
+      ],
+      "status": "PASSED"
+    },
+    {
+      "mode": "restore",
+      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-restore-home",
+      "scenes": 8,
+      "assertions": 15,
+      "capture_sha256": "280a9390a0ba7b21fdfa8aa935677838a4281c7f5be48d1096d82e138d7be299",
+      "geometries": [
+        {
+          "scene": "06-enable-desktop.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "06-enable-desktop.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        }
+      ],
+      "pcm": [
+        {
+          "file": "pcm-output-0.s16le",
+          "bytes": 2513400,
+          "written_frames": 628350,
+          "sha256": "7f0450ff4340305779165a9b7ad41da88877a741522caab7a2179e7193a5bcca",
+          "sample_frames": 8192,
+          "rms_s16": 2001.5551875842225,
+          "strongest_test_frequency_hz": 220,
+          "spectral_power": {
+            "110": 44660762490.65625,
+            "220": 134678544341504.0,
+            "330": 27356312933.82422,
+            "440": 798704210.4945984
+          }
+        }
+      ],
+      "status": "PASSED"
+    },
+    {
+      "mode": "reload-current",
+      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-restore-home",
+      "scenes": 5,
+      "assertions": 6,
+      "capture_sha256": "413d660bf7601f8718160ebf2208098470c189a8b73f0ea2ba27237134bbbd2f",
+      "geometries": [],
+      "pcm": [
+        {
+          "file": "pcm-output-0.s16le",
+          "bytes": 1080848,
+          "written_frames": 270212,
+          "sha256": "d62a458791f69caabb69c884089a748bf1f6e3514e9cd50feaa11e18e3a7ffc9",
+          "sample_frames": 8192,
+          "rms_s16": 2001.5551875842225,
+          "strongest_test_frequency_hz": 220,
+          "spectral_power": {
+            "110": 44660762490.65625,
+            "220": 134678544341504.0,
+            "330": 27356312933.82422,
+            "440": 798704210.4945984
+          }
+        }
+      ],
+      "status": "PASSED"
+    },
+    {
+      "mode": "home-dark",
+      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-home-dark-home",
+      "scenes": 3,
+      "assertions": 8,
+      "capture_sha256": "248c34e81b4ecb713c5dd0e17b90ad089e4848f8436e2769b0a195afdca9d66c",
+      "geometries": [
+        {
+          "scene": "00-home.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "01-consent.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "02-desktop-home.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        }
+      ],
+      "pcm": [],
+      "status": "PASSED"
+    },
+    {
+      "mode": "home-light",
+      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-home-light-home",
+      "scenes": 3,
+      "assertions": 8,
+      "capture_sha256": "8e7c7f14c186c6d8219cff6f68b062a9f7fa27585536563190edce4771731195",
+      "geometries": [
+        {
+          "scene": "00-home.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "01-consent.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "02-desktop-home.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        }
+      ],
+      "pcm": [],
+      "status": "PASSED"
+    },
+    {
+      "mode": "lyrics-light",
+      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-lyrics-light-home",
+      "scenes": 12,
+      "assertions": 15,
+      "capture_sha256": "5d0b82d0fab6074870a6e0aa55f779742190aa5fef07a589fce09f21a3188472",
+      "geometries": [
+        {
+          "scene": "07-enable-desktop.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "07-enable-desktop.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "08-show-real-local-lyrics.png",
+          "tag": "desktop-inspector:Lyrics",
+          "bounds": [
+            920,
+            0,
+            1280,
+            800
+          ]
+        },
+        {
+          "scene": "08-show-real-local-lyrics.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "08-show-real-local-lyrics.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "09-seek-by-real-pointer.png",
+          "tag": "desktop-inspector:Lyrics",
+          "bounds": [
+            920,
+            0,
+            1280,
+            800
+          ]
+        },
+        {
+          "scene": "09-seek-by-real-pointer.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "09-seek-by-real-pointer.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "10-close-lyrics.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "10-close-lyrics.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "11-expand-light-player.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        }
+      ],
+      "pcm": [
+        {
+          "file": "pcm-output-0.s16le",
+          "bytes": 872156,
+          "written_frames": 218039,
+          "sha256": "953bf67e8c5d9475f929c9a28cdd3da0ab9492c7a0a7847572ba872c6416ff37",
+          "sample_frames": 8192,
+          "rms_s16": 2001.5551875842225,
+          "strongest_test_frequency_hz": 220,
+          "spectral_power": {
+            "110": 44660762490.65625,
+            "220": 134678544341504.0,
+            "330": 27356312933.82422,
+            "440": 798704210.4945984
+          }
+        }
+      ],
+      "status": "PASSED"
+    },
+    {
+      "mode": "cold-controls",
+      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-cold-controls-home",
+      "scenes": 23,
+      "assertions": 41,
+      "capture_sha256": "6f97d5e71285d1e2e9e49562813b6dae0d43efa22dcd1a2be8f535944598d09f",
+      "geometries": [
+        {
+          "scene": "00-settings.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "00-settings.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "01-consent.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "01-consent.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "02-cold-desktop-ready.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "02-cold-desktop-ready.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "03-cold-lyrics.png",
+          "tag": "desktop-inspector:Lyrics",
+          "bounds": [
+            920,
+            0,
+            1280,
+            800
+          ]
+        },
+        {
+          "scene": "03-cold-lyrics.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "03-cold-lyrics.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "04-cold-seek-lyrics.png",
+          "tag": "desktop-inspector:Lyrics",
+          "bounds": [
+            920,
+            0,
+            1280,
+            800
+          ]
+        },
+        {
+          "scene": "04-cold-seek-lyrics.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "04-cold-seek-lyrics.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "05-cold-close-lyrics.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "05-cold-close-lyrics.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "06-pause.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "06-pause.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "07-resume.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "07-resume.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "08-queue.png",
+          "tag": "desktop-inspector:Queue",
+          "bounds": [
+            1022,
+            0,
+            1280,
+            800
+          ]
+        },
+        {
+          "scene": "08-queue.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "08-queue.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "09-select-real-track.png",
+          "tag": "desktop-inspector:Queue",
+          "bounds": [
+            1022,
+            0,
+            1280,
+            800
+          ]
+        },
+        {
+          "scene": "09-select-real-track.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "09-select-real-track.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "10-close-queue.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "10-close-queue.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "11-volume.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "11-volume.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "12-set-volume.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "12-set-volume.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "13-collapse-volume.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "13-collapse-volume.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "14-expand-player.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "15-full-queue.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "16-full-pause.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "17-full-resume.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "18-collapse-player.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "18-collapse-player.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "19-search.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "19-search.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "20-songs.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "20-songs.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "21-settings.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "21-settings.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        },
+        {
+          "scene": "22-reopen-general.png",
+          "tag": "desktop-bottom-player",
+          "bounds": [
+            394,
+            736,
+            1094,
+            790
+          ]
+        },
+        {
+          "scene": "22-reopen-general.png",
+          "tag": "desktop-sidebar",
+          "bounds": [
+            8,
+            8,
+            207,
+            792
+          ]
+        }
+      ],
+      "pcm": [
+        {
+          "file": "pcm-output-0.s16le",
+          "bytes": 2070160,
+          "written_frames": 517540,
+          "sha256": "71346183a108b2f14741909818b19888c8a56d7760e1c3022379c60065b55963",
+          "sample_frames": 8192,
+          "rms_s16": 2001.5551875842225,
+          "strongest_test_frequency_hz": 220,
+          "spectral_power": {
+            "110": 44660762490.65625,
+            "220": 134678544341504.0,
+            "330": 27356312933.82422,
+            "440": 798704210.4945984
+          }
+        },
+        {
+          "file": "pcm-output-1.s16le",
+          "bytes": 2463304,
+          "written_frames": 615826,
+          "sha256": "6ff317e5ce8d9bb0cdfa7f43873570b4d7aa4fadf8bde529d47955f5540d0769",
+          "sample_frames": 8192,
+          "rms_s16": 2001.5551875842225,
+          "strongest_test_frequency_hz": 220,
+          "spectral_power": {
+            "110": 44660762490.65625,
+            "220": 134678544341504.0,
+            "330": 27356312933.82422,
+            "440": 798704210.4945984
+          }
+        },
+        {
+          "file": "pcm-output-2.s16le",
+          "bytes": 6907172,
+          "written_frames": 1726793,
+          "sha256": "226f3de9660e73bf125243b2e703b604e77be6de128b31c4bc150ef23d1eccd7",
+          "sample_frames": 8192,
+          "rms_s16": 2000.3734697687548,
+          "strongest_test_frequency_hz": 330,
+          "spectral_power": {
+            "110": 1794805522.3518677,
+            "220": 33182470186.890625,
+            "330": 134357364655602.0,
+            "440": 30931988927.328125
+          }
+        }
+      ],
+      "status": "PASSED"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+open-history:tap@settings-open-dailyhistory
+history:wait@400
+today-date:tap@daily-history-calendar-date:2026-12-09
+today-preview:wait@300
+previous-month:tap@daily-history-previous-month
+previous-date:tap@daily-history-calendar-date:2026-11-12
+previous-preview:wait@300
+open-playlist:tap@daily-history-open-playlist
+playlist:wait@300
+back:tap@desktop-collection-back
+empty-month:tap@daily-history-previous-month
+empty-month-again:tap@daily-history-previous-month
+empty-month-hint:wait@300

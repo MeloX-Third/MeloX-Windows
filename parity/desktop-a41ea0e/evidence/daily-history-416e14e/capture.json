@@ -1,0 +1,120 @@
+{
+  "failures": [],
+  "today": "2026-12-09",
+  "scenes": [
+    {
+      "file": "00-initial.png",
+      "assertions": []
+    },
+    {
+      "file": "open-history.png",
+      "assertions": [
+        {
+          "assertion": "tag:desktop-daily-history",
+          "passed": true
+        },
+        {
+          "assertion": "tag:daily-history-calendar",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "file": "history.png",
+      "assertions": []
+    },
+    {
+      "file": "today-date.png",
+      "assertions": [{
+        "assertion": "absent:daily-history-empty-month",
+        "passed": true
+      }]
+    },
+    {
+      "file": "today-preview.png",
+      "assertions": [{
+        "assertion": "tag:daily-history-open-playlist",
+        "passed": true
+      }]
+    },
+    {
+      "file": "previous-month.png",
+      "assertions": []
+    },
+    {
+      "file": "previous-date.png",
+      "assertions": [{
+        "assertion": "absent:daily-history-empty-month",
+        "passed": true
+      }]
+    },
+    {
+      "file": "previous-preview.png",
+      "assertions": [{
+        "assertion": "tag:daily-history-open-playlist",
+        "passed": true
+      }]
+    },
+    {
+      "file": "open-playlist.png",
+      "assertions": [{
+        "assertion": "tag:desktop-daily-history-detail",
+        "passed": true
+      }]
+    },
+    {
+      "file": "playlist.png",
+      "assertions": []
+    },
+    {
+      "file": "back.png",
+      "assertions": [{
+        "assertion": "tag:desktop-daily-history",
+        "passed": true
+      }]
+    },
+    {
+      "file": "empty-month.png",
+      "assertions": []
+    },
+    {
+      "file": "empty-month-again.png",
+      "assertions": []
+    },
+    {
+      "file": "empty-month-hint.png",
+      "assertions": [
+        {
+          "assertion": "tag:daily-history-empty-month",
+          "passed": true
+        },
+        {
+          "assertion": "absent:daily-history-open-playlist",
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "account_key": "2f183a4e64493af3",
+  "previous_month": "2026-11-12",
+  "locale": "en-US",
+  "archived_days": [
+    "2026-12-09",
+    "2026-11-12"
+  ],
+  "steps": [
+    "open-history:tap@settings-open-dailyhistory",
+    "history:wait@400",
+    "today-date:tap@daily-history-calendar-date:2026-12-09",
+    "today-preview:wait@300",
+    "previous-month:tap@daily-history-previous-month",
+    "previous-date:tap@daily-history-calendar-date:2026-11-12",
+    "previous-preview:wait@300",
+    "open-playlist:tap@daily-history-open-playlist",
+    "playlist:wait@300",
+    "back:tap@desktop-collection-back",
+    "empty-month:tap@daily-history-previous-month",
+    "empty-month-again:tap@daily-history-previous-month",
+    "empty-month-hint:wait@300"
+  ]
+}

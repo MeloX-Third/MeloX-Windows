@@ -1,0 +1,8 @@
+open-history=tag:desktop-daily-history,tag:daily-history-calendar
+today-date=absent:daily-history-empty-month
+today-preview=tag:daily-history-open-playlist
+previous-date=absent:daily-history-empty-month
+previous-preview=tag:daily-history-open-playlist
+open-playlist=tag:desktop-daily-history-detail
+back=tag:desktop-daily-history
+empty-month-hint=tag:daily-history-empty-month,absent:daily-history-open-playlist
