@@ -176,6 +176,31 @@ class DesktopDualPcmTest {
         assertEquals(0, FfmpegPcmDecoder.activeProcesses())
         println("Native pitch-preserving tempo ramp duration_ms=$duration")
     }
+    @Test fun bassExchangeUsesAStableEnvelopeThroughSmallSuccessiveBlocks() {
+        // Android cb2d5199 keeps the equalizer history across speed flushes; the software mixer keeps
+        // its shelf state per block, so the transition envelope must advance without per-block resets.
+        val a = wave("smooth-low.wav", 100, 1000, 6000).readBytes().drop(44).toByteArray()
+        val b = wave("smooth-high.wav", 4000, 1000, 8000).readBytes().drop(44).toByteArray()
+        val whole = a.copyOf()
+        MeloXPcmMix(true).mix(whole, b, whole.size, 0, 1_000_000_000, MeloXAutoMixFadeCurve.Linear)
+        val blocks = a.copyOf()
+        val mixer = MeloXPcmMix(true)
+        var offset = 0
+        while (offset < blocks.size) {
+            val count = minOf(3528, blocks.size - offset)
+            val partA = blocks.copyOfRange(offset, offset + count)
+            val partB = b.copyOfRange(offset, offset + count)
+            mixer.mix(partA, partB, count, offset.toLong() / 4, 1_000_000_000, MeloXAutoMixFadeCurve.Linear)
+            partA.copyInto(blocks, offset)
+            offset += count
+        }
+        val wholeEnergy = magnitude(whole, 4000, 650, 100)
+        val blockEnergy = magnitude(blocks, 4000, 650, 100)
+        val drift = kotlin.math.abs(wholeEnergy - blockEnergy) / wholeEnergy.coerceAtLeast(1.0)
+        assertTrue(drift < .25, "blockwise bass exchange drift was $drift (whole=$wholeEnergy blocks=$blockEnergy)")
+        println("Software bass exchange blockwise drift=$drift")
+    }
+
     @Test fun softwareBassSwapActuallyAttenuatesLowEnergyWithoutCuttingTrebleOrWrappingPcm() {
         val a = wave("bass.wav", 100, 1000, 6000).readBytes().drop(44).toByteArray()
         val b = wave("treble.wav", 4000, 1000, 8000).readBytes().drop(44).toByteArray()

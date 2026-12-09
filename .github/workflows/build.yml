@@ -703,6 +703,8 @@ jobs:
             shared/build/test-results/desktopTest/*.xml
             desktop/build/test-results/desktopTest/*.xml
             shared/build/parity/test-home/native-pcm-evidence/*
+            desktop/build/verification/desktop-layout.json
+            desktop/build/verification/equalizer-pcm.json
       - name: Upload zip artifact
         uses: actions/upload-artifact@v4
         with:

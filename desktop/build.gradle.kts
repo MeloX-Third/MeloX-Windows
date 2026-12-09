@@ -208,6 +208,34 @@ tasks.register<JavaExec>("auditSettingsIcons") {
         layout.buildDirectory.file("verification/settings-icons.json").get().asFile.absolutePath)
 }
 
+// Generated daily-recommendation archives and their production history replay (isolated entry point).
+tasks.register<JavaExec>("seedDailyHistory") {
+    group = "verification"
+    description = "Write generated daily recommendation archives through production DailyHistoryStore."
+    dependsOn("desktopMainClasses")
+    val compilation = kotlin.targets.getByName("desktop").compilations.getByName("main")
+    classpath = files(compilation.output.allOutputs, compilation.runtimeDependencyFiles)
+    mainClass.set("melox.validation.MeloXDailyHistorySeedMainKt")
+    systemProperty("user.home", layout.buildDirectory.dir("verification/daily-history-seed-home").get().asFile.absolutePath)
+    args(providers.gradleProperty("melox.dailyHistorySeed").getOrElse(
+        layout.buildDirectory.dir("verification/daily-history-seed").get().asFile.absolutePath))
+}
+
+tasks.register<JavaExec>("captureDailyHistory") {
+    group = "verification"
+    description = "Replay the production Desktop daily history against generated archives."
+    dependsOn("desktopMainClasses")
+    val compilation = kotlin.targets.getByName("desktop").compilations.getByName("main")
+    classpath = files(compilation.output.allOutputs, compilation.runtimeDependencyFiles)
+    mainClass.set("melox.validation.MeloXDailyHistoryReplayMainKt")
+    jvmArgs(productionJvmArgs)
+    systemProperty("java.awt.headless", "true")
+    systemProperty("user.home", layout.buildDirectory.dir("verification/daily-history-replay-home").get().asFile.absolutePath)
+    val historyArgFile = providers.gradleProperty("melox.dailyHistoryArgsFile").orNull
+    args(if (historyArgFile != null) file(historyArgFile).readLines(Charsets.UTF_8).filter(String::isNotBlank)
+        else providers.gradleProperty("melox.dailyHistoryArgs").orNull?.split(' ')?.filter(String::isNotBlank).orEmpty())
+}
+
 tasks.register<JavaExec>("auditDisplayAwake") {
     group = "verification"
     description = "Acquire/release the real Windows display power request on one owner thread."

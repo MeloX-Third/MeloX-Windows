@@ -20,7 +20,15 @@ data class DailyHistoryEntry(val date: String, val songs: List<SearchSong>)
 /** Android edc829e daily archive, using Windows atomic replacement instead of renameTo. */
 class DailyHistoryStore(private val directory: File = File(meloXDataDir(), "melox_daily_history")) {
     companion object {
-        val instance by lazy { DailyHistoryStore() }
+        // Accessors keep the generated replay able to read the real store without a platform entry point.
+        @JvmStatic
+        fun current(): DailyHistoryStore = instance
+        @JvmStatic
+        fun use(store: DailyHistoryStore) {
+            instanceHolder = lazyOf(store)
+        }
+        private var instanceHolder: Lazy<DailyHistoryStore> = lazy { DailyHistoryStore() }
+        val instance: DailyHistoryStore get() = instanceHolder.value
         fun accountKey(cookie: String): String = MessageDigest.getInstance("SHA-256")
             .digest(cookie.ifBlank { "anonymous" }.toByteArray(Charsets.UTF_8))
             .take(8).joinToString("") { "%02x".format(it.toInt() and 255) }
