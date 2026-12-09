@@ -106,7 +106,7 @@ D 盘运行于 2026-12-07 通过共享层全量 686 项（167 组，零跳过）
 | 阶段/范围 | 状态 | 证据/备注 |
 |---|---|---|
 | 基线锁定 | DONE | Android `5b60a408`；相对 `37e352d` 170 commits / 254 files；`70f69074..5b60a408` 仅 README；相对 `53244b9` 共 428 commits；旧矩阵只作历史证据 |
-| 基线重定差分 | IN_PROGRESS | `37e352d..5b60a408` 的插件媒体域名后缀、词级歌词、共享译文和 AutoMix 速度/EQ 对齐已验证。交互登录、声明式 UI 页面执行、本地媒体与 LAN 授权继续迁移。离线下载及进度、乐观定位、字体和歌词视觉继续逐项审计 |
+| 基线重定差分 | IN_PROGRESS | `37e352d..5b60a408` 的插件媒体域名后缀、词级歌词、共享译文和 AutoMix 速度/EQ 对齐已验证。交互登录、声明式 UI 页面执行、本地媒体与 LAN 授权继续迁移。离线下载统一、乐观定位、字体和歌词视觉继续逐项审计 |
 | 默认电脑 UI | DONE | `MeloXSettingsRuntime.kt` 两个缺省读取均为 `true`；显式偏好不覆盖 |
 | repeat 持久化 + 切歌防抖 | DONE | `MeloXPlaybackModePreferences.kt`、`PlaybackCommands.kt`；桌面编译成功 |
 | 最新提交 AutoMix race / system lyrics job | AUDIT | 先按 Windows PCM/歌词任务模型做生命周期审计，再落等价修复和测试 |
@@ -125,6 +125,7 @@ D 盘运行于 2026-12-07 通过共享层全量 686 项（167 组，零跳过）
 | 音频下载大小限制 | IMPLEMENTED | `d70d261` 对 NetEase/Provider、HTTP 声明长度/实际流量及本地文件 URI 统一限制 512 MiB；下载包专项及 `04c7cf9` 完整回归通过 |
 | Provider 下载索引保留 | IMPLEMENTED | `64f4305` 保留未知音源/非对象行/未知字段，显式删除优先；写入锁内取最新记录并原子替换文件，恢复不复活已删除身份。两项 codec 专项通过，Provider 任务持久化及动态 SourceId 仍待迁移 |
 | 桌面下载暂停与继续 | PARTIAL | `fdd0ee2` 为 NetEase 下载页增加暂停/继续/取消，继续从头下载并等待旧任务完成临时文件清理；暂停保留歌单关联，取消阻止排队重启。并发时序专项 1 项通过，下载包共 7 项通过，桌面编译及 `04c7cf9` 完整回归通过；其余入口与真实传输输入验收待补 |
+| 下载进度显示 | IMPLEMENTED | `a76406d` 对齐 Android `6d1f1847`：共享 `computeDownloadFraction` 及字节/速度/明细格式化；网易下载初次、64 KiB／120 ms 节流及完成前强制发布；Provider 活动进度、聚合速度和清理；插件传输按断点偏移回调。桌面/手机歌曲菜单与下载页显示百分比、明细、2 dp 进度条及暂停/取消/恢复，暂停列表与 Provider 活动列表补齐。下载专项及共享层 696 项通过、桌面 22 通过/6 条件跳过、JAR 成功；完整桌面回放 8 组 90 scenes／167 assertions 通过。真实账号传输、窗口输入和像素验收待补 |
 | QRC 回退解压边界 | IMPLEMENTED | `0e56cb6` 补第二条 QRC 解码路径的 4 MiB 解压限制；两项 QRC 专项通过 |
 | 最新源码文件清单 | INVENTORIED | `android-edc829e-file-inventory.json` 登记 398 个变更 Kotlin 文件，同名候选不代表语义一致；`ANDROID_EDC829E_AUDIT.md` 记录已核对行为与缺口，其他文件仍 UNREVIEWED |
 | 动态音源身份基础类型 | PARTIAL | `70ac17a` 迁移 SourceId 和严格 SourceResourceUri；`fdd6d93` 将 MusicResourceId 接到完整身份，保留内置构造兼容，未知来源旧 API 明确拒绝。完整回归共享层 498 项通过、桌面 10 通过/6 条件跳过、JAR 成功；Provider、持久化及 UI 接线仍在迁移，不能视为插件可用 |
@@ -143,7 +144,7 @@ D 盘运行于 2026-12-07 通过共享层全量 686 项（167 组，零跳过）
 | 共享歌词翻译与重叠行 | IMPLEMENTED | `585dd55` 对齐 `ab348115` / `70f69074` 的共享逻辑。逐行及逐声部筛选译文，保留 TTML 声明语言，按 YRC/LRC 原文时间轴对齐网易译文，并按主唱逐字区间计算重叠行高亮。全量回归覆盖歌词专项 16 suites / 66 tests，桌面视觉及 Android 页面验收待补 |
 | 动态媒体生产入口 | PARTIAL | `634c025` 下载身份与完整索引；`1df68a6` 动态播放解析、本地下载优先及来源变更拒绝，18 项播放专项通过；`94cfbf5` 桌面列表/收藏/菜单/音质动态身份接线，桌面测试和 JAR 通过；`9349aac` 推荐生产候选白名单；`31e9a3e` 动态歌曲 JSON 解析边界。实际插件运行时/受控传输、歌词身份和其余页面待迁移 |
 | Provider 下载任务恢复基础 | PARTIAL | `38910c1` 任务存储、PluginJson/PluginErrors；`bba0598` 生产恢复、手动重试、临时文件提交、HTTP 取消与等待所有者清理；`d40efe5` 桌面任务入口。下载专项 12 项通过，桌面 10 通过/6 条件跳过、JAR 成功。账号系统及受控插件媒体传输仍待完成；Android Provider 下载只提供重试/取消，暂停继续属于独立网易下载路径 |
-| 当前回归待查 | OPEN | 最新完整命令覆盖 `023ac54`：共享层 691 项通过、0 跳过，桌面 22 通过/6 条件跳过，`desktop-desktop.jar` 200,927,979 bytes。完整桌面回放 8 组 90 scenes／167 assertions 通过。本次首次全量运行中 `DesktopAutoMixIntegrationTest.softwareMuteReachesPcmPromptlyWithBufferedOutput` 等待 30 秒超时，单测及随后全量重跑均通过；与先前 AutoMix 连续交接输出数失败一样尚未定位偶发原因，保留待查 |
+| 当前回归待查 | OPEN | 最新完整命令覆盖 `a76406d`：共享层 696 项通过、0 跳过，桌面 22 通过/6 条件跳过，`desktop-desktop.jar` 200,964,651 bytes（12:51）。完整桌面回放 8 组 90 scenes／167 assertions 通过；回放夹具现按模式自动播种 onboarding/布局状态以便复跑。`023ac54` 首次全量运行中 `DesktopAutoMixIntegrationTest.softwareMuteReachesPcmPromptlyWithBufferedOutput` 等待 30 秒超时，单测及随后全量重跑均通过；`a76406d` 全量运行未复现，仍按偶发项跟踪 |
 | 网络音质策略 | PARTIAL | `15540f9` 按 `edc829e` 默认关闭、保留显式音质、未知网络回退；Windows 使用 INetworkCostManager 首选互联网路由的计费状态映射网络预设。队列入口、5 秒后台监听及设置接线已实现；共享音频/播放专项 104 项通过，桌面 11 通过/6 条件跳过，JAR 成功。回归验证默认值不被覆盖、暂停队列身份和进度保留。真实计费/非计费路由切换及窗口输入验收待完成 |
 | 插件包与协议前置 | PARTIAL | `2c0d6e9` SemVer；`fcd9ea6` manifest/有界压缩包/完整性和发布者签名；`379ffa3` IPC 与权限比较；`39e1bd3` 包仓库事务恢复；`87615d8` 共享注册表生命周期与账号撤销顺序，插件专项 15 项通过。生产启动、隔离运行时、诊断、账号与受控媒体传输待接入，独立进程强杀和签名轮换事务验收待完成 |
 | 动态歌词与界面更新 | PARTIAL | `5efda2f` SourceId 加载/绑定及 generation 缓存；`02c71b3` 音频/显示身份兼容；`4a078c9` 注册表变化清除旧歌词；`6e75097` 强绑定撤销检查；`e6afe5b` 桌面搜索/逐字预览/绑定与解除、绑定后即时重载；`402e76e` AMLL 预览及绑定。歌词专项和桌面测试/JAR 通过。插件真实运行时、实际窗口输入、真实服务及视觉验收待完成 |
@@ -189,3 +190,4 @@ $gradleJvmArgs = '-Dorg.gradle.jvmargs=-Xmx1024m -XX:+UseSerialGC -Dfile.encodin
 - `47f2ef1` 接通 session 凭证、签名绑定、账号写请求、媒体域名后缀和受限大响应，插件专项 35 suites / 106 tests 通过；`3a0b1c3` 桌面管理界面支持 session 字段/Cookie 导入和完整权限展示，交互登录与 LAN 仍待迁移。
 - `2282dc2` 映射插件词级歌词并校验逐字边界，插件专项 35 suites / 107 tests 通过。
 - `5816a69` 补齐插件媒体解析入口的域名后缀与凭据校验。`585dd55` 迁移混合语言译文、网易时间轴对齐和重叠歌词的共享处理。共享及桌面全量回归和 JAR 构建通过。
+- `a76406d` 对齐 Android `6d1f1847` 的实时下载进度：共享格式化、网易/Provider 进度发布与聚合速度、插件传输回调、桌面/手机菜单与下载页明细和进度条；专项及完整回归通过，桌面回放 8／90／167 复验通过。
