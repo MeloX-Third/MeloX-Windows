@@ -106,11 +106,12 @@ D 盘运行于 2026-12-07 通过共享层全量 686 项（167 组，零跳过）
 | 阶段/范围 | 状态 | 证据/备注 |
 |---|---|---|
 | 基线锁定 | DONE | Android `5b60a408`；相对 `37e352d` 170 commits / 254 files；`70f69074..5b60a408` 仅 README；相对 `53244b9` 共 428 commits；旧矩阵只作历史证据 |
-| 基线重定差分 | IN_PROGRESS | `37e352d..5b60a408` 的插件媒体域名后缀、词级歌词和共享译文对齐已验证。交互登录、声明式 UI 页面执行、本地媒体与 LAN 授权继续迁移。AutoMix 速度/EQ、离线下载及进度、乐观定位和字体继续逐项审计 |
+| 基线重定差分 | IN_PROGRESS | `37e352d..5b60a408` 的插件媒体域名后缀、词级歌词、共享译文和 AutoMix 速度/EQ 对齐已验证。交互登录、声明式 UI 页面执行、本地媒体与 LAN 授权继续迁移。离线下载及进度、乐观定位、字体和歌词视觉继续逐项审计 |
 | 默认电脑 UI | DONE | `MeloXSettingsRuntime.kt` 两个缺省读取均为 `true`；显式偏好不覆盖 |
 | repeat 持久化 + 切歌防抖 | DONE | `MeloXPlaybackModePreferences.kt`、`PlaybackCommands.kt`；桌面编译成功 |
 | 最新提交 AutoMix race / system lyrics job | AUDIT | 先按 Windows PCM/歌词任务模型做生命周期审计，再落等价修复和测试 |
 | AutoMix 状态读改写竞争 | IMPLEMENTED | `a812694` 使用 StateFlow 原子更新；10,000 轮 status/handoff 并发回归及完整快照测试通过；不代表所有 PCM 生命周期竞争已关闭 |
+| AutoMix 速度/EQ 过渡 | IMPLEMENTED | 对齐 Android `cb2d5199`。Android 在 Media3 Sonic 变速触发 `onFlush` 时保留 EQ 历史，仅在 configure／flush／discontinuity 标记的真实流边界清零；Windows 双解码会话不逐帧调用 `setPlaybackSpeed`，速度由预计算 FFmpeg `atempo` 100 ms 命令斜坡完成，EQ 由每个 revision 的单一 `MeloXPcmMix` 持有，`BassShelf` 系数随包络更新但 `z1/z2` 跨块保留。`bassExchangeUsesAStableEnvelopeThroughSmallSuccessiveBlocks` 以 3528-byte 分块对比整段混合，实测 drift 0.0；真实听感／硬件输出仍待验收 |
 | 桌面音量条显示开关 | IMPLEMENTED | `084544e` 对应 Android `c82ac33` / `6b26dc3`；保存/即时状态/桌面完整播放器和底部播放器接线；偏好重载测试及 `:desktop:compileKotlinDesktop` 通过，实际 UI 输入验收待补 |
 | 桌面 UI 全量差分 | IN_PROGRESS | 逐页盘点和实现，完成后才进入手机 UI |
 | 首页推荐桌面详情 | IMPLEMENTED | `9bf5ce6` 将每日推荐/私人漫游/相似歌曲从手机列表分流至独立桌面 collection，接通播放/随机播放/歌曲菜单；`58539c7` 在同一 Home 消费本地算法推荐，点击/播放入口走动态音源身份；Compose 场景真实指针回放通过。真实账号内容与固定桌面源同帧像素验收待补 |
