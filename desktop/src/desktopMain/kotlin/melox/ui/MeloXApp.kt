@@ -377,13 +377,17 @@ fun MeloXApp(onExit: () -> Unit = { kotlin.system.exitProcess(0) }) {
         }
     }
 
-    val selectedPageAvailable = if (selectedSourceId.builtIn != null)
-        melox.settings.MeloXContentLayout.rootPageAvailable(selectedSource, selectedTab.name)
+    LaunchedEffect(visibleTabs, selectedTab, tabRestored, selectedSource, selectedSourceId) {
+        // Validate the restored destination, not the temporary Home used during startup.
+        // Compute availability here: the restore effect above may already have replaced the
+        // startup Home before this effect first runs, and a composition-time val would still
+        // describe Home and bounce a valid restored tab (for example Local -> Settings).
+        if (!tabRestored) return@LaunchedEffect
+        val available = if (selectedSourceId.builtIn != null)
+            melox.settings.MeloXContentLayout.rootPageAvailable(selectedSource, selectedTab.name)
         else selectedTab in visibleTabs || selectedTab == AppTab.Search ||
             selectedTab == AppTab.Downloads && MeloXSettingsRuntime.downloadsEnabled
-    LaunchedEffect(visibleTabs, selectedTab, selectedPageAvailable, tabRestored) {
-        // Validate the restored destination, not the temporary Home used during startup.
-        if (tabRestored && !selectedPageAvailable) {
+        if (!available) {
             selectedTab = visibleTabs.first()
         }
     }

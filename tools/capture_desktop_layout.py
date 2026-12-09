@@ -103,7 +103,7 @@ elif mode.startswith('home-'):
         'tag:desktop-home-action:daily_songs', 'tag:desktop-home-action:heart_mode', 'tag:desktop-home-action:private_roaming'])
 elif mode == 'controls':
     add('consent', 'tap@remote-reject', ['cloud-enabled:false'])
-    add('current-default', 'wait@100', ['runtime:desktopLayoutEnabled:false', 'tag:interface-current', 'tag:bottom-root-tabs'])
+    add('current-default', 'wait@100', ['runtime:desktopLayoutEnabled:false', 'tag:interface-current', 'tag:bottom-root-tabs', 'tag:settings-root'])
     add('reveal-general', 'reveal@settings-open-general')
     add('general', 'tap@settings-open-general', ['tag:settings-general'])
     add('reveal-switch', 'reveal@setting-general_desktop_layout')
@@ -135,7 +135,7 @@ elif mode == 'restore':
     # Fresh current-layout process: record consent, enable the Desktop shell,
     # then restore the current layout. Cold persisted On is covered by `reload`.
     add('consent', 'tap@remote-reject', ['cloud-enabled:false'])
-    add('current-default', 'wait@100', ['runtime:desktopLayoutEnabled:false', 'tag:interface-current', 'tag:bottom-root-tabs'])
+    add('current-default', 'wait@100', ['runtime:desktopLayoutEnabled:false', 'tag:interface-current', 'tag:bottom-root-tabs', 'tag:settings-root'])
     add('reveal-general', 'reveal@settings-open-general')
     add('general', 'tap@settings-open-general', ['tag:settings-general'])
     add('reveal-switch', 'reveal@setting-general_desktop_layout')
