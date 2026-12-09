@@ -1,7 +1,9 @@
 package melox.download
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.setValue
 
 import melox.account.NeteaseSessionStore
 import melox.audio.MusicQuality
@@ -77,8 +79,7 @@ data class MeloXActiveDownload(
     val bytesPerSecond: Long = 0L,
 ) {
     val fractionCompleted: Float?
-        get() = expectedByteCount?.takeIf { it > 0L }
-            ?.let { (receivedByteCount.toDouble() / it.toDouble()).coerceIn(0.0, 1.0).toFloat() }
+        get() = computeDownloadFraction(receivedByteCount, expectedByteCount)
 }
 
 /**
@@ -112,7 +113,7 @@ class MeloXDownloadStore private constructor() {
     val downloads = mutableStateListOf<MeloXDownloadedSong>()
     val activeDownloads = mutableStateMapOf<Long, MeloXActiveDownload>()
     val pausedDownloads = mutableStateMapOf<Long, MeloXActiveDownload>()
-    var errorMessage: String? = null
+    var errorMessage by androidx.compose.runtime.mutableStateOf<String?>(null)
         private set
 
     init {
@@ -427,11 +428,21 @@ class MeloXDownloadStore private constructor() {
                     val expected = body.contentLength().takeIf { it > 0L }
                     expected?.let(AudioDownloadLimit::check)
                     val startedAt = (System.nanoTime() / 1_000_000L)
+                    withContext(Dispatchers.Main) {
+                        activeDownloads[song.id] = MeloXActiveDownload(
+                            song = resolvedSong,
+                            quality = quality,
+                            receivedByteCount = 0L,
+                            expectedByteCount = expected,
+                            bytesPerSecond = 0L,
+                        )
+                    }
                     temp.outputStream().buffered().use { output ->
                         body.byteStream().use { input ->
                             val buffer = ByteArray(DEFAULT_BUFFER_SIZE * 4)
                             var received = 0L
                             var lastPublished = 0L
+                            var lastPublishedAt = startedAt
                             while (true) {
                                 currentCoroutineContext().ensureActive()
                                 val count = input.read(buffer)
@@ -439,9 +450,11 @@ class MeloXDownloadStore private constructor() {
                                 received += count
                                 AudioDownloadLimit.check(received)
                                 output.write(buffer, 0, count)
-                                if (received - lastPublished >= 256L * 1024L) {
+                                val now = System.nanoTime() / 1_000_000L
+                                if (received - lastPublished >= 64L * 1024L || now - lastPublishedAt >= 120L) {
                                     lastPublished = received
-                                    val elapsed = ((System.nanoTime() / 1_000_000L) - startedAt).coerceAtLeast(1L)
+                                    lastPublishedAt = now
+                                    val elapsed = (now - startedAt).coerceAtLeast(1L)
                                     val speed = received * 1_000L / elapsed
                                     withContext(Dispatchers.Main) {
                                         activeDownloads[song.id] = MeloXActiveDownload(
@@ -452,6 +465,19 @@ class MeloXDownloadStore private constructor() {
                                             bytesPerSecond = speed,
                                         )
                                     }
+                                }
+                            }
+                            if (received > 0L) {
+                                val elapsed = ((System.nanoTime() / 1_000_000L) - startedAt).coerceAtLeast(1L)
+                                val speed = received * 1_000L / elapsed
+                                withContext(Dispatchers.Main) {
+                                    activeDownloads[song.id] = MeloXActiveDownload(
+                                        song = resolvedSong,
+                                        quality = quality,
+                                        receivedByteCount = received,
+                                        expectedByteCount = expected ?: received,
+                                        bytesPerSecond = speed,
+                                    )
                                 }
                             }
                             Triple(received, expected, resolvedSource)

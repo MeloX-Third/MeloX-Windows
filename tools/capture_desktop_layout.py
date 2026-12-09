@@ -21,6 +21,16 @@ if mode in ('reference-player', 'reference-lyrics', 'reference-lyrics-light'):
     assert not settings.exists(), 'Reference player replay requires a fresh home'
     settings.parent.mkdir(parents=True, exist_ok=True)
     settings.write_text('onboarding_completed=true\ngeneral_desktop_layout=true\n', encoding='utf-8')
+elif mode in ('controls', 'restore', 'cold-controls', 'home-dark', 'home-light', 'lyrics-light'):
+    # These replays begin after first-launch onboarding; each home owns its
+    # cloud-consent choice, so seed only the completed-onboarding shortcut.
+    settings = home / '.melox/prefs_melox_app_settings.properties'
+    assert not settings.exists(), f'{mode} replay requires a fresh home'
+    settings.parent.mkdir(parents=True, exist_ok=True)
+    seeded = 'onboarding_completed=true\n'
+    if mode in ('controls', 'restore', 'lyrics-light'):
+        seeded += 'general_desktop_layout=false\n'
+    settings.write_text(seeded, encoding='utf-8')
 fixtures = []
 for index, hz in enumerate([220, 330]):
     path = home / f'generated-desktop-{index}.wav'

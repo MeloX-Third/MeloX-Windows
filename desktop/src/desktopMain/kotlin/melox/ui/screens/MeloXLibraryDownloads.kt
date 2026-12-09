@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import melox.download.MeloXDownloadStore
 import melox.download.MeloXProviderDownloadStore
+import melox.download.formatDownloadBytesPerSecond
+import melox.download.formatDownloadProgressDetail
 import melox.ui.foundation.MeloXSymbol
 import melox.ui.foundation.MeloXSymbolIcon
 import melox.ui.glass.meloXContentSurface
@@ -69,6 +72,9 @@ internal fun MeloXLibraryDownloadsPage() {
     var exportMessage by remember { mutableStateOf<String?>(null) }
 
     val active = downloads.activeDownloads.values.toList()
+    val paused = downloads.pausedDownloads.values.toList()
+    val providerActive = providerDownloads.attempts.values
+        .filter { providerDownloads.isDownloading(it.track.id) }
     val completed = downloads.downloads.toList()
     val providerCompleted = providerDownloads.downloads.toList()
     val groups = downloads.downloadedPlaylists
@@ -363,35 +369,108 @@ internal fun MeloXLibraryDownloadsPage() {
                 )
             }
             items(active) { item ->
-                Row(Modifier.fillMaxWidth().height(66.dp), verticalAlignment = Alignment.CenterVertically) {
-                    MeloXArtworkImage(
-                        url = item.song.artworkUrl,
-                        fallbackColor = MeloXColors.Surface,
-                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)),
-                    )
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(item.song.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                        val progress = item.fractionCompleted?.let { "${(it * 100).toInt()}%" } ?: "准备中"
+                Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                    Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
+                        MeloXArtworkImage(
+                            url = item.song.artworkUrl,
+                            fallbackColor = MeloXColors.Surface,
+                            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)),
+                        )
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(item.song.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                            val progress = item.fractionCompleted?.let { "${(it * 100).toInt()}%" } ?: "准备中"
+                            Text(
+                                "$progress · ${meloXFormatDownloadSpeed(item.bytesPerSecond)} · ${item.quality.title}",
+                                color = MeloXColors.OnBackground.copy(alpha = .48f),
+                                fontSize = 12.sp,
+                            )
+                        }
                         Text(
-                            "$progress · ${meloXFormatDownloadSpeed(item.bytesPerSecond)} · ${item.quality.title}",
-                            color = MeloXColors.OnBackground.copy(alpha = .48f),
-                            fontSize = 12.sp,
+                            "取消",
+                            color = MeloXColors.Error,
+                            modifier = Modifier.clickable { downloads.cancel(item.song.id) }.padding(10.dp),
                         )
                     }
-                    Text(
-                        "取消",
-                        color = MeloXColors.Error,
-                        modifier = Modifier.clickable { downloads.cancel(item.song.id) }.padding(10.dp),
-                    )
+                    val fraction = item.fractionCompleted
+                    if (fraction != null) {
+                        LinearProgressIndicator(progress = { fraction },
+                            Modifier.fillMaxWidth().height(2.dp).padding(start = 60.dp))
+                    } else {
+                        LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp).padding(start = 60.dp))
+                    }
                 }
             }
-            if (active.isEmpty()) {
+            if (active.isEmpty() && paused.isEmpty()) {
                 item {
                     Text(
                         "当前没有正在下载的歌曲",
                         color = MeloXColors.OnBackground.copy(alpha = .5f),
                         modifier = Modifier.padding(top = 24.dp),
                     )
+                }
+            }
+            if (paused.isNotEmpty()) {
+                item("paused-title") {
+                    Text("已暂停", color = MeloXColors.OnBackground.copy(alpha = .7f), fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+                }
+                items(paused) { item ->
+                    Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
+                        MeloXArtworkImage(
+                            url = item.song.artworkUrl,
+                            fallbackColor = MeloXColors.Surface,
+                            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)),
+                        )
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(item.song.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                            val progress = item.fractionCompleted?.let { "${(it * 100).toInt()}%" } ?: "已暂停"
+                            Text(
+                                "$progress · ${formatDownloadProgressDetail(item.receivedByteCount, item.expectedByteCount, 0L, "准备中")}",
+                                color = MeloXColors.OnBackground.copy(alpha = .48f),
+                                fontSize = 12.sp,
+                            )
+                        }
+                        Text(
+                            "恢复",
+                            color = MeloXColors.Primary,
+                            modifier = Modifier.clickable { downloads.resume(item.song.id) }.padding(10.dp),
+                        )
+                        Text(
+                            "取消",
+                            color = MeloXColors.Error,
+                            modifier = Modifier.clickable { downloads.cancel(item.song.id) }.padding(10.dp),
+                        )
+                    }
+                }
+            }
+            if (providerActive.isNotEmpty()) {
+                item("provider-active-title") {
+                    Text("其他来源", color = MeloXColors.OnBackground.copy(alpha = .7f), fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+                }
+                items(providerActive) { attempt ->
+                    val progress = providerDownloads.progressFor(attempt.track.id)
+                    Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
+                        MeloXArtworkImage(
+                            url = attempt.track.artworkUrl,
+                            fallbackColor = MeloXColors.Surface,
+                            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)),
+                        )
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(attempt.track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                            val percent = progress?.fractionCompleted?.let { "${(it * 100).toInt()}%" } ?: "准备中"
+                            Text(
+                                "$percent · ${formatDownloadProgressDetail(progress?.receivedByteCount ?: 0L, progress?.expectedByteCount, progress?.bytesPerSecond ?: 0L, "准备中")}",
+                                color = MeloXColors.OnBackground.copy(alpha = .48f),
+                                fontSize = 12.sp,
+                            )
+                        }
+                        Text(
+                            "取消",
+                            color = MeloXColors.Error,
+                            modifier = Modifier.clickable { providerDownloads.remove(attempt.track.id) }.padding(10.dp),
+                        )
+                    }
                 }
             }
         }
@@ -566,9 +645,5 @@ private fun DownloadsSubpageHeader(title: String, onBack: () -> Unit) {
     }
 }
 
-private fun meloXFormatDownloadSpeed(bytesPerSecond: Long): String = when {
-    bytesPerSecond >= 1024L * 1024L -> "%.1f MB/s".format(bytesPerSecond / (1024.0 * 1024.0))
-    bytesPerSecond >= 1024L -> "%.0f KB/s".format(bytesPerSecond / 1024.0)
-    bytesPerSecond > 0L -> "$bytesPerSecond B/s"
-    else -> "0 KB/s"
-}
+private fun meloXFormatDownloadSpeed(bytesPerSecond: Long): String =
+    formatDownloadBytesPerSecond(bytesPerSecond)

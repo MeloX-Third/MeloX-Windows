@@ -41,6 +41,7 @@ import melox.account.NeteaseSessionStore
 import melox.audio.MusicQualityPreferences
 import melox.download.MeloXDownloadPlaylistRef
 import melox.download.MeloXDownloadStore
+import melox.download.formatDownloadProgressDetail
 import melox.library.NeteaseLibraryClient
 import melox.library.NeteasePlaylistSummary
 import melox.model.SearchSong
@@ -297,13 +298,39 @@ private fun SongActionsContent(
                             SongActionRow("下一首播放", MeloXSymbol.NextTrack, separator = true) { PlaybackCommands.playNext(song); onDismiss() }
                             SongActionRow("添加到播放队列", MeloXSymbol.Badge, separator = true) { PlaybackCommands.addToQueue(song); onDismiss() }
                             val downloaded = downloads.downloads.any { it.song.id == neteaseId }
-                            val downloading = neteaseId != null && downloads.activeDownloads.containsKey(neteaseId)
-                            SongActionRow(when { downloaded -> "删除下载"; downloading -> "取消下载"; else -> "下载歌曲" },
+                            val downloadProgress = neteaseId?.let { downloads.activeDownloads[it] }
+                            val pausedProgress = neteaseId?.let { downloads.pausedDownloads[it] }
+                            val downloading = downloadProgress != null
+                            val preparing = "准备中"
+                            val downloadTitle = when {
+                                downloaded -> "删除下载"
+                                downloadProgress != null -> {
+                                    val percent = downloadProgress.fractionCompleted?.let { "${(it * 100).toInt()}%" } ?: preparing
+                                    "正在下载 $percent"
+                                }
+                                pausedProgress != null -> {
+                                    val percent = pausedProgress.fractionCompleted?.let { "${(it * 100).toInt()}%" } ?: "已暂停"
+                                    "已暂停 $percent"
+                                }
+                                else -> "下载歌曲"
+                            }
+                            SongActionRow(downloadTitle,
                                 if (downloaded) MeloXSymbol.Trash else MeloXSymbol.Download,
                                 enabled = neteaseId != null, separator = true,
-                                subtitle = if (neteaseId == null) "当前下载存储仅支持网易云音乐" else null) {
-                                when { downloaded -> downloads.remove(requireNotNull(neteaseId)); downloading -> downloads.cancel(requireNotNull(neteaseId))
-                                    else -> downloads.start(song, MusicQualityPreferences.read(), sourcePlaylist) }
+                                subtitle = when {
+                                    neteaseId == null -> "当前下载存储仅支持网易云音乐"
+                                    downloadProgress != null -> formatDownloadProgressDetail(downloadProgress.receivedByteCount,
+                                        downloadProgress.expectedByteCount, downloadProgress.bytesPerSecond, preparing)
+                                    pausedProgress != null -> formatDownloadProgressDetail(pausedProgress.receivedByteCount,
+                                        pausedProgress.expectedByteCount, 0L, preparing) + " · 点击恢复"
+                                    else -> null
+                                }) {
+                                when {
+                                    downloaded -> downloads.remove(requireNotNull(neteaseId))
+                                    downloading -> downloads.cancel(requireNotNull(neteaseId))
+                                    pausedProgress != null -> downloads.resume(requireNotNull(neteaseId))
+                                    else -> downloads.start(song, MusicQualityPreferences.read(), sourcePlaylist)
+                                }
                             }
                             SongActionRow("添加到歌单", MeloXSymbol.Badge, !busy && (neteaseId != null || playlistWriter != null), separator = true) {
                                 page = SongActionPage.AddToPlaylist; loadPlaylists()

@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import melox.account.NeteaseSessionStore
 import melox.download.MeloXDownloadStore
 import melox.download.MeloXProviderDownloadStore
+import melox.download.formatDownloadProgressDetail
 import melox.model.SearchSong
 import melox.music.provider.MeloXLegacyUiBridge
 import melox.network.MeloXCloudSong
@@ -91,12 +92,27 @@ internal fun MeloXDesktopDownloads() {
         } }
         providers.attempts.values.toList().forEach { attempt -> item("provider-attempt:${attempt.track.id}") {
             val active = providers.isDownloading(attempt.track.id)
+            val progress = providers.progressFor(attempt.track.id)
+            val preparing = desktopPlatformString("download-preparing")
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(attempt.track.title)
-                    Text(providers.errorFor(attempt.track.id) ?: attempt.track.id.sourceId.displayName,
-                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f))
+                    val status = providers.errorFor(attempt.track.id) ?: if (active) {
+                        if (progress != null) {
+                            val percent = progress.fractionCompleted?.let { "${(it * 100).toInt()}%" } ?: preparing
+                            "$percent · ${formatDownloadProgressDetail(progress.receivedByteCount, progress.expectedByteCount, progress.bytesPerSecond, preparing)}"
+                        } else preparing
+                    } else attempt.track.id.sourceId.displayName
+                    Text(status, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f))
+                    if (active) {
+                        if (progress?.fractionCompleted != null) {
+                            LinearProgressIndicator(progress = { progress.fractionCompleted!! },
+                                Modifier.fillMaxWidth().height(2.dp).padding(top = 4.dp))
+                        } else {
+                            LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp).padding(top = 4.dp))
+                        }
+                    }
                 }
                 if (active) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -110,19 +126,38 @@ internal fun MeloXDesktopDownloads() {
         if (store.activeDownloads.isNotEmpty()) {
             item("active-title") { Text(desktopString("ui.common.download"), fontSize = 20.sp, fontWeight = FontWeight.Bold) }
             store.activeDownloads.values.toList().forEach { download -> item("active:${download.song.id}") {
+                val preparing = desktopPlatformString("download-preparing")
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(download.song.name, Modifier.weight(1f))
-                    download.fractionCompleted?.let { Text("${(it * 100).toInt()}%") }
+                    Column(Modifier.weight(1f)) {
+                        Text(download.song.name)
+                        val percent = download.fractionCompleted?.let { "${(it * 100).toInt()}%" } ?: preparing
+                        Text("$percent · ${formatDownloadProgressDetail(download.receivedByteCount, download.expectedByteCount, download.bytesPerSecond, preparing)}",
+                            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f))
+                        if (download.fractionCompleted != null) {
+                            LinearProgressIndicator(progress = { download.fractionCompleted!! },
+                                Modifier.fillMaxWidth().height(2.dp).padding(top = 4.dp))
+                        }
+                    }
                     DesktopSettingsButton(desktopPlatformString("download-pause"), Modifier.testTag("desktop-download-pause:${download.song.id}")) { store.pause(download.song.id) }
                     DesktopDialogButton("ui.common.cancel", tag = "desktop-download-cancel:${download.song.id}") { store.cancel(download.song.id) }
                 }
             } }
         }
         store.pausedDownloads.values.toList().forEach { download -> item("paused:${download.song.id}") {
+            val preparing = desktopPlatformString("download-preparing")
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(download.song.name, Modifier.weight(1f))
-                Text(desktopPlatformString("download-paused"))
+                Column(Modifier.weight(1f)) {
+                    Text(download.song.name)
+                    val percent = download.fractionCompleted?.let { "${(it * 100).toInt()}%" }
+                        ?: desktopPlatformString("download-paused")
+                    Text("$percent · ${formatDownloadProgressDetail(download.receivedByteCount, download.expectedByteCount, 0L, preparing)}",
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f))
+                    if (download.fractionCompleted != null) {
+                        LinearProgressIndicator(progress = { download.fractionCompleted!! },
+                            Modifier.fillMaxWidth().height(2.dp).padding(top = 4.dp))
+                    }
+                }
                 DesktopSettingsButton(desktopPlatformString("download-resume"), Modifier.testTag("desktop-download-resume:${download.song.id}")) { store.resume(download.song.id) }
                 DesktopDialogButton("ui.common.cancel", tag = "desktop-download-cancel:${download.song.id}") { store.cancel(download.song.id) }
             }

@@ -12,6 +12,7 @@ internal object PluginDownloadTransfer {
     private data class Resume(val scope: String, val etag: String, val total: Long)
 
     fun run(destination: File, scope: String?, active: () -> Boolean,
+        onProgress: (Long, Long?) -> Unit = { _, _ -> },
         open: (Long?, String?) -> PluginHttpBroker.MediaResponse) {
         val metadata = File(destination.path + ".resume.json")
         val saved = runCatching {
@@ -53,6 +54,7 @@ internal object PluginDownloadTransfer {
                             resumable = true
                         } else metadata.delete()
                         var received = if (append) offset else 0L
+                        onProgress(received, total.takeIf { it > 0L })
                         val buffer = ByteArray(8192)
                         while (true) {
                             check(active() && !Thread.currentThread().isInterrupted) { "SOURCE_UNAVAILABLE" }
@@ -61,8 +63,10 @@ internal object PluginDownloadTransfer {
                             received += count
                             require(received <= AudioDownloadLimit.MAX_BYTES && (total < 0 || received <= total)) { "INVALID_ARGUMENT" }
                             output.write(buffer, 0, count)
+                            onProgress(received, total.takeIf { it > 0L })
                         }
                         if (received == 0L || (total > 0 && received < total)) throw java.io.EOFException("Incomplete audio download")
+                        onProgress(received, total.takeIf { it > 0L } ?: received)
                         output.fd.sync()
                     }
                 }

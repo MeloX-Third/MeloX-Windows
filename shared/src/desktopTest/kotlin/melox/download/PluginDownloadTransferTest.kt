@@ -50,6 +50,24 @@ class PluginDownloadTransferTest {
         } finally { root.deleteRecursively() }
     }
 
+    @Test fun reportsProgressFromResumeOffsetToCompletion() {
+        val root = Files.createTempDirectory("plugin-transfer-progress").toFile()
+        try {
+            val file = root.resolve("track.part")
+            interrupt(file)
+            val events = mutableListOf<Pair<Long, Long?>>()
+            PluginDownloadTransfer.run(file, "scope", { true },
+                { received, total -> events += received to total }) { offset, etag ->
+                assertEquals(3L, offset)
+                assertEquals("\"v1\"", etag)
+                response(206, "def", range = "bytes 3-5/6")
+            }
+            assertEquals(3L to 6L, events.first())
+            assertEquals(6L to 6L, events.last())
+            assertEquals(events.map { it.first }.sorted(), events.map { it.first })
+        } finally { root.deleteRecursively() }
+    }
+
     @Test fun mismatchedRangeIsDiscardedAndChangedScopeStartsOver() {
         val root = Files.createTempDirectory("plugin-transfer-invalid").toFile()
         try {

@@ -42,6 +42,17 @@ data class MeloXProviderDownloadedSong(
     val downloadedAt: Long,
 )
 
+data class MeloXProviderActiveDownload(
+    val track: MusicTrack,
+    val quality: AudioQualityTier,
+    val receivedByteCount: Long = 0L,
+    val expectedByteCount: Long? = null,
+    val bytesPerSecond: Long = 0L,
+) {
+    val fractionCompleted: Float?
+        get() = computeDownloadFraction(receivedByteCount, expectedByteCount)
+}
+
 /** Persistent download store for provider-native IDs. Legacy NetEase downloads stay untouched. */
 class MeloXProviderDownloadStore internal constructor(
     private val directory: File = File(meloXDataDir(), "melox_provider_downloads"),
@@ -61,8 +72,11 @@ class MeloXProviderDownloadStore internal constructor(
 
     val downloads = mutableStateListOf<MeloXProviderDownloadedSong>()
     val activeDownloads = mutableStateMapOf<String, Boolean>()
+    val activeProgress = mutableStateMapOf<String, MeloXProviderActiveDownload>()
     val attempts = mutableStateMapOf<String, ProviderDownloadAttempt>()
     val downloadErrors = mutableStateMapOf<String, String>()
+    val aggregateDownloadBytesPerSecond: Long
+        get() = activeProgress.values.sumOf { it.bytesPerSecond }
     var taskRecoveryError by androidx.compose.runtime.mutableStateOf<String?>(null)
         private set
 
@@ -109,6 +123,8 @@ class MeloXProviderDownloadStore internal constructor(
 
     fun isDownloading(id: MusicResourceId): Boolean = activeDownloads[key(id)] == true
 
+    fun progressFor(id: MusicResourceId): MeloXProviderActiveDownload? = activeProgress[key(id)]
+
     fun recordFor(id: MusicResourceId): MeloXProviderDownloadedSong? = recordsByKey[key(id)]
 
     fun errorFor(id: MusicResourceId): String? = downloadErrors[key(id)]
@@ -131,6 +147,7 @@ class MeloXProviderDownloadStore internal constructor(
                 withContext(Dispatchers.Main) {
                     if (attempts[identity]?.revision == attempt.revision) attempts.remove(identity)
                     downloadErrors.remove(identity)
+                    activeProgress.remove(identity)
                 }
             } catch (_: Exception) {
                 withContext(Dispatchers.Main) { downloadErrors[identity] = melox.plugin.PluginErrors.message("PERSISTENCE_FAILED") }
@@ -161,6 +178,7 @@ class MeloXProviderDownloadStore internal constructor(
                 }
                 attempts.remove(idKey)
                 activeDownloads.remove(idKey)
+                activeProgress.remove(idKey)
                 downloadErrors.remove(idKey)
                 withContext(Dispatchers.IO) { writeIndex() }
             } catch (_: Exception) {
@@ -179,6 +197,7 @@ class MeloXProviderDownloadStore internal constructor(
         if (isDownloaded(track.id) || jobs.containsKey(idKey) || idKey in removing) return
         downloadErrors.remove(idKey)
         activeDownloads[idKey] = true
+        activeProgress[idKey] = MeloXProviderActiveDownload(track, quality)
         lateinit var job: Job
         job = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
             restoreReady.await()
@@ -222,11 +241,32 @@ class MeloXProviderDownloadStore internal constructor(
                 val target = File(directory, fileName)
                 destination = target
                 check(current()) { "SOURCE_UNAVAILABLE" }
+                val startedAt = System.nanoTime() / 1_000_000L
+                var lastPublishedBytes = 0L
+                var lastPublishedAt = startedAt
+                val publishProgress: (Long, Long?, Boolean) -> Unit = { received, expected, force ->
+                    val now = System.nanoTime() / 1_000_000L
+                    if (force || received == 0L || received - lastPublishedBytes >= 64L * 1024L ||
+                        now - lastPublishedAt >= 120L) {
+                        lastPublishedBytes = received
+                        lastPublishedAt = now
+                        val speed = if (received > 0L) received * 1_000L / (now - startedAt).coerceAtLeast(1L) else 0L
+                        scope.launch(Dispatchers.Main) {
+                            if (jobs[idKey] === job) {
+                                activeProgress[idKey] = MeloXProviderActiveDownload(
+                                    track, quality, received, expected, speed)
+                            }
+                        }
+                    }
+                }
+                publishProgress(0L, null, true)
                 if (track.id.sourceId.builtIn == null) {
                     checkNotNull(plugin) { "SOURCE_UNAVAILABLE" }
                     try {
                         downloadPlugin(plugin, playable, staging, registry.changes, current,
-                            "$transferSession|$idKey|$generation|$quality|${playable.format}")
+                            "$transferSession|$idKey|$generation|$quality|${playable.format}") { received, total ->
+                            publishProgress(received, total, false)
+                        }
                     } catch (failure: melox.plugin.PluginMediaHttpException) {
                         if (failure.status !in setOf(401, 403, 410)) throw failure
                         PluginDownloadTransfer.clear(staging)
@@ -239,9 +279,12 @@ class MeloXProviderDownloadStore internal constructor(
                         check(current()) { "SOURCE_UNAVAILABLE" }
                         require(refreshed.format == playable.format) { "UNSUPPORTED_MEDIA_FORMAT" }
                         downloadPlugin(plugin, refreshed, staging, registry.changes, current,
-                            "$transferSession|$idKey|$generation|$quality|${refreshed.format}")
+                            "$transferSession|$idKey|$generation|$quality|${refreshed.format}") { received, total ->
+                            publishProgress(received, total, false)
+                        }
                     }
-                } else download(playable, staging)
+                } else download(playable, staging) { received, total -> publishProgress(received, total, false) }
+                publishProgress(staging.length(), staging.length(), true)
                 currentCoroutineContext().ensureActive()
                 check(current()) { "SOURCE_UNAVAILABLE" }
                 java.nio.file.Files.move(staging.toPath(), target.toPath(),
@@ -297,14 +340,14 @@ class MeloXProviderDownloadStore internal constructor(
                         downloads.removeAll { key(it.track.id) == idKey }
                     }
                 }
-                withContext(NonCancellable + Dispatchers.Main) { activeDownloads.remove(idKey) }
+                withContext(NonCancellable + Dispatchers.Main) { activeDownloads.remove(idKey); activeProgress.remove(idKey) }
             }
         }
         jobs[idKey] = job
         job.invokeOnCompletion {
             jobs.remove(idKey, job)
             scope.launch {
-                if (!jobs.containsKey(idKey)) activeDownloads.remove(idKey)
+                if (!jobs.containsKey(idKey)) { activeDownloads.remove(idKey); activeProgress.remove(idKey) }
             }
         }
         job.start()
@@ -313,7 +356,8 @@ class MeloXProviderDownloadStore internal constructor(
     @OptIn(kotlinx.coroutines.InternalCoroutinesApi::class)
     private suspend fun downloadPlugin(provider: melox.plugin.PluginMusicProvider,
         resolution: PlaybackResolution.Playable, destination: File,
-        changes: kotlinx.coroutines.flow.StateFlow<Long>, current: () -> Boolean, scopeIdentity: String) = kotlinx.coroutines.coroutineScope {
+        changes: kotlinx.coroutines.flow.StateFlow<Long>, current: () -> Boolean, scopeIdentity: String,
+        onProgress: (Long, Long?) -> Unit = { _, _ -> }) = kotlinx.coroutines.coroutineScope {
         val broker = resolution.pluginMediaAccess?.broker(current)
             ?: melox.plugin.PluginHttpBroker(provider.manifest, accountCurrent = current)
         val observer = launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
@@ -335,7 +379,7 @@ class MeloXProviderDownloadStore internal constructor(
                         .put(resolution.format.orEmpty()).put(resolution.pluginMediaAccess != null).put(resolution.url).put(headers)
                     digest(representation.toString())
                 }
-                PluginDownloadTransfer.run(destination, resumeScope, active) { offset, etag ->
+                PluginDownloadTransfer.run(destination, resumeScope, active, onProgress) { offset, etag ->
                     check(provider.downloadResumeScope?.invoke() == stamp) { "DOWNLOAD_ACCOUNT_CHANGED" }
                     transport.openMediaResponse(resolution.url, resolution.requestHeaders,
                         resolution.pluginMediaAccess != null, offset, etag)
@@ -348,15 +392,19 @@ class MeloXProviderDownloadStore internal constructor(
     private fun partFile(identity: String, revision: String) = File(directory, "${digest(identity)}-$revision.part")
 
     @OptIn(kotlinx.coroutines.InternalCoroutinesApi::class)
-    private suspend fun download(resolution: PlaybackResolution.Playable, destination: File) {
+    private suspend fun download(resolution: PlaybackResolution.Playable, destination: File,
+        onProgress: (Long, Long?) -> Unit = { _, _ -> }) {
         destination.parentFile?.mkdirs()
         if (resolution.url.startsWith("file:")) {
             val uri = java.net.URI(resolution.url)
             val source = File(uri)
             AudioDownloadLimit.check(source.length())
+            val total = source.length().takeIf { it > 0L }
+            onProgress(0L, total)
             source.inputStream().use { input ->
-                    destination.outputStream().use { output -> copyAudio(input, output) }
+                    destination.outputStream().use { output -> copyAudio(input, output, total, onProgress) }
             }
+            onProgress(destination.length(), destination.length().takeIf { it > 0L })
             return
         }
         val request = Request.Builder().url(resolution.url).apply {
@@ -370,11 +418,17 @@ class MeloXProviderDownloadStore internal constructor(
             check(response.isSuccessful) { "下载失败: HTTP ${response.code}" }
             val body = requireNotNull(response.body) { "下载响应为空" }
             AudioDownloadLimit.check(body.contentLength())
-            body.byteStream().use { input -> destination.outputStream().use { output -> copyAudio(input, output) } }
+            val expected = body.contentLength().takeIf { it > 0L }
+            onProgress(0L, expected)
+            body.byteStream().use { input ->
+                destination.outputStream().use { output -> copyAudio(input, output, expected, onProgress) }
+            }
+            onProgress(destination.length(), expected ?: destination.length().takeIf { it > 0L })
         } } finally { cancellation.dispose() }
     }
 
-    private suspend fun copyAudio(input: java.io.InputStream, output: java.io.OutputStream) {
+    private suspend fun copyAudio(input: java.io.InputStream, output: java.io.OutputStream,
+        expected: Long?, onProgress: (Long, Long?) -> Unit) {
         val buffer = ByteArray(32 * 1024)
         var count = 0L
         while (true) {
@@ -384,6 +438,7 @@ class MeloXProviderDownloadStore internal constructor(
             count += read
             AudioDownloadLimit.check(count)
             output.write(buffer, 0, read)
+            onProgress(count, expected)
         }
     }
 

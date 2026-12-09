@@ -38,6 +38,7 @@ import melox.account.NeteaseSessionStore
 import melox.audio.MusicQualityPreferences
 import melox.download.MeloXDownloadPlaylistRef
 import melox.download.MeloXDownloadStore
+import melox.download.formatDownloadProgressDetail
 import melox.library.NeteaseLibraryClient
 import melox.library.NeteasePlaylistSummary
 import melox.model.SearchSong
@@ -122,6 +123,26 @@ internal fun MeloXDesktopSongMenu(
     val pluginEntries = if (pluginManager == null) emptyList() else
         rememberDesktopPluginEntries(pluginManager, pluginSlot, resource = track?.id)
     var pluginEntry by remember(pluginSlot) { mutableStateOf<DesktopPluginEntry?>(null) }
+    val downloadStore = remember { MeloXDownloadStore.instance() }
+    val downloadProgress = downloadStore.activeDownloads[song.id]
+    val pausedProgress = downloadStore.pausedDownloads[song.id]
+    val preparingLabel = desktopPlatformString("download-preparing")
+    val downloadLabel = when {
+        downloadProgress != null -> {
+            val percent = downloadProgress.fractionCompleted?.let { "${(it * 100).toInt()}%" } ?: preparingLabel
+            "${desktopString("ui.common.download")} $percent"
+        }
+        pausedProgress != null -> {
+            val percent = pausedProgress.fractionCompleted?.let { "${(it * 100).toInt()}%" }
+                ?: desktopPlatformString("download-paused")
+            "${desktopPlatformString("download-paused")} $percent"
+        }
+        else -> desktopString("ui.common.download")
+    }
+    val downloadDetail = (downloadProgress ?: pausedProgress)?.let {
+        formatDownloadProgressDetail(it.receivedByteCount, it.expectedByteCount,
+            if (downloadProgress != null) it.bytesPerSecond else 0L, preparingLabel)
+    }
     val menuFocus = remember { FocusRequester() }
     val submenuFocus = remember { FocusRequester() }
     LaunchedEffect(menuOpen, addOpen) {
@@ -250,8 +271,16 @@ internal fun MeloXDesktopSongMenu(
                     liked = desired; onDismiss()
                 }
             }
-            DesktopSongMenuItem("ui.common.download", MeloXSymbol.Download, "download", !busy && id != null) {
-                MeloXDownloadStore.instance().start(song, MusicQualityPreferences.read(), sourcePlaylist); onDismiss()
+            DesktopSongMenuItem("ui.common.download", MeloXSymbol.Download, "download",
+                !busy && id != null && downloadProgress == null && pausedProgress == null,
+                label = downloadLabel, detail = downloadDetail) {
+                if (pausedProgress != null) downloadStore.resume(song.id)
+                else MeloXDownloadStore.instance().start(song, MusicQualityPreferences.read(), sourcePlaylist)
+                onDismiss()
+            }
+            if (downloadProgress != null || pausedProgress != null) DesktopSongMenuItem(null, null, "download-cancel",
+                label = desktopPlatformString("download-cancel")) {
+                downloadStore.cancel(song.id); onDismiss()
             }
             DesktopMenuDivider()
             if (onSelectLyrics != null) DesktopSongMenuItem(null, MeloXSymbol.Book, "select-lyrics", label = "选择歌词来源") {
@@ -360,7 +389,8 @@ private fun DesktopMenuDivider() = HorizontalDivider(Modifier.padding(vertical =
 @Composable
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 private fun DesktopSongMenuItem(key: String?, symbol: MeloXSymbol?, tag: String, enabled: Boolean = true,
-    label: String = key?.let(::desktopString).orEmpty(), submenu: Boolean = false, onHover: (() -> Unit)? = null, onClick: () -> Unit) {
+    label: String = key?.let(::desktopString).orEmpty(), detail: String? = null,
+    submenu: Boolean = false, onHover: (() -> Unit)? = null, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val color = if (hovered && enabled) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else .38f)
@@ -373,7 +403,11 @@ private fun DesktopSongMenuItem(key: String?, symbol: MeloXSymbol?, tag: String,
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
         .padding(horizontal = 7.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.width(16.dp), contentAlignment = Alignment.Center) { if (symbol != null) MeloXSymbolIcon(symbol, size = 13, color = color) }
-        Text(label, Modifier.weight(1f), color = color, fontSize = 13.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f)) {
+            Text(label, color = color, fontSize = 13.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (detail != null) Text(detail, color = color.copy(alpha = if (enabled) .62f else .38f),
+                fontSize = 10.5.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         if (submenu) MeloXSymbolIcon(MeloXSymbol.ChevronRight, size = 10, color = color)
     }
 }
