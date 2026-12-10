@@ -34,9 +34,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import melox.lyrics.*
+import melox.settings.MeloXFontPolicy
 import melox.settings.MeloXLyricsRenderingQuality
 import melox.settings.MeloXSettingsRuntime
 import melox.ui.theme.MeloXLanTingProFontFamily
+import androidx.compose.ui.text.font.FontFamily
 import org.jetbrains.skia.FilterTileMode
 import org.jetbrains.skia.ImageFilter
 import org.jetbrains.skia.Paint
@@ -44,7 +46,7 @@ import org.jetbrains.skia.Surface
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
+import kotlin.math.roundToLong
 
 private data class DrawableLyricGlyph(
     val offset: Int, val bounds: Rect, val region: org.jetbrains.skia.Rect,
@@ -68,9 +70,10 @@ internal fun MeloXGlyphLyricText(
     // another 64 historical paragraphs per live row multiplies native text
     // retention when the window is resized or lyric settings change.
     val measurer = rememberTextMeasurer(cacheSize = 0)
+    val lyricFont = if (MeloXFontPolicy.usesSystemLyricFont(MeloXSettingsRuntime.systemFontScope)) FontFamily.Default else MeloXLanTingProFontFamily
     BoxWithConstraints(modifier) {
         val width = with(density) { maxWidth.roundToPx().coerceAtLeast(1) }
-        val style = TextStyle(color = foreground, fontFamily = MeloXLanTingProFontFamily,
+        val style = TextStyle(color = foreground, fontFamily = lyricFont,
             fontSize = (34f * fontScale).sp, lineHeight = (40.8f * fontScale).sp,
             fontWeight = weight, textAlign = if (flipped) TextAlign.End else TextAlign.Start)
         val layout = remember(line.text, width, style, density, isRtl) {
@@ -250,8 +253,9 @@ internal fun MeloXRubyLyricText(line: LyricLine, time: () -> Long, timed: Boolea
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val measurer = rememberTextMeasurer(cacheSize = 0)
+    val lyricFont = if (MeloXFontPolicy.usesSystemLyricFont(MeloXSettingsRuntime.systemFontScope)) FontFamily.Default else MeloXLanTingProFontFamily
     val flipped = line.agent?.alignment == LyricAgentAlignment.Flipped
-    val style = TextStyle(color = foreground, fontFamily = MeloXLanTingProFontFamily,
+    val style = TextStyle(color = foreground, fontFamily = lyricFont,
         fontSize = (34f * fontScale).sp, lineHeight = (40.8f * fontScale).sp,
         fontWeight = MeloXSettingsRuntime.lyricFontWeight.composeWeight, textAlign = if (flipped) TextAlign.End else TextAlign.Start)
     BoxWithConstraints(modifier.testTag("lyric-ruby")) {
@@ -322,18 +326,21 @@ internal fun MeloXLyricInterludeCountdown(interlude: MeloXLyricPresentation.Inte
     val foreground = LocalMeloXLyricSurface.current.foreground
     Canvas(modifier.fillMaxWidth(.28f).height(48.dp).testTag("lyric-interlude")) {
         val now = time()
-        if (now < interlude.startTimeMs) return@Canvas
+        val motionMs = MeloXSettingsRuntime.lyricCascadeDurationMs.roundToLong()
+        val opacity = MeloXLyricPresentation.interludeGapProgress(now, interlude.startTimeMs,
+            interlude.countdownEndTimeMs, interlude.followingLyricTimeMs, motionMs)
+        if (opacity <= 0f || (reduceMotion && now >= interlude.countdownEndTimeMs)) return@Canvas
+        val elapsed = (now - interlude.startTimeMs).coerceAtLeast(0L)
         val duration = (interlude.countdownEndTimeMs - interlude.startTimeMs).coerceAtLeast(1L)
-        val elapsed = (now - interlude.startTimeMs).coerceIn(0L, duration)
-        val remaining = interlude.countdownEndTimeMs - now
-        if (remaining <= 0) return@Canvas
-        val radius = 5.dp.toPx()
+        val progress = elapsed.toFloat() / duration
+        val radius = min(5.dp.toPx(), size.height / 2.48f)
         val gap = 18.dp.toPx()
+        val breathing = MeloXLyricPresentation.interludeBreathingScale(elapsed, reduceMotion)
         repeat(3) { index ->
-            val progress = ((elapsed - duration.toFloat() * index / 3f) / (duration / 3f)).coerceIn(.25f, 1f)
-            val breathe = if (reduceMotion) 1f else 1f + sin(elapsed.toDouble() / 1500.0 * 2.0 * Math.PI).toFloat() * .05f
-            drawCircle(foreground.copy(alpha = progress * (remaining / 375f).coerceIn(0f, 1f)),
-                radius * breathe * if (index == 2) 1f + progress * .18f else 1f, Offset(radius + index * gap, size.height / 2f))
+            val brightness = MeloXLyricPresentation.interludeDotBrightness(progress, index)
+            drawCircle(androidx.compose.ui.graphics.lerp(Color(0xFF999999), foreground, brightness).copy(alpha = opacity),
+                radius * breathing * if (!reduceMotion && index == 2) 1f + brightness * .18f else 1f,
+                Offset(6.2.dp.toPx() + index * gap, size.height / 2f))
         }
     }
 }

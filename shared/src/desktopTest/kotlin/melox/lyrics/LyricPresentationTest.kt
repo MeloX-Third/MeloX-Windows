@@ -77,4 +77,30 @@ class LyricPresentationTest {
         assertTrue(listOf(fx.reveal, fx.liftPx, fx.scale, fx.glow, fx.shakeXPx, fx.shakeYPx).all(Float::isFinite))
         assertEquals(1f, fx.reveal)
     }
+
+    @Test fun automaticScrollingKeepsItsMinimumWhenTheNextCueAlreadyStarted() {
+        assertEquals(260f, MeloXLyricPresentation.followDurationMs(740f, 10f, 260f), 0f)
+        assertEquals(260f, MeloXLyricPresentation.followDurationMs(740f, 0f, 260f), 0f)
+        assertEquals(420f, MeloXLyricPresentation.followDurationMs(740f, 420f, 260f), 0f)
+        assertEquals(740f, MeloXLyricPresentation.followDurationMs(740f, null, 260f), 0f)
+        assertEquals(200f, MeloXLyricPresentation.followDurationMs(200f, 10f, 500f), 0f)
+    }
+
+    @Test fun interludeGapAndDotsShareTheFastStartAndSlowFinish() {
+        fun gap(ms: Long) = MeloXLyricPresentation.interludeGapProgress(ms, 1_000L, 6_000L, 6_740L, 740L)
+        assertEquals(0f, gap(999L), 0f)
+        assertEquals(.578125f, gap(1_185L), 0f)
+        assertEquals(.875f, gap(1_370L), 0f)
+        assertEquals(1f, gap(1_740L), 0f)
+        assertEquals(1f, gap(6_000L), 0f)
+        assertEquals(.421875f, gap(6_185L), 0f)
+        assertEquals(.125f, gap(6_370L), 0f)
+        assertEquals(0f, gap(6_740L), 0f)
+        assertEquals(1f, MeloXLyricPresentation.interludeDotBrightness(.5f, 0), 0f)
+        assertEquals(.5f, MeloXLyricPresentation.interludeDotBrightness(.5f, 1), 0f)
+        assertEquals(0f, MeloXLyricPresentation.interludeDotBrightness(.5f, 2), 0f)
+        assertEquals(1.05f, MeloXLyricPresentation.interludeBreathingScale(750L, false), .001f)
+        assertEquals(.95f, MeloXLyricPresentation.interludeBreathingScale(2_250L, false), .001f)
+        assertEquals(1f, MeloXLyricPresentation.interludeBreathingScale(750L, true), 0f)
+    }
 }

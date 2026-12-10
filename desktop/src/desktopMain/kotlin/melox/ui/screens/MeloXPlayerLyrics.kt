@@ -51,11 +51,13 @@ import melox.lyrics.*
 import melox.music.model.MusicTrack
 import melox.playback.PlaybackCommands
 import melox.player.AudioPlayer
+import melox.settings.MeloXFontPolicy
 import melox.settings.MeloXLyricAnnotationDisplayMode
 import melox.settings.MeloXSettingsRuntime
 import melox.settings.MeloXPlayerBackgroundMode
 import melox.settings.MeloXLyricsRenderingQuality
 import melox.ui.theme.MeloXLanTingProFontFamily
+import androidx.compose.ui.text.font.FontFamily
 import melox.ui.player.ArtworkDynamicPaletteProvider
 import melox.ui.glass.meloXLiquidButton
 import melox.ui.glass.LocalMeloXLayerBackdrop
@@ -385,7 +387,7 @@ internal fun LyricsPage(
                             Text(line.translation.orEmpty(), fontSize = translationSize.sp, lineHeight = (translationSize * 1.2f).sp,
                                 fontWeight = MeloXSettingsRuntime.lyricFontWeight.composeWeight, textAlign = textAlign,
                                 color = surface.foreground.copy(alpha = MeloXSettingsRuntime.lyricTranslationOpacity),
-                                fontFamily = MeloXLanTingProFontFamily,
+                                fontFamily = if (MeloXFontPolicy.usesSystemLyricFont(MeloXSettingsRuntime.systemFontScope)) FontFamily.Default else MeloXLanTingProFontFamily,
                                 modifier = Modifier.fillMaxWidth().testTag("lyric-translation-$index").then(rowAlpha).graphicsLayer {
                                     val radius = effectiveBlur.dp.toPx()
                                     renderEffect = if (radius > .05f) BlurEffect(radius, radius) else null

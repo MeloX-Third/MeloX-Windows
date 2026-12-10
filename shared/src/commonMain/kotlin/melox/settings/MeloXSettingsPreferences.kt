@@ -118,7 +118,12 @@ object MeloXSettingsPreferences {
             "immersive_playback" -> MeloXSettingsRuntime.immersivePlaybackEnabled = value
             "player_show_quality_tip" -> MeloXSettingsRuntime.showPlayerQualityTip = value
             "playback_show_volume_slider" -> MeloXSettingsRuntime.showVolumeSlider = value
-            "system_font" -> MeloXSettingsRuntime.systemFontEnabled = value
+            "system_font" -> {
+                val scope = if (value) MeloXFontPolicy.SCOPE_NON_LYRICS else MeloXFontPolicy.SCOPE_OFF
+                prefs().putString("system_font_scope", scope)
+                MeloXSettingsRuntime.systemFontScope = scope
+                MeloXSettingsRuntime.systemFontEnabled = MeloXFontPolicy.usesSystemUiFont(scope)
+            }
         }
     }
 
@@ -196,6 +201,13 @@ object MeloXSettingsPreferences {
     }
 
     fun setString(key: String, value: String) {
+        if (key == "system_font_scope") {
+            val scope = MeloXFontPolicy.resolve(value, prefs().getBoolean("system_font", false))
+            prefs().putValues(mapOf(key to scope, "system_font" to MeloXFontPolicy.usesSystemUiFont(scope).toString()))
+            MeloXSettingsRuntime.systemFontScope = scope
+            MeloXSettingsRuntime.systemFontEnabled = MeloXFontPolicy.usesSystemUiFont(scope)
+            return
+        }
         if (key == "player_custom_background_path") MeloXSettingsRuntime.customBackgroundPath = value
         if (key == "player_background_mode") {
             val mode = runCatching { MeloXPlayerBackgroundMode.valueOf(value) }.getOrDefault(MeloXPlayerBackgroundMode.FlowingLight)
