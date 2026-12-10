@@ -144,9 +144,13 @@ private fun PinnedAutoMixSettings() {
                     listOf(0, 2, 4, 8).map { it to if (it == 0) pinnedString("settings_tail_keep") else pinnedString("settings_tail_cut_bars", it) }) {
                     MeloXPlaybackModePreferences.setAutoMixInt("automix_tail_cut_bars", it); refresh()
                 }
-                val confidence = listOf(.30f, .42f, .55f, .70f)
-                SettingsChoice("settings_min_confidence", "automix_minimum_confidence", confidence.minBy { abs(settings.minimumConfidence - it) },
-                    confidence.map { it to "${(it * 100).toInt()}%" }) { MeloXPlaybackModePreferences.setAutoMixFloat("automix_minimum_confidence", it); refresh() }
+                val defaultConfidence = MeloXAutoMixSettings.DEFAULT_MINIMUM_CONFIDENCE.toFloat()
+                val confidence = listOf(.20f, defaultConfidence, .30f, .42f, .55f, .70f)
+                SettingsChoice("settings_min_confidence", "automix_minimum_confidence",
+                    confidence.minBy { abs(settings.minimumConfidence - it) } ?: defaultConfidence,
+                    confidence.map { it to "${kotlin.math.round(it * 100).toInt()}%" }) {
+                    MeloXPlaybackModePreferences.setAutoMixFloat("automix_minimum_confidence", it); refresh()
+                }
             }
             val durations = listOf(3000L, 6000L, 8000L, 12000L, 16000L, 20000L)
             SettingsChoice("settings_crossfade_duration", "automix_fixed_duration_ms", durations.minBy { abs(settings.fixedDurationMs - it) },

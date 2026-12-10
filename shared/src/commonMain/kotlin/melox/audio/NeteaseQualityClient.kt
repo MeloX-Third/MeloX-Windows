@@ -213,6 +213,7 @@ class NeteaseQualityClient(
                 val data = response.optJSONObject("data")
                     ?: response.optJSONArray("data")?.optJSONObject(0)
                     ?: throw IOException("download route returned no source")
+                if (isPreviewSource(data)) throw IOException("网易云返回试听下载音源")
                 val rawUrl = data.optString("url").takeIf(::isUsableHttpUrl)
                     ?: throw IOException("download route returned no URL")
                 val actual = MusicQuality.fromApiLevel(data.optString("level").takeIf(String::isNotBlank)) ?: candidate

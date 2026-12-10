@@ -15,6 +15,7 @@ import melox.music.model.MusicTrack
 import melox.music.model.PlaybackResolution
 import melox.music.model.ProviderTrackMetadata
 import melox.music.model.TrackAvailability
+import melox.music.provider.DownloadCapability
 import melox.music.provider.LyricsCapability
 import melox.music.provider.LocalAggregationCapability
 import melox.music.provider.MusicCapability
@@ -34,7 +35,8 @@ import okhttp3.OkHttpClient
 class NeteaseProvider(
     private val cookieProvider: () -> String = { "" },
     private val httpClient: OkHttpClient = melox.network.MeloXHttpClient.shared,
-) : MusicProvider, SearchCapability, LyricsCapability, PlaybackCapability, LocalAggregationCapability {
+) : MusicProvider, SearchCapability, LyricsCapability, PlaybackCapability, DownloadCapability,
+    LocalAggregationCapability {
     override val source: MusicSource = MusicSource.Netease
     override val displayName: String = source.displayName
     override val capabilities: Set<MusicCapability> = setOf(
@@ -147,6 +149,20 @@ class NeteaseProvider(
     ): PlaybackResolution = withContext(Dispatchers.IO) {
         val requested = quality.toNeteaseQuality()
         val result = qualityClient.playbackSourceBlocking(track.requireNeteaseId(), requested)
+        PlaybackResolution.Playable(
+            url = result.url,
+            requestedQuality = quality,
+            actualQuality = result.quality?.toTier(),
+            bitrate = result.bitrate,
+            format = result.format,
+        )
+    }
+
+    override suspend fun resolveDownload(
+        track: MusicTrack,
+        quality: AudioQualityTier,
+    ): PlaybackResolution = withContext(Dispatchers.IO) {
+        val result = qualityClient.downloadSourceBlocking(track.requireNeteaseId(), quality.toNeteaseQuality())
         PlaybackResolution.Playable(
             url = result.url,
             requestedQuality = quality,

@@ -19,6 +19,7 @@ object PluginErrors {
         "PUBLISHER_CHANGE_APPROVAL_REQUIRED" to "发布者已变化，请核对指纹并确认候选包",
         "PLUGIN_PERMISSION_APPROVAL_REQUIRED" to "新版插件请求更多权限，请核对后确认",
         "DOWNLOAD_INTERRUPTED" to "上次下载因应用重启中断，点击重试可继续任务",
+        "DOWNLOAD_FULL_TRACK_UNAVAILABLE" to "当前曲目没有可下载的完整音频",
         "DOWNLOAD_FAILED" to "下载失败，可重试或移除任务",
         "DOWNLOAD_STAGING_FULL" to "未完成下载的临时文件已达限额，请先完成或移除其他任务",
         "SOURCE_UNAVAILABLE" to "来源缺失或已禁用，恢复原来源后可重试",

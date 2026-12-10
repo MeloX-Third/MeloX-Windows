@@ -3,6 +3,7 @@ package melox.playback
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import melox.player.MeloXPcmTempo
 
@@ -38,6 +39,26 @@ class AutoMixTransitionBoundsTest {
             val actual = MeloXPcmTempo.contentMs(duration.toDouble(), start, end, duration)
             assertTrue(abs(actual - sum) < .01, "$start -> $end: $actual vs $sum")
         }
+    }
+
+    @Test fun defaultConfidenceAcceptsRealBeatNetPairButStillRejectsWeakerPair() {
+        fun confidentAnalysis(bpm: Double, confidence: Double): MeloXAutoMixTrackAnalysis {
+            val interval = (60_000 / bpm).toLong()
+            val beats = generateSequence(0L) { it + interval }.takeWhile { it <= 90_000 }.toList().toLongArray()
+            val frames = (0L..90_000 step 100).map { time ->
+                MeloXAutoMixFrame(time, .6f, .3f, .5f, .2f, .1f, .1f)
+            }
+            return MeloXAutoMixTrackAnalysis(bpm, confidence, 0, 90_000, beats, beats,
+                longArrayOf(0, 90_000), frames)
+        }
+
+        val settings = MeloXAutoMixSettings()
+        val outgoing = confidentAnalysis(135.2, .293)
+        val incoming = confidentAnalysis(136.4, .238)
+        val plan = assertNotNull(MeloXAutoMixTransitionScorer.plan(settings, outgoing, incoming))
+        assertTrue(plan.usedSmartAnalysis)
+        assertNull(MeloXAutoMixTransitionScorer.plan(settings, outgoing, incoming.copy(confidence = .229)))
+        assertNull(MeloXAutoMixTransitionScorer.plan(settings.copy(minimumConfidence = .42), outgoing, incoming))
     }
 
     @Test fun detectedPhraseBoundaryBeatsArbitraryArrayIndexPhase() {
