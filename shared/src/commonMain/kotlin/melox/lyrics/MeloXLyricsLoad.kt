@@ -28,6 +28,7 @@ import java.io.IOException
 class MeloXLyricsLoad(
     private val sources: LyricDocumentSources = LyricDocumentSources(),
     private val workerScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val isOnline: () -> Boolean = { melox.network.MeloXNetworkAvailability.isOnline() },
 ) {
     private data class Key(
         val track: MusicTrack,
@@ -60,6 +61,7 @@ class MeloXLyricsLoad(
         val key = key(track, registry, preference)
         val initial = load(key)
         emit(initial)
+        if (!isOnline()) return@flow
         if (key.binding != null && hasWordTiming(initial) || track.id.sourceId.builtIn == null || track.id.sourceId.builtIn == MusicSource.Bilibili || !key.automatic || initial.source == LyricSource.AmlL || initial.lines.isEmpty()) return@flow
         val upgrade = workerScope.async { safe { sources.amll(track, registry, key.preference) } }
         try {
@@ -100,6 +102,7 @@ class MeloXLyricsLoad(
 
     private suspend fun loadDocument(key: Key): LyricsDocument {
         val (track, automatic, binding, preference, registry) = key
+        downloadedLyrics(track)?.takeIf { it.lines.isNotEmpty() }?.let { return it }
         if (!automatic) return safe { sources.provider(track, registry, preference) }
         if (track.id.sourceId.builtIn == MusicSource.Bilibili) {
             return sources.bilibili(track, registry, key.bilibiliAlignment, preference)
@@ -169,6 +172,17 @@ class MeloXLyricsLoad(
     } catch (_: Exception) {
         LyricsDocument(emptyList())
     }
+
+    private fun downloadedLyrics(track: MusicTrack): LyricsDocument? = runCatching {
+        if (track.id.sourceId.builtIn == MusicSource.Netease) {
+            track.id.value.toLongOrNull()
+                ?.let { melox.download.MeloXDownloadStore.instance().localLyrics(it) }
+        } else {
+            null
+        }
+    }.getOrNull() ?: runCatching {
+        melox.download.MeloXProviderDownloadStore.get().localLyrics(track.id)
+    }.getOrNull()
 
     companion object {
         const val AmllUpgradeWindowMs = 30_000L

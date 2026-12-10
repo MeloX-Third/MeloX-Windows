@@ -136,7 +136,7 @@ object PlaybackCommands {
         val offline = !MeloXNetworkAvailability.isOnline()
         val playable = songs.mapIndexed { index, song -> index to song }
             .let { indexed ->
-                if (offline) indexed.filter { (_, song) -> downloads.contains(song.id) }
+                if (offline) indexed.filter { (_, song) -> isDesktopSongDownloaded(song) }
                 else indexed
             }
         if (playable.isEmpty()) {
@@ -169,7 +169,7 @@ object PlaybackCommands {
             return
         }
         val downloads = MeloXDownloadStore.instance()
-        if (song.providerTrack == null && !MeloXNetworkAvailability.isOnline() && !downloads.contains(song.id)) return
+        if (song.providerTrack == null && !MeloXNetworkAvailability.isOnline() && !isDesktopSongDownloaded(song)) return
         controller.addMediaItem(controller.mediaItemCount, song, QUEUE_ORIGIN_MANUAL)
         publishQueue(controller)
     }
@@ -180,7 +180,7 @@ object PlaybackCommands {
             return
         }
         val downloads = MeloXDownloadStore.instance()
-        if (song.providerTrack == null && !MeloXNetworkAvailability.isOnline() && !downloads.contains(song.id)) return
+        if (song.providerTrack == null && !MeloXNetworkAvailability.isOnline() && !isDesktopSongDownloaded(song)) return
         val insertion = (controller.currentMediaItemIndex + 1).coerceIn(0, controller.mediaItemCount)
         controller.addMediaItem(insertion, song, QUEUE_ORIGIN_MANUAL)
         publishQueue(controller)
@@ -282,6 +282,12 @@ internal data class DesktopPlaybackStart(
     val onFailure: (AudioPlaybackFailure) -> Unit,
 )
 
+private fun neteaseLocalPlaybackSource(songId: Long): String? =
+    MeloXDownloadStore.instance().localPlaybackString(songId)
+        ?: melox.download.MeloXProviderDownloadStore.get().localPlaybackUri(
+            melox.music.model.MusicResourceId(MusicSource.Netease, songId.toString()),
+        )
+
 private fun isDesktopSongDownloaded(song: SearchSong): Boolean {
     val id = song.providerTrack?.id
     if (id?.sourceId?.builtIn == MusicSource.Local) {
@@ -294,6 +300,13 @@ private fun isDesktopSongDownloaded(song: SearchSong): Boolean {
     if (id == null || id.sourceId.builtIn == MusicSource.Netease) {
         val songId = id?.value?.toLongOrNull() ?: song.id
         if (MeloXDownloadStore.instance().contains(songId)) return true
+    }
+    if (id != null && id.sourceId.builtIn == null) {
+        ProviderPlaybackRuntime.initialize()
+        val plugin = ProviderPlaybackRuntime.registryOrNull()?.get(id.sourceId)
+            as? melox.plugin.PluginMusicProvider
+        if (plugin != null &&
+            melox.plugin.PluginCapability.LocalMedia in plugin.manifest.capabilities) return true
     }
     return id != null && melox.download.MeloXProviderDownloadStore.get().isDownloaded(id)
 }
@@ -361,7 +374,7 @@ class MeloXDesktopPlayer internal constructor(
     )
     private val neteaseResolver = NeteasePlaybackResolver(
         cookieProvider = { PlaybackAccountStore.neteaseCookie() },
-        localSourceProvider = { songId -> MeloXDownloadStore.instance().localPlaybackString(songId) },
+        localSourceProvider = { songId -> neteaseLocalPlaybackSource(songId) },
         providerPlaybackEnabled = melox.remoteconfig.MeloXRemoteConfigPolicy::providerPlaybackEnabled,
         chkszPlayback = chkszPlayback,
         lxUserPlayback = lxUserPlayback,
@@ -661,9 +674,12 @@ class MeloXDesktopPlayer internal constructor(
         mixJob = scope.launch {
             try {
                 val incomingRequest = resolveRequest(target)
-                val analyses = if (settings.mode == MeloXAutoMixMode.Smart && (settings.analyzeStreaming ||
-                    !resolvedSource.uri.startsWith("http") && !melox.plugin.PluginPlaybackInputs.isPrivate(resolvedSource.uri) &&
-                        !incomingRequest.uri.startsWith("http") && !melox.plugin.PluginPlaybackInputs.isPrivate(incomingRequest.uri))) {
+                val localPair = !resolvedSource.uri.startsWith("http") &&
+                    !melox.plugin.PluginPlaybackInputs.isPrivate(resolvedSource.uri) &&
+                    !incomingRequest.uri.startsWith("http") &&
+                    !melox.plugin.PluginPlaybackInputs.isPrivate(incomingRequest.uri)
+                val analyses = if (settings.mode == MeloXAutoMixMode.Smart &&
+                    (settings.analyzeStreaming && isOnline() || localPair)) {
                     try {
                         withTimeout(20_000) { coroutineScope {
                             val a = async { autoMixAnalyzer.analyze(source.entryId, resolvedSource.uri, resolvedSource.headers) }
@@ -710,7 +726,7 @@ class MeloXDesktopPlayer internal constructor(
         smartJob = scope.launch {
             suspend fun analyze(entry: QueueEntry, request: DesktopPlaybackRequest) {
                 try {
-                    if (!MeloXAutoMixSettings.read().analyzeStreaming &&
+                    if ((!MeloXAutoMixSettings.read().analyzeStreaming || !isOnline()) &&
                         (request.uri.startsWith("http") || melox.plugin.PluginPlaybackInputs.isPrivate(request.uri))) throw IOException("未启用流媒体分析")
                     val analysis = withTimeout(20_000) { autoMixAnalyzer.analyze(entry.entryId, request.uri, request.headers) }
                     smartQueue.record(snapshot.generation, entry, analysis)
@@ -1170,7 +1186,7 @@ class MeloXDesktopPlayer internal constructor(
         melox.lan.MeloXLanRuntime.playbackOverride(song)?.let { return it }
         val track = song.providerTrack
         song.neteaseSongId?.let { nativeId ->
-            MeloXDownloadStore.instance().localPlaybackString(nativeId)?.let { return DesktopPlaybackRequest(it) }
+            neteaseLocalPlaybackSource(nativeId)?.let { return DesktopPlaybackRequest(it) }
         }
         if (track != null) {
             ProviderPlaybackRuntime.initialize()
@@ -1192,7 +1208,7 @@ class MeloXDesktopPlayer internal constructor(
             val request = resolver.resolveProviderRequest(uri)
             return DesktopPlaybackRequest(request.uri, request.headers)
         }
-        val local = MeloXDownloadStore.instance().localPlaybackString(song.id)
+        val local = neteaseLocalPlaybackSource(song.id)
         if (local != null) return DesktopPlaybackRequest(local)
         val uri = NeteasePlaybackResolver.uriForSong(
             songId = song.id,

@@ -16,7 +16,9 @@ import melox.lyrics.LyricAccompaniment
 import melox.lyrics.LyricAgent
 import melox.lyrics.LyricAgentAlignment
 import melox.lyrics.LyricsDocument
+import melox.lyrics.MeloXLyricsLoad
 import melox.model.SearchSong
+import melox.music.provider.MeloXUnifiedFavorites
 import melox.network.NeteaseSearchClient
 // TODO: melox.ui.settings.MeloXSettingsPreferences
 import java.io.File
@@ -211,7 +213,7 @@ class MeloXDownloadStore private constructor() {
         val fileName = record.lyricsFileName ?: return null
         val file = File(directory, fileName)
         if (!file.isFile) return null
-        return runCatching { decodeLyrics(JSONObject(file.readText())) }.getOrNull()
+        return DownloadedLyrics.read(file)
     }
 
     fun localPlaybackString(songId: Long): String? {
@@ -399,6 +401,10 @@ class MeloXDownloadStore private constructor() {
 
     private suspend fun download(song: SearchSong, quality: MusicQuality, job: Job) {
         val temp = File(directory, "${song.id}.part")
+        var promotedAudio: File? = null
+        var promotedArtwork: String? = null
+        var promotedLyrics: String? = null
+        var committed = false
         try {
             val resolvedSong = runCatching {
                 if (song.artworkUrl.isNullOrBlank()) searchClient.ensureArtwork(song) else song
@@ -496,6 +502,7 @@ class MeloXDownloadStore private constructor() {
                 ?: "audio"
             val finalName = "${song.id}.$ext"
             val finalFile = File(directory, finalName)
+            promotedAudio = finalFile
             withContext(Dispatchers.IO) {
                 finalFile.delete()
                 if (!temp.renameTo(finalFile)) {
@@ -504,12 +511,13 @@ class MeloXDownloadStore private constructor() {
                 }
             }
 
-            val artworkFileName = downloadArtworkIfAvailable(resolvedSong)
+            val artworkFileName = downloadArtworkIfAvailable(resolvedSong).also { promotedArtwork = it }
             val lyricsFileName = if (getPreferences("melox_downloads").getBoolean("download_lyrics", true)) {
                 downloadLyricsIfEnabled(resolvedSong)
             } else {
                 null
             }
+            promotedLyrics = lyricsFileName
             val sourcePlaylists = pendingPlaylistRefs[song.id]
                 ?.distinctBy { it.id }
                 .orEmpty()
@@ -532,14 +540,24 @@ class MeloXDownloadStore private constructor() {
             downloads.removeAll { it.song.id == song.id }
             downloads.add(0, record)
             downloadsBySongId[song.id] = record
+            committed = true
             pendingPlaylistRefs.remove(song.id)
             activeDownloads.remove(song.id)
             enqueuePersist()
         } catch (_: CancellationException) {
-            // The job owner performs non-cancellable cleanup before releasing its slot.
+            // Pause and removal cancel the transfer through the same cleanup path.
         } catch (error: Throwable) {
             pendingPlaylistRefs.remove(song.id)
             errorMessage = "《${song.name}》下载失败：${error.message ?: error::class.java.simpleName}"
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) {
+                temp.delete()
+                if (!committed) {
+                    promotedAudio?.delete()
+                    promotedArtwork?.let { File(directory, it).delete() }
+                    promotedLyrics?.let { File(directory, it).delete() }
+                }
+            }
         }
     }
 
@@ -598,158 +616,17 @@ class MeloXDownloadStore private constructor() {
 
     private suspend fun downloadLyricsIfEnabled(song: SearchSong): String? {
         val fileName = "${song.id}.lyrics.json"
-        val target = File(directory, fileName)
-        return runCatching {
-            val document = searchClient.lyrics(song.id)
-            if (document.lines.isEmpty()) return@runCatching null
-            withContext(Dispatchers.IO) { target.writeText(encodeLyrics(document).toString()) }
-            fileName
-        }.getOrNull()
-    }
-
-    internal fun encodeLyrics(document: LyricsDocument): JSONObject = JSONObject()
-        .put("isUnsynchronized", document.isUnsynchronized)
-        .put("pseudoTimingAllowed", document.pseudoTimingAllowed).put(
-        "lines",
-        JSONArray().apply {
-            document.lines.forEach { line ->
-                put(
-                    JSONObject()
-                        .put("timeMs", line.timeMs)
-                        .put("timingKind", line.timingKind.name)
-                        .put("durationMs", line.durationMs ?: JSONObject.NULL)
-                        .put("text", line.text)
-                        .put("translation", line.translation ?: "")
-                        .put("romanization", line.romanization ?: "")
-                        .put("agentId", line.agent?.id ?: "")
-                        .put("agentName", line.agent?.name ?: "")
-                        .put("agentAlignment", line.agent?.alignment?.name ?: "")
-                        .put(
-                            "syllables",
-                            JSONArray().apply {
-                                line.syllables.forEach { syllable ->
-                                    put(
-                                        JSONObject()
-                                            .put("text", syllable.text)
-                                            .put("startTimeMs", syllable.startTimeMs)
-                                            .put("endTimeMs", syllable.endTimeMs),
-                                    )
-                                }
-                            },
-                        )
-                        .put(
-                            "romanizationSyllables",
-                            JSONArray().apply {
-                                line.romanizationSyllables.forEach { syllable ->
-                                    put(
-                                        JSONObject()
-                                            .put("text", syllable.text)
-                                            .put("startTimeMs", syllable.startTimeMs)
-                                            .put("endTimeMs", syllable.endTimeMs),
-                                    )
-                                }
-                            },
-                        )
-                        .put(
-                            "accompaniment",
-                            JSONArray().apply {
-                                line.accompaniment.forEach { vocal ->
-                                    put(
-                                        JSONObject()
-                                            .put("timeMs", vocal.timeMs)
-                                            .put("durationMs", vocal.durationMs ?: JSONObject.NULL)
-                                            .put("text", vocal.text)
-                                            .put("agentId", vocal.agent?.id ?: "")
-                                            .put("agentName", vocal.agent?.name ?: "")
-                                            .put("agentAlignment", vocal.agent?.alignment?.name ?: "")
-                                            .put("syllables", JSONArray().apply {
-                                                vocal.syllables.forEach { syllable ->
-                                                    put(JSONObject().put("text", syllable.text).put("startTimeMs", syllable.startTimeMs).put("endTimeMs", syllable.endTimeMs))
-                                                }
-                                            }),
-                                    )
-                                }
-                            },
-                        ),
-                )
-            }
-        },
-    )
-
-    internal fun decodeLyrics(value: JSONObject): LyricsDocument {
-        val array = value.optJSONArray("lines") ?: JSONArray()
-        val lines = buildList {
-            for (index in 0 until array.length()) {
-                val line = array.optJSONObject(index) ?: continue
-                val syllablesArray = line.optJSONArray("syllables") ?: JSONArray()
-                val syllables = buildList {
-                    for (s in 0 until syllablesArray.length()) {
-                        val item = syllablesArray.optJSONObject(s) ?: continue
-                        add(
-                            LyricSyllable(
-                                text = item.optString("text"),
-                                startTimeMs = item.optLong("startTimeMs"),
-                                endTimeMs = item.optLong("endTimeMs"),
-                            ),
-                        )
-                    }
-                }
-                val romanizationSyllablesArray = line.optJSONArray("romanizationSyllables") ?: JSONArray()
-                val romanizationSyllables = buildList {
-                    for (s in 0 until romanizationSyllablesArray.length()) {
-                        val item = romanizationSyllablesArray.optJSONObject(s) ?: continue
-                        add(
-                            LyricSyllable(
-                                text = item.optString("text"),
-                                startTimeMs = item.optLong("startTimeMs"),
-                                endTimeMs = item.optLong("endTimeMs"),
-                            ),
-                        )
-                    }
-                }
-                fun decodeAgent(objectValue: JSONObject): LyricAgent? {
-                    val id = objectValue.optString("agentId")
-                    if (id.isBlank()) return null
-                    val alignment = runCatching { LyricAgentAlignment.valueOf(objectValue.optString("agentAlignment")) }
-                        .getOrDefault(LyricAgentAlignment.Normal)
-                    return LyricAgent(id, objectValue.optString("agentName").ifBlank { id }, alignment)
-                }
-                val accompanimentArray = line.optJSONArray("accompaniment") ?: JSONArray()
-                val accompaniment = buildList {
-                    for (a in 0 until accompanimentArray.length()) {
-                        val vocal = accompanimentArray.optJSONObject(a) ?: continue
-                        val vocalSyllablesArray = vocal.optJSONArray("syllables") ?: JSONArray()
-                        val vocalSyllables = buildList {
-                            for (s in 0 until vocalSyllablesArray.length()) {
-                                val item = vocalSyllablesArray.optJSONObject(s) ?: continue
-                                add(LyricSyllable(item.optString("text"), item.optLong("startTimeMs"), item.optLong("endTimeMs")))
-                            }
-                        }
-                        add(LyricAccompaniment(vocal.optLong("timeMs"), vocal.optLong("durationMs", -1L).takeIf { it >= 0L }, vocal.optString("text"), vocalSyllables, agent = decodeAgent(vocal)))
-                    }
-                }
-                add(
-                    LyricLine(
-                        timeMs = line.optLong("timeMs"),
-                        timingKind = melox.lyrics.LyricTimingKind.entries.firstOrNull {
-                            it.name == line.optString("timingKind")
-                        } ?: melox.lyrics.LyricTimingKind.Precise,
-                        durationMs = line.optLong("durationMs", -1L).takeIf { it >= 0L },
-                        text = line.optString("text"),
-                        syllables = syllables,
-                        translation = line.optString("translation").takeIf(String::isNotBlank),
-                        romanization = line.optString("romanization").takeIf(String::isNotBlank),
-                        romanizationSyllables = romanizationSyllables,
-                        agent = decodeAgent(line),
-                        accompaniment = accompaniment,
-                    ),
-                )
+        val track = MeloXUnifiedFavorites.fromSong(song)
+        return fileName.takeIf {
+            DownloadedLyrics.save(track, File(directory, fileName)) { downloaded ->
+                MeloXLyricsLoad.shared.load(downloaded)
             }
         }
-        val isUnsynchronized = value.optBoolean("isUnsynchronized", false)
-        return LyricsDocument(lines, isUnsynchronized = isUnsynchronized,
-            pseudoTimingAllowed = value.optBoolean("pseudoTimingAllowed", !isUnsynchronized))
     }
+
+    internal fun encodeLyrics(document: LyricsDocument): JSONObject = DownloadedLyrics.encode(document)
+
+    internal fun decodeLyrics(value: JSONObject): LyricsDocument = DownloadedLyrics.decode(value)
 
     private fun readIndex(): List<MeloXDownloadedSong> {
         val raw = runCatching { indexFile.takeIf(File::isFile)?.readText() }.getOrNull().orEmpty()

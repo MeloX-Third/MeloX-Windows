@@ -216,6 +216,101 @@ class ProviderDownloadLifecycleTest {
         } finally { Dispatchers.resetMain(); main.close(); directory.deleteRecursively() }
     }
 
+    @Test fun playbackOnlyProviderDownloadsFullTrackAndPersistsLyrics() = runBlocking {
+        val main = newSingleThreadContext("provider-playback-download-main")
+        Dispatchers.setMain(main)
+        val directory = Files.createTempDirectory("provider-playback-download").toFile()
+        val audio = directory.resolve("source.flac").apply { writeBytes("fallback-audio".toByteArray()) }
+        val track = MusicTrack(
+            MusicResourceId(MusicSource.Kugou, "fallback-1"), "Fallback", emptyList(),
+            availability = TrackAvailability.Playable,
+        )
+        val lyrics = melox.lyrics.LrcLyricsParser.parse("[00:01.00]Saved lyric")
+        val provider = object : MusicProvider, PlaybackCapability {
+            override val source = MusicSource.Kugou
+            override val displayName = "Kugou fixture"
+            override val capabilities = setOf(MusicCapability.Playback)
+            override suspend fun resolvePlayback(track: MusicTrack, quality: AudioQualityTier) =
+                PlaybackResolution.Playable(
+                    audio.toURI().toString(), requestedQuality = quality,
+                    actualQuality = AudioQualityTier.High, format = "flac",
+                )
+        }
+        val registry = MusicProviderRegistry(listOf(provider))
+        val preferences = melox.platform.getPreferences("melox_downloads")
+        val previousLyricsSetting = preferences.getBoolean("download_lyrics", true)
+        preferences.putBoolean("download_lyrics", true)
+        try {
+            val store = MeloXProviderDownloadStore(
+                directory,
+                lyricsLoader = { _, _ -> lyrics },
+            ) { registry }
+            withContext(main) { store.start(track, AudioQualityTier.Standard) }
+            awaitIdle(store)
+            assertTrue(store.isDownloaded(track.id))
+            assertEquals(AudioQualityTier.High, store.recordFor(track.id)?.quality)
+            assertEquals("fallback-audio", java.io.File(java.net.URI(store.localPlaybackUri(track.id)!!)).readText())
+            assertEquals(listOf("Saved lyric"), store.localLyrics(track.id)?.lines?.map { it.text })
+
+            withContext(main) { store.remove(track.id) }
+            withTimeout(5000) { while (withContext(main) { store.isDownloaded(track.id) }) delay(10) }
+            assertNull(store.localLyrics(track.id))
+        } finally {
+            preferences.putBoolean("download_lyrics", previousLyricsSetting)
+            Dispatchers.resetMain(); main.close(); directory.deleteRecursively()
+        }
+    }
+
+    @Test fun previewOrPreviewOnlyTracksRejectFullTrackDownload() = runBlocking {
+        val main = newSingleThreadContext("provider-preview-download-main")
+        Dispatchers.setMain(main)
+        val directory = Files.createTempDirectory("provider-preview-download").toFile()
+        val previewTrack = MusicTrack(
+            MusicResourceId(MusicSource.Kugou, "preview-resolution"), "Preview resolution", emptyList(),
+            availability = TrackAvailability.Playable,
+        )
+        val previewOnlyTrack = MusicTrack(
+            MusicResourceId(MusicSource.Kugou, "preview-only"), "Preview only", emptyList(),
+            availability = TrackAvailability.PreviewOnly,
+        )
+        var previews = 0
+        val provider = object : MusicProvider, DownloadCapability {
+            override val source = MusicSource.Kugou
+            override val displayName = "Kugou preview fixture"
+            override val capabilities = setOf(MusicCapability.Download)
+            override suspend fun resolveDownload(track: MusicTrack, quality: AudioQualityTier): PlaybackResolution {
+                previews++
+                return if (track.id.value == "preview-resolution") {
+                    PlaybackResolution.Preview("https://media.example.com/preview.mp3")
+                } else {
+                    PlaybackResolution.Playable(
+                        "https://media.example.com/full.mp3", requestedQuality = quality,
+                        actualQuality = quality, format = "mp3",
+                    )
+                }
+            }
+        }
+        val registry = MusicProviderRegistry(listOf(provider))
+        try {
+            val store = MeloXProviderDownloadStore(directory) { registry }
+            withContext(main) { store.start(previewTrack, AudioQualityTier.Standard) }
+            awaitIdle(store)
+            assertEquals(1, previews)
+            assertFalse(store.isDownloaded(previewTrack.id))
+            assertEquals(melox.plugin.PluginErrors.message("DOWNLOAD_FULL_TRACK_UNAVAILABLE"),
+                store.errorFor(previewTrack.id))
+
+            withContext(main) { store.start(previewOnlyTrack, AudioQualityTier.Standard) }
+            awaitIdle(store)
+            assertEquals(2, previews)
+            assertFalse(store.isDownloaded(previewOnlyTrack.id))
+            assertEquals(melox.plugin.PluginErrors.message("DOWNLOAD_FULL_TRACK_UNAVAILABLE"),
+                store.errorFor(previewOnlyTrack.id))
+        } finally {
+            Dispatchers.resetMain(); main.close(); directory.deleteRecursively()
+        }
+    }
+
     private suspend fun awaitIdle(store: MeloXProviderDownloadStore) {
         @Suppress("UNCHECKED_CAST")
         val jobs = MeloXProviderDownloadStore::class.java.getDeclaredField("jobs").let {

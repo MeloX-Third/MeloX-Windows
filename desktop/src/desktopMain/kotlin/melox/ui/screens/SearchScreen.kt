@@ -908,6 +908,7 @@ private fun ProviderSearchSongResults(
     onPlay: (MusicTrack) -> Unit,
 ) {
     val downloads = remember { melox.download.MeloXProviderDownloadStore.get() }
+    val providers = remember { melox.music.provider.MeloXMusicProviders.create() }
     LazyColumn(Modifier.fillMaxSize().testTag("search-provider-results").semantics {
         stateDescription = values.joinToString(">") { "${it.id.sourceId.value}:${it.id.value}" }
     }, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = MeloXBottomContentClearanceDp)) {
@@ -919,7 +920,9 @@ private fun ProviderSearchSongResults(
         if (values.isEmpty()) item { Text(pinnedString("search_no_songs"), Modifier.padding(vertical = 20.dp).testTag("search-empty"), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .46f)) }
         items(values, key = { "${it.id.sourceId.value}:${it.id.value}" }) { track ->
             SearchSwipeSongRow(MeloXLegacyUiBridge.track(track), onPlay = { onPlay(track) }, onMore = null,
-                endAction = MeloXSwipeAction(pinnedString("search_download_local"), MeloXSymbol.Download, Color(0xFF0EA5E9)) { downloads.start(track) },
+                endAction = if (melox.download.MeloXProviderDownloadStore.canDownload(providers, track.id.sourceId)) {
+                    MeloXSwipeAction(pinnedString("search_download_local"), MeloXSymbol.Download, Color(0xFF0EA5E9)) { downloads.start(track) }
+                } else null,
                 sourceLabel = track.id.sourceId.displayName.takeIf { showSource },
                 modifier = Modifier.testTag("search-track-${track.id.sourceId.value}-${track.id.value}"))
             HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .08f))
