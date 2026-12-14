@@ -32,7 +32,16 @@ if not reload:
     add('consent', 'tap@remote-reject', 'cloud-choice:true')
 add('player', 'tap@mini-player-expand', 'tag:now-playing')
 add('pause', 'tap@mini-player-play-pause', 'playing:false')
+if reload:
+    add('favorite-persisted', 'wait@200', 'local-favorite:true')
+else:
+    add('favorite-initial', 'wait@200', 'local-favorite:false')
 add('actions', 'tap@player-actions', 'tag:desktop-song-menu')
+if reload:
+    add('favorite-reset', 'tap@desktop-song-favorite', 'local-favorite:false')
+else:
+    add('favorite-write', 'tap@desktop-song-favorite', 'local-favorite:true')
+add('actions-reopen', 'tap@player-actions', 'tag:desktop-song-menu')
 add('download-unavailable', 'wait@100', 'disabled:desktop-song-download')
 add('menu-close', 'escape', 'absent:desktop-song-menu')
 add('collapse', 'escape', 'tag:settings-root')
