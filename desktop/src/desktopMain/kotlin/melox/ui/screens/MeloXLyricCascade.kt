@@ -52,14 +52,20 @@ internal fun rememberMeloXLyricCascade(
     val lines = document?.lines.orEmpty()
     val state = remember(document) { MeloXLyricCascadeState(lines.size) }
     val density = LocalDensity.current
-    val focusedLineTopDp = LocalMeloXLyricSurface.current.focusedLineTopDp
+    val surface = LocalMeloXLyricSurface.current
+    val focusedLineTopDp = surface.focusedLineTopDp
     val focusedLineTopPx = focusedLineTopDp?.let { with(density) { it.dp.toPx() } }
     val primaryHeight = with(density) { (40.8f * fontScale).sp.toPx() }
-    val romanSize = max(34f * fontScale * MeloXSettingsRuntime.lyricRomanizationFontScale, 13f)
-    val translationSize = max(34f * fontScale * MeloXSettingsRuntime.lyricTranslationFontScale, 13f)
+    val primaryFontSize = 34f * fontScale
+    val romanSize = surface.romanizationFontCoefficient?.let {
+        DesktopLyricsFocusGeometry.profileAnnotationFontSize(primaryFontSize, it)
+    } ?: max(primaryFontSize * MeloXSettingsRuntime.lyricRomanizationFontScale, 13f)
+    val translationSize = surface.translationFontCoefficient?.let {
+        DesktopLyricsFocusGeometry.profileAnnotationFontSize(primaryFontSize, it)
+    } ?: max(primaryFontSize * MeloXSettingsRuntime.lyricTranslationFontScale, 13f)
     val showRoman = MeloXSettingsRuntime.showLyricRomanization
     val showTranslation = MeloXSettingsRuntime.showLyricTranslation
-    val scale = MeloXSettingsRuntime.lyricFocusScale
+    val scale = surface.deselectedLineScale?.let { 1f / it } ?: MeloXSettingsRuntime.lyricFocusScale
     fun estimatedHeight(index: Int): Float {
         rowHeights[index]?.let { return it.toFloat() }
         val line = lines.getOrNull(index)

@@ -30,6 +30,8 @@ internal fun DesktopLyrics(track: MusicTrack, foreground: Color, active: Boolean
             maskViewportEdges = !compact,
             glyphLiftDp = if (compact) 2f else 3f, forceCharacterLift = true,
             deselectedLineScale = .98f,
+            romanizationFontCoefficient = .46f,
+            translationFontCoefficient = if (compact) .46f else .57f,
             horizontalInset = 20, paragraphSpacing = 39f, allowsBlur = !compact)) {
             LyricsPage(track, foreground, interactive = active)
         }

@@ -284,8 +284,13 @@ internal fun LyricsPage(
         val viewportPx = constraints.maxHeight.toFloat()
         val topPadding = maxHeight * focusPosition
         val bottomPadding = maxOf(maxHeight * (1f - focusPosition), 40.dp)
-        val romanSize = max(34f * fontScale * MeloXSettingsRuntime.lyricRomanizationFontScale, 13f)
-        val translationSize = max(34f * fontScale * MeloXSettingsRuntime.lyricTranslationFontScale, 13f)
+        val primaryFontSize = 34f * fontScale
+        val romanSize = surface.romanizationFontCoefficient?.let {
+            DesktopLyricsFocusGeometry.profileAnnotationFontSize(primaryFontSize, it)
+        } ?: max(primaryFontSize * MeloXSettingsRuntime.lyricRomanizationFontScale, 13f)
+        val translationSize = surface.translationFontCoefficient?.let {
+            DesktopLyricsFocusGeometry.profileAnnotationFontSize(primaryFontSize, it)
+        } ?: max(primaryFontSize * MeloXSettingsRuntime.lyricTranslationFontScale, 13f)
         val estimatedStride = with(density) {
             ((40.8f * fontScale + romanSize * 1.2f + translationSize * 1.2f).sp.toPx() +
                 (8f + 28f * MeloXSettingsRuntime.lyricSpacingScale).dp.toPx()).coerceAtLeast(1f)

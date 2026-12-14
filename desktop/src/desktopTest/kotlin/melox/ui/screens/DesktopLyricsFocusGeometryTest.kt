@@ -28,4 +28,11 @@ class DesktopLyricsFocusGeometryTest {
         assertEquals(.99f, DesktopLyricsFocusGeometry.profileLineScale(.5f, .98f), .0001f)
         assertEquals(1f, DesktopLyricsFocusGeometry.profileLineScale(1f, .98f), .0001f)
     }
+
+    @Test
+    fun sourceAnnotationSizesFollowStandardAndPrettyProfiles() {
+        assertEquals(13f, DesktopLyricsFocusGeometry.profileAnnotationFontSize(24f, .46f))
+        assertEquals(33.12f, DesktopLyricsFocusGeometry.profileAnnotationFontSize(72f, .46f), .001f)
+        assertEquals(41.04f, DesktopLyricsFocusGeometry.profileAnnotationFontSize(72f, .57f), .001f)
+    }
 }

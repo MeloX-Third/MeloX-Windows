@@ -16,4 +16,7 @@ internal object DesktopLyricsFocusGeometry {
         val progress = focus.coerceIn(0f, 1f)
         return deselectedScale + (1f - deselectedScale) * progress
     }
+
+    fun profileAnnotationFontSize(primaryFontSize: Float, coefficient: Float, minimum: Float = 13f): Float =
+        max(primaryFontSize * coefficient, minimum)
 }
