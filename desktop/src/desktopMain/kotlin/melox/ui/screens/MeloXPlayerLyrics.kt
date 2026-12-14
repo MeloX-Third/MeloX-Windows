@@ -2,6 +2,7 @@ package melox.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -321,7 +322,9 @@ internal fun LyricsPage(
                         tween(if (MeloXSettingsRuntime.lyricReduceMotion) 0 else 120,
                             easing = Easing { MeloXLyricPresentation.smoothStep(it) }), label = "lyric-focus-$index")
                     val scaleProgress by animateFloatAsState(if (index == target) 1f else 0f,
-                        tween(if (MeloXSettingsRuntime.lyricReduceMotion) 0 else MeloXSettingsRuntime.lyricScaleBounceDurationMs,
+                        if (surface.deselectedLineScale != null && !MeloXSettingsRuntime.lyricReduceMotion)
+                            spring(dampingRatio = .9f, stiffness = 100f)
+                        else tween(if (MeloXSettingsRuntime.lyricReduceMotion) 0 else MeloXSettingsRuntime.lyricScaleBounceDurationMs,
                             easing = Easing { MeloXLyricPresentation.springFraction(it,
                                 if (MeloXSettingsRuntime.lyricScaleBounceEnabled) MeloXSettingsRuntime.lyricScaleBounce else 0f) }),
                         label = "lyric-scale-$index")
@@ -366,7 +369,10 @@ internal fun LyricsPage(
                     }.onSizeChanged { if (it.height > 0) rowHeights[index] = it.height }
                         .graphicsLayer {
                             translationY = cascade.offset(index)
-                            val scale = 1f + (MeloXSettingsRuntime.lyricFocusScale - 1f) * max(scaleProgress, focus)
+                            val focusProgress = max(scaleProgress, focus)
+                            val scale = surface.deselectedLineScale?.let {
+                                DesktopLyricsFocusGeometry.profileLineScale(focusProgress, it)
+                            } ?: 1f + (MeloXSettingsRuntime.lyricFocusScale - 1f) * focusProgress
                             scaleX = scale; scaleY = scale
                             transformOrigin = TransformOrigin(if (flipped) 1f else 0f, 0f)
                         }.combinedClickable(enabled = canTap || canShare,

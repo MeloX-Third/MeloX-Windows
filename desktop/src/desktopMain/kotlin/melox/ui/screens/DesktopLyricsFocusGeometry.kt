@@ -11,4 +11,9 @@ internal object DesktopLyricsFocusGeometry {
 
     fun profileGlyphLift(currentPx: Float, defaultAmplitudePx: Float, profileAmplitudePx: Float): Float =
         if (defaultAmplitudePx > 0f) currentPx * profileAmplitudePx / defaultAmplitudePx else currentPx
+
+    fun profileLineScale(focus: Float, deselectedScale: Float): Float {
+        val progress = focus.coerceIn(0f, 1f)
+        return deselectedScale + (1f - deselectedScale) * progress
+    }
 }

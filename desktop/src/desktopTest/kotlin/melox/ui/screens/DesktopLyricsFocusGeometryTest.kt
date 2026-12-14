@@ -21,4 +21,11 @@ class DesktopLyricsFocusGeometryTest {
         assertEquals(2f, DesktopLyricsFocusGeometry.profileGlyphLift(3.4f, 3.4f, 2f), .0001f)
         assertEquals(3.4f, DesktopLyricsFocusGeometry.profileGlyphLift(3.4f, 0f, 3f), .0001f)
     }
+
+    @Test
+    fun sourceLineScaleInterpolatesBetweenDeselectedAndSelectedSizes() {
+        assertEquals(.98f, DesktopLyricsFocusGeometry.profileLineScale(0f, .98f), .0001f)
+        assertEquals(.99f, DesktopLyricsFocusGeometry.profileLineScale(.5f, .98f), .0001f)
+        assertEquals(1f, DesktopLyricsFocusGeometry.profileLineScale(1f, .98f), .0001f)
+    }
 }

@@ -12,6 +12,7 @@ internal data class MeloXLyricSurface(
     val maskViewportEdges: Boolean = false,
     val glyphLiftDp: Float? = null,
     val forceCharacterLift: Boolean = false,
+    val deselectedLineScale: Float? = null,
     val horizontalInset: Int = 8,
     val paragraphSpacing: Float? = null,
     val allowsBlur: Boolean = true,
