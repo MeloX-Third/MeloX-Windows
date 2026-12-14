@@ -47,7 +47,7 @@ Windows 首次以已保存桌面模式启动采用 1280×800；启用时设置�
 | `Features/Player/Queue` | PARTIAL：history／up next、按稳定 entry ID 选曲、清除／移除、真实 AutoMix／autoplay；沉浸队列按参考图显示浅色模式选中与标题，实际scrollbar和72pt底部fade | drag-and-drop、真实来源上下文、hover、精确字体／间距和所有菜单细节 |
 | `Features/Player/Inspector`、`DesktopPlayerSidePanel.swift` | PARTIAL：队列258／新图歌词360宽、280ms进退与crossfade、真实page采样blur和主题透明层、真实歌词／队列 | 原生glass光学、窗口宽度增长策略和同内容尺寸／动画对照 |
 | `Features/Player/DesktopNowPlaying*` | PARTIAL：修正播放1/.74封面缩放、真实收藏与独立JVM重载、8→18进度、白色音量、三态切换器，真实播放器／歌词／队列，见用户原图记录 | 顶栏 accessory／独立迷你窗口、信息／quality／output 菜单、全套展开收起原生动效 |
-| `Features/Player/*Lyrics*` | PARTIAL：复用真实加载／字级渲染，接入 desktop 前景色、字号断点、左右 20、段距及 focus 输入 | 完整 macOS motion profiles、逐行焦点的精确高度求解、mask、词级 lift／spring、其他歌词样式和全部扩展窗口 |
+| `Features/Player/*Lyrics*` | PARTIAL：复用真实加载／字级渲染，接入 desktop 前景色、字号断点、左右 20、段距及 focus 输入；另已按 source profile 对齐 compact 69.734375pt 焦点顶锚、39pt 段距、完整播放器 8%／86% 视口 mask、0.98 未选中缩放／行变化 spring、逐字 lift、注音／翻译字号、0.4→1 聚焦透明度、伴唱样式及本地 TTML 伴唱持久化，详见 `parity/53244b9/DESKTOP_CONTINUATION_20261214.md` 与其证据 | 余下完整 macOS 动画阶段、全播放器逐行高度/窗口变化求解、其他歌词样式与全部扩展窗口 |
 | `Features/Settings` | PARTIAL：650pt外框、按tab高度、58pt footer；独立Form／checkbox／picker／slider／输入框／按钮／对话框，保留20页生产业务；手机分支独立 | 最终控件持久化／手机回归、独立窗口生命周期、逐页真源排列／文案与同内容像素验收 |
 | `Features/Account` | PARTIAL：500×600账户sheet与原图几何；独立880×680登录面板（真实验证码／客户端Cookie）、私信／云盘／下载／设置及登出 | Mac WKWebView内核不可用，保留Windows真实登录替代；真实账户逐状态验收 |
 | `Features/Messages` | PARTIAL：270–410pt会话栏、64pt会话头、头像／时间／未读、气泡方向／资源卡、真实发送与新建私信面板 | 真实双账号会话、回复／菜单、分页和逐状态像素验收 |
