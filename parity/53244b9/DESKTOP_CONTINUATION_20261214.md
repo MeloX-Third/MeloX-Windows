@@ -51,6 +51,8 @@ physical speaker acceptance, or pixel-perfect parity against Android captures.
   spacing on the lyric-facing edge, and 0.9 scale for non-current vocal rows.
 - `bdedf29` adds hover-driven desktop bottom-player progress expansion, elapsed
   and remaining time labels, metadata blur, and collapse on pointer exit.
+- `dd2ef4c` adds the source's bottom-artwork hover affordance: 1.18× scale,
+  dimmed artwork and expand glyph, with state reset after pointer exit.
 - `3bf2c1a` adds immediate mouse drag-reordering for upcoming Desktop queue
   entries while retaining stable entry IDs and the current-track boundary.
 - `a4f7f01` exposes the player quality detail and audio-output panel from the
@@ -65,8 +67,8 @@ acceptance remain pending user-side verification; see `COMPLETION_LOG.md`.
 - `:desktop:compileKotlinDesktop`, `:shared:desktopTest`, and
   `:desktop:desktopTest`: successful. XML results: 706 shared tests (0 failures,
   0 errors, 0 skipped) and 28 desktop tests (0 failures, 0 errors, 6 skipped).
-- Desktop layout replay with the full TTML lyric fixture and hover progress
-  controls and queue reorder: 8 modes, 96 scenes, 177 assertions passed. The set
+- Desktop layout replay with the full TTML lyric fixture, player progress/artwork
+  hover and queue reorder: 8 modes, 100 scenes, 181 assertions passed. The set
   covers controls, independent-process reload, layout restore, current-layout
   reload, dark/light home, lyrics-light, and cold controls.
 - Song-actions desktop replay: controls and reload passed, 42 scenes and 45

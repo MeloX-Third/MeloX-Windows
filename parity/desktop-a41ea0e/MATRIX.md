@@ -43,7 +43,7 @@ Windows 首次以已保存桌面模式启动采用 1280×800；启用时设置�
 | `Features/Library` | PARTIAL：网易侧栏直达独立桌面歌曲／历史、歌单／专辑／歌手／播客网格、下载和云盘；真实API、桌面track row与collection详情；深浅未登录导航回放通过 | 其他provider音乐库、登录态全量数据／分页、筛选／排序、拖放及全部菜单 |
 | Albums／Artists 收藏入口 | PARTIAL：网易已启用，真实sublist接口和桌面网格／详情；其他provider仍能力门控 | 真实收藏账户验收；其他provider独立消费者与真源桌面页面 |
 | `Features/Detail`、`Features/Playlist` | PARTIAL：collection内容42/34留白、278封面／34间隔、描述展开、46pt无封面行／固定列宽、专辑真实曲号／disc分组、SF Pro正文；全局album路由保留Desktop侧栏；真实播放／收藏／下载／筛选接线，详见 `COLLECTION_PARITY.md` | 原生toolbar／控件／阴影／字体栅格同内容帧；曲目菜单仍复用既有sheet；artist／song／podcast专属布局、编辑／删除／分享、分页及动态验收 |
-| `Features/Player/DesktopBottomPlayer.swift`、`BottomBar` | PARTIAL：源尺寸、真实播放／暂停／切歌／进度／音量、歌词／队列入口；hover 进度条显示已播／剩余时间、metadata blur，指针离开收起，见 `DESKTOP_CONTINUATION_20261214.md` | artwork hover 放大、时间／进度连续过渡、source glass 光学、issue／retry、禁用态与原生音量细节 |
+| `Features/Player/DesktopBottomPlayer.swift`、`BottomBar` | PARTIAL：源尺寸、真实播放／暂停／切歌／进度／音量、歌词／队列入口；hover 进度条显示已播／剩余时间并模糊 metadata，封面 hover 1.18× 与展开 glyph，指针离开恢复，见 `DESKTOP_CONTINUATION_20261214.md` | 时间／进度连续过渡、source glass 光学、issue／retry、禁用态与原生音量细节 |
 | `Features/Player/Queue` | PARTIAL：history／up next、按稳定 entry ID 选曲、清除／移除、真实 AutoMix／autoplay；Desktop upcoming 支持鼠标拖放并以稳定 entry ID 重排，有隔离三曲生产回放；沉浸队列显示模式选中、scrollbar和72pt底部fade | 真实来源上下文、hover、精确字体／间距和所有菜单细节 |
 | `Features/Player/Inspector`、`DesktopPlayerSidePanel.swift` | PARTIAL：队列258／新图歌词360宽、280ms进退与crossfade、真实page采样blur和主题透明层、真实歌词／队列 | 原生glass光学、窗口宽度增长策略和同内容尺寸／动画对照 |
 | `Features/Player/DesktopNowPlaying*` | PARTIAL：修正播放1/.74封面缩放、真实收藏与独立JVM重载、8→18进度、白色音量、三态切换器；歌曲菜单接入信息／音质详情／音频输出面板，真实播放器／歌词／队列，见用户原图记录 | 顶栏 accessory／独立迷你窗口、菜单完整 native 状态及全套展开收起动效 |
