@@ -10,10 +10,10 @@
   "replays": [
     {
       "mode": "controls",
-      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r14-home",
+      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r17-home",
       "scenes": 29,
       "assertions": 68,
-      "capture_sha256": "438c6390ec271353e72edb3b3042bdea74a1ddf42b96e430f88cff43d4ee41b3",
+      "capture_sha256": "8ad54694f379f44c4efff4ab78b4dc138a0e38d883bb02677a144fba2122edb6",
       "geometries": [
         {
           "scene": "07-desktop-0.png",
@@ -399,9 +399,9 @@
       "pcm": [
         {
           "file": "pcm-output-0.s16le",
-          "bytes": 6046932,
-          "written_frames": 1511733,
-          "sha256": "8cad3b7e83d18159588fa2851f7b0fdf851a87921d1413e246e3c01f9b0253ac",
+          "bytes": 5811120,
+          "written_frames": 1452780,
+          "sha256": "73621b7c21661416413827c69928ebcc22dd02b8f5fd857ac7b526a0bd5f65c8",
           "sample_frames": 8192,
           "rms_s16": 2001.5551875842225,
           "strongest_test_frequency_hz": 220,
@@ -414,9 +414,9 @@
         },
         {
           "file": "pcm-output-1.s16le",
-          "bytes": 7456140,
-          "written_frames": 1864035,
-          "sha256": "f56d1eb446367d405025dfddff5430dac2720629bbce207a44ff96f64c2b8bf5",
+          "bytes": 7521048,
+          "written_frames": 1880262,
+          "sha256": "0c6ffe0a8487e381b9532146020eb92e3a01507fb23ce205b0eaae457a1c44b3",
           "sample_frames": 8192,
           "rms_s16": 2000.3734697687548,
           "strongest_test_frequency_hz": 330,
@@ -432,10 +432,10 @@
     },
     {
       "mode": "reload",
-      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r14-home",
+      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r17-home",
       "scenes": 7,
       "assertions": 6,
-      "capture_sha256": "eaf2d865a6d7be9a7bf252d4ad9e33357dfd7eb66d358b79709c613c0c59e043",
+      "capture_sha256": "8ec4ef974e414e00569dd609865e4bb12de99813cf036a70ccc7021184b4a893",
       "geometries": [
         {
           "scene": "00-settings.png",
@@ -581,9 +581,9 @@
       "pcm": [
         {
           "file": "pcm-output-0.s16le",
-          "bytes": 2548048,
-          "written_frames": 637012,
-          "sha256": "df20b131e5c7dcd4a7e9a9a0e62049103240bdb56a19bd5fcf4456c2b622278e",
+          "bytes": 2509140,
+          "written_frames": 627285,
+          "sha256": "a25f688a940534a15c578bab6eeca039eec67b1d4a3bfee92d65cb7666f33c39",
           "sample_frames": 8192,
           "rms_s16": 2001.5551875842225,
           "strongest_test_frequency_hz": 220,
@@ -599,10 +599,10 @@
     },
     {
       "mode": "restore",
-      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r14-restore-home",
+      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r17-restore-home",
       "scenes": 8,
       "assertions": 15,
-      "capture_sha256": "3caa9c93707e7cd2b130450cc9a56258b0d5181492e351f18361ebe5f6478ca1",
+      "capture_sha256": "d5a24ca3f9dff6f55579b7aa97b2bd75762a4e5f90787cf746877a57a2955d83",
       "geometries": [
         {
           "scene": "06-enable-desktop.png",
@@ -628,9 +628,9 @@
       "pcm": [
         {
           "file": "pcm-output-0.s16le",
-          "bytes": 2628248,
-          "written_frames": 657062,
-          "sha256": "9e181d0a857df13313e3b9ddd1a224b5232fc4806fa50608e039516ab5fe0240",
+          "bytes": 2572916,
+          "written_frames": 643229,
+          "sha256": "71c2cbbfa3ddd7b001b7f7c6f7330bee22ad8cc4f8ea15ae478c715f834ba084",
           "sample_frames": 8192,
           "rms_s16": 2001.5551875842225,
           "strongest_test_frequency_hz": 220,
@@ -646,17 +646,17 @@
     },
     {
       "mode": "reload-current",
-      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r14-restore-home",
+      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r17-restore-home",
       "scenes": 5,
       "assertions": 6,
-      "capture_sha256": "a6dbd2749f290bc5df919ed11f11cb57a2955ae0acc3907347e270a145a800eb",
+      "capture_sha256": "33d99964d287cec6624e89f8143a95918881d103e95ae1a8af866abf07760e7f",
       "geometries": [],
       "pcm": [
         {
           "file": "pcm-output-0.s16le",
-          "bytes": 1087212,
-          "written_frames": 271803,
-          "sha256": "fe9052e84e5f0fecdac96cb89483a0bddbe54eaea72e9a8234c02c29a653bc0b",
+          "bytes": 1132532,
+          "written_frames": 283133,
+          "sha256": "1e608d6e5efe1260577b9f8ee765a43bb17e02a101efeea9537273d5843ad8f4",
           "sample_frames": 8192,
           "rms_s16": 2001.5551875842225,
           "strongest_test_frequency_hz": 220,
@@ -672,10 +672,10 @@
     },
     {
       "mode": "home-dark",
-      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r14-home-dark",
+      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r17-home-dark",
       "scenes": 3,
       "assertions": 8,
-      "capture_sha256": "75b80d9126ee0c2eea2c0d34281f08486338fbe124cae675c161de85ad912ee7",
+      "capture_sha256": "0405002791e4ff766b659bf748e19925c2d47670ed5d1947059df93bc1e0aab7",
       "geometries": [
         {
           "scene": "00-home.png",
@@ -713,10 +713,10 @@
     },
     {
       "mode": "home-light",
-      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r14-home-light",
+      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r17-home-light",
       "scenes": 3,
       "assertions": 8,
-      "capture_sha256": "058ed53e59dea6aa79cdec2bd9d26ea45656329919f3f715141d5491e5e8f6e6",
+      "capture_sha256": "9c07d64bbc5c7696065d716a3ab303cde1585d8a5ca7da4f65c89a249d7208d3",
       "geometries": [
         {
           "scene": "00-home.png",
@@ -754,10 +754,10 @@
     },
     {
       "mode": "lyrics-light",
-      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r14-lyrics-home",
+      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r17-lyrics-home",
       "scenes": 12,
       "assertions": 16,
-      "capture_sha256": "8fb23d75446239b275732e9edfab33f3337c9fd6d959d7892b4c567d20c10843",
+      "capture_sha256": "8b970ac66a7bd63b3a108d1c38bba249e0a4a4eb9aabfd6a92e55f4cfbfecf33",
       "geometries": [
         {
           "scene": "07-enable-desktop.png",
@@ -873,9 +873,9 @@
       "pcm": [
         {
           "file": "pcm-output-0.s16le",
-          "bytes": 921888,
-          "written_frames": 230472,
-          "sha256": "7a857a017814d8dc33632989e08caf62c3dd3b0d051231d514c9116efc5e6e56",
+          "bytes": 939044,
+          "written_frames": 234761,
+          "sha256": "605860ecb39941cb0eed0a451a73529df368fe68625139c0d00bceb7e14b5d15",
           "sample_frames": 8192,
           "rms_s16": 2001.5551875842225,
           "strongest_test_frequency_hz": 220,
@@ -891,10 +891,10 @@
     },
     {
       "mode": "cold-controls",
-      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r14-cold-home",
+      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r17-cold-home",
       "scenes": 23,
       "assertions": 41,
-      "capture_sha256": "6b663610dbcf632b9af7a08cc4e74881d515d8868b23dd66c404eb1d1ed45bd2",
+      "capture_sha256": "bbf09e1e2e9af9b297b32689504cca1b4ef9ea7160e2c7b1906eae9f0d511240",
       "geometries": [
         {
           "scene": "00-settings.png",
@@ -1360,9 +1360,9 @@
       "pcm": [
         {
           "file": "pcm-output-0.s16le",
-          "bytes": 5186752,
-          "written_frames": 1296688,
-          "sha256": "4fd3d99f61f7309959625def6f8306f0e91ea7c0fc54741a2a76da766ad7ef9e",
+          "bytes": 2236064,
+          "written_frames": 559016,
+          "sha256": "8d9125715fb9437bb15b447c1289c4208f39924d5252388d6d2c63c8b78e9f0a",
           "sample_frames": 8192,
           "rms_s16": 2001.5551875842225,
           "strongest_test_frequency_hz": 220,
@@ -1375,9 +1375,24 @@
         },
         {
           "file": "pcm-output-1.s16le",
-          "bytes": 7523872,
-          "written_frames": 1880968,
-          "sha256": "81f1cadc6dc7a4d781b8bfb2b4c50fcb65769a7c5b5a41a59b34ff336ba0bb2f",
+          "bytes": 2713932,
+          "written_frames": 678483,
+          "sha256": "9cbadc74dbb080ce88f9a57519dfd5ae02345d1ce2755c7fb30dd78b7b230bfd",
+          "sample_frames": 8192,
+          "rms_s16": 2001.5551875842225,
+          "strongest_test_frequency_hz": 220,
+          "spectral_power": {
+            "110": 44660762490.65625,
+            "220": 134678544341504.0,
+            "330": 27356312933.82422,
+            "440": 798704210.4945984
+          }
+        },
+        {
+          "file": "pcm-output-2.s16le",
+          "bytes": 7381936,
+          "written_frames": 1845484,
+          "sha256": "e973cdd3d2b92dc09bebb3d4be249ad0c5393761ea9447d800a4b7f9182c9b0e",
           "sample_frames": 8192,
           "rms_s16": 2000.3734697687548,
           "strongest_test_frequency_hz": 330,

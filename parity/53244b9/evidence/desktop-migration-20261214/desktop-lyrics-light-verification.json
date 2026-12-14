@@ -10,10 +10,10 @@
   "replays": [
     {
       "mode": "lyrics-light",
-      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r15-lyrics-home",
+      "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r17-lyrics-home",
       "scenes": 12,
       "assertions": 16,
-      "capture_sha256": "47318a66d53aaad1c07cdcb4707c310b3517ae708af568b9aa4f42d4bc7da35d",
+      "capture_sha256": "8b970ac66a7bd63b3a108d1c38bba249e0a4a4eb9aabfd6a92e55f4cfbfecf33",
       "geometries": [
         {
           "scene": "07-enable-desktop.png",
@@ -129,9 +129,9 @@
       "pcm": [
         {
           "file": "pcm-output-0.s16le",
-          "bytes": 852364,
-          "written_frames": 213091,
-          "sha256": "c226b83c619e67542411b3b6b87748a1a804db833f805abdc9f3a8b4f42c5258",
+          "bytes": 939044,
+          "written_frames": 234761,
+          "sha256": "605860ecb39941cb0eed0a451a73529df368fe68625139c0d00bceb7e14b5d15",
           "sample_frames": 8192,
           "rms_s16": 2001.5551875842225,
           "strongest_test_frequency_hz": 220,
