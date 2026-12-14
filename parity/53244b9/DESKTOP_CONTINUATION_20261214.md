@@ -26,6 +26,10 @@ physical speaker acceptance, or pixel-perfect parity against Android captures.
 - `efa5d85` adds the a41ea0e full-player lyric viewport mask: transparent at
   the top, opaque by 8%, held through 86%, then fading at the bottom. Compact
   inspector lyrics remain unmasked, matching the source branch.
+- `cdc39e0` applies the a41ea0e per-character lift profile to timed lyric
+  glyphs: 2dp in compact lyrics and 3dp in Now Playing, with source character
+  grouping and the existing 320ms lift continuation. This override is
+  desktop-local and does not change shared/Android rendering.
 
 The code increments above are local commits. Dynamic-source live-account
 401/403/410 recovery, OAuth refresh, network switching, and native-window
@@ -35,7 +39,7 @@ acceptance remain pending user-side verification; see `COMPLETION_LOG.md`.
 
 - `:desktop:compileKotlinDesktop`, `:shared:desktopTest`, and
   `:desktop:desktopTest`: successful. XML results: 705 shared tests (0 failures,
-  0 errors, 0 skipped) and 24 desktop tests (0 failures, 0 errors, 6 skipped).
+  0 errors, 0 skipped) and 25 desktop tests (0 failures, 0 errors, 6 skipped).
 - Desktop layout replay after the focus and mask changes: 8 modes, 90 scenes,
   168 assertions passed. The set
   covers controls, independent-process reload, layout restore, current-layout
@@ -48,7 +52,9 @@ acceptance remain pending user-side verification; see `COMPLETION_LOG.md`.
 - Compact lyric focus: the measured selected-row top is within 2dp of the
   source's 69.734375dp anchor; the replay also confirms the real pointer seek
   and playback remain functional. `DesktopLyricsFocusGeometryTest` covers
-  measured placement and small/oversized viewport clamping.
+  measured placement, small/oversized viewport clamping, and 2/3dp glyph-lift
+  amplitude scaling. A targeted post-lift lyrics-light replay passed 12 scenes
+  and 16 assertions.
 - Full-player lyric viewport masking is exercised in the lyrics-light replay;
   the archived expanded-player image shows the production result. The visual
   profile still lacks source-equivalent syllable lift/spring and full animation
