@@ -401,7 +401,7 @@ internal fun LyricsPage(
                         horizontalAlignment = if (flipped) Alignment.End else Alignment.Start) {
                         line.accompaniment.filter { it.timeMs < line.timeMs }.forEach {
                             MeloXTimedAccompaniment(it, timeProvider, fontScale, MeloXSettingsRuntime.lyricReduceMotion,
-                                quality, effectiveBlur, beforePrimary = true)
+                                quality, effectiveBlur, beforePrimary = true, isPlaybackLine = index == active)
                         }
                         val timed = line.syllables.isNotEmpty() && wordByWord && (focus > .001f || activeAtOwnTime)
                         if (visibleRoman) {
@@ -415,7 +415,7 @@ internal fun LyricsPage(
                         }
                         line.accompaniment.filterNot { it.timeMs < line.timeMs }.forEach {
                             MeloXTimedAccompaniment(it, timeProvider, fontScale, MeloXSettingsRuntime.lyricReduceMotion,
-                                quality, effectiveBlur, beforePrimary = false)
+                                quality, effectiveBlur, beforePrimary = false, isPlaybackLine = index == active)
                         }
                         if (showRoman && !visibleRoman) {
                             Spacer(Modifier.height(with(density) { (romanSize * 1.2f).sp.toDp() } + 4.dp))

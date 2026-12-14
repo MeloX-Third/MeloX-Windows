@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -242,8 +243,9 @@ internal fun MeloXGlyphLyricText(
 @Composable
 internal fun MeloXTimedAccompaniment(vocal: LyricAccompaniment, time: () -> Long,
     fontScale: Float, reduceMotion: Boolean, quality: MeloXLyricsRenderingQuality, blur: Float,
-    beforePrimary: Boolean) {
+    beforePrimary: Boolean, isPlaybackLine: Boolean) {
     val surface = LocalMeloXLyricSurface.current
+    val vocalScale = if (isPlaybackLine) 1f else surface.deselectedAccompanimentScale ?: 1f
     val end = vocal.durationMs?.let { vocal.timeMs + it } ?: vocal.syllables.maxOfOrNull { it.endTimeMs } ?: vocal.timeMs
     val visible by remember(vocal, time) { derivedStateOf { time() in (vocal.timeMs - 600L)..(end + 600L) } }
     AnimatedVisibility(visible, enter = fadeIn(tween(600)) + slideInVertically(tween(600)) { it / 2 } + expandVertically(tween(600)),
@@ -254,7 +256,10 @@ internal fun MeloXTimedAccompaniment(vocal: LyricAccompaniment, time: () -> Long
             modifier = Modifier.fillMaxWidth().then(surface.accompanimentSpacingDp?.let { spacing ->
                 Modifier.padding(top = if (beforePrimary) 0.dp else spacing.dp,
                     bottom = if (beforePrimary) spacing.dp else 0.dp)
-            } ?: Modifier.padding(vertical = 4.dp)).testTag("lyric-accompaniment"))
+            } ?: Modifier.padding(vertical = 4.dp)).graphicsLayer {
+                scaleX = vocalScale; scaleY = vocalScale
+                transformOrigin = TransformOrigin(if (vocal.agent?.alignment == LyricAgentAlignment.Flipped) 1f else 0f, 0f)
+            }.testTag("lyric-accompaniment"))
     }
 }
 
