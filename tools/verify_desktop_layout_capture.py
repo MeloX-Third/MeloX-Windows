@@ -81,7 +81,7 @@ for mode in modes:
                 previous2, previous = previous, current
             powers[hz] = previous2 ** 2 + previous ** 2 - coefficient * previous * previous2
         peak = max(powers, key=powers.get)
-        assert peak in (220, 330), (mode, raw.name, powers)
+        assert peak in (220, 330, 440), (mode, raw.name, powers)
         pcm.append({'file': raw.name, 'bytes': raw.stat().st_size, 'written_frames': frames,
                     'sha256': digest(raw), 'sample_frames': len(samples), 'rms_s16': rms,
                     'strongest_test_frequency_hz': peak, 'spectral_power': powers})

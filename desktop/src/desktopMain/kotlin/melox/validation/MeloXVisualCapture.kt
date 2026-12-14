@@ -247,6 +247,7 @@ fun main(args: Array<String>) = runBlocking {
                 "eq-preamp" -> melox.playback.MeloXEqualizerSettings.current.value.preampDb == expected.toFloat()
                 "eq-band" -> expected.split(':').let { (index, gain) -> melox.playback.MeloXEqualizerSettings.current.value.gainsDb[index.toInt()] == gain.toFloat() }
                 "queue-min" -> melox.playback.PlaybackCommands.queue.value.songs.size >= expected.toInt()
+                "queue-title-order" -> melox.playback.PlaybackCommands.queue.value.songs.joinToString(":") { it.name } == expected
                 "tag-prefix" -> semantics.any { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(expected) == true && !it.boundsInWindow.isEmpty }
                 "position-min" -> melox.player.AudioPlayer.positionMs.value >= expected.toLong()
                 "volume" -> kotlin.math.abs(melox.player.AudioPlayer.volumeLevel.value - expected.toFloat()) < .025f

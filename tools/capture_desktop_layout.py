@@ -34,7 +34,7 @@ elif mode in ('controls', 'restore', 'cold-controls', 'home-dark', 'home-light',
         seeded += 'lyric_language=zh-CN\n'
     settings.write_text(seeded, encoding='utf-8')
 fixtures = []
-for index, hz in enumerate([220, 330]):
+for index, hz in enumerate([220, 330, 440]):
     path = home / f'generated-desktop-{index}.wav'
     if not path.exists():
         with wave.open(str(path), 'wb') as audio:
@@ -194,6 +194,8 @@ if mode in ('controls', 'cold-controls'):
     add('progress-hover', 'hover@desktop-seek', ['tag:desktop-progress-time'])
     add('progress-hover-exit', 'hover@desktop-nav:Search', ['absent:desktop-progress-time'])
     add('queue', 'tap@desktop-show-queue', ['tag:desktop-inspector:Queue', 'tag:desktop-queue-track:1'])
+    add('queue-reorder', 'mouse-drag@desktop-queue-track:2,0,-60',
+        ['queue-title-order:generated-desktop-0:generated-desktop-2:generated-desktop-1'])
     add('select-real-track', 'tap@desktop-queue-track:1', ['no-playback-error:true'])
     add('close-queue', 'tap@desktop-show-queue', ['absent:desktop-inspector:Queue'])
     add('volume', 'tap@desktop-volume', ['tag:desktop-volume-slider'])
