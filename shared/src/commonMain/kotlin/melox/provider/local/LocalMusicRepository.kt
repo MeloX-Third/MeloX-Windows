@@ -3,6 +3,9 @@ package melox.provider.local
 import melox.platform.getPreferences
 import melox.platform.MeloXPreferences
 import melox.lyrics.LyricLine
+import melox.lyrics.LyricAccompaniment
+import melox.lyrics.LyricAgent
+import melox.lyrics.LyricAgentAlignment
 import melox.lyrics.LyricQuality
 import melox.lyrics.LyricSource
 import melox.lyrics.LyricSyllable
@@ -187,11 +190,22 @@ class LocalMusicRepository internal constructor(private val preferences: MeloXPr
                 .put("translation", line.translation).put("romanization", line.romanization)
                 .put("timingKind", line.timingKind.name)
                 .put("syllables", JSONArray().apply { line.syllables.forEach { put(encodeSyllable(it)) } })
-                .put("romanizationSyllables", JSONArray().apply { line.romanizationSyllables.forEach { put(encodeSyllable(it)) } }))
+                .put("romanizationSyllables", JSONArray().apply { line.romanizationSyllables.forEach { put(encodeSyllable(it)) } })
+                .put("accompaniment", JSONArray().apply { line.accompaniment.forEach { vocal ->
+                    put(JSONObject()
+                        .put("timeMs", vocal.timeMs).put("durationMs", vocal.durationMs).put("text", vocal.text)
+                        .put("translation", vocal.translation).put("romanization", vocal.romanization)
+                        .put("translationLanguage", vocal.translationLanguage)
+                        .put("timingKind", vocal.timingKind.name).put("agent", encodeAgent(vocal.agent))
+                        .put("syllables", JSONArray().apply { vocal.syllables.forEach { put(encodeSyllable(it)) } }))
+                } }))
         } })
 
     private fun encodeSyllable(value: LyricSyllable) = JSONObject()
         .put("text", value.text).put("startTimeMs", value.startTimeMs).put("endTimeMs", value.endTimeMs)
+
+    private fun encodeAgent(value: LyricAgent?) = value?.let { JSONObject()
+        .put("id", it.id).put("name", it.name).put("alignment", it.alignment.name) }
 
     private fun decodeLyrics(value: JSONObject): LyricsDocument = LyricsDocument(
         lines = buildList {
@@ -207,6 +221,28 @@ class LocalMusicRepository internal constructor(private val preferences: MeloXPr
                     timingKind = runCatching { LyricTimingKind.valueOf(line.optString("timingKind")) }.getOrDefault(LyricTimingKind.Precise),
                     syllables = decodeSyllables(line.optJSONArray("syllables")),
                     romanizationSyllables = decodeSyllables(line.optJSONArray("romanizationSyllables")),
+                    accompaniment = buildList {
+                        val vocals = line.optJSONArray("accompaniment") ?: return@buildList
+                        for (vocalIndex in 0 until vocals.length()) {
+                            val vocal = vocals.optJSONObject(vocalIndex) ?: continue
+                            add(LyricAccompaniment(
+                                timeMs = vocal.optLong("timeMs"),
+                                durationMs = vocal.optLong("durationMs").takeIf { !vocal.isNull("durationMs") },
+                                text = vocal.optString("text"),
+                                syllables = decodeSyllables(vocal.optJSONArray("syllables")),
+                                translation = vocal.optString("translation").takeIf(String::isNotBlank),
+                                romanization = vocal.optString("romanization").takeIf(String::isNotBlank),
+                                agent = vocal.optJSONObject("agent")?.let { agent -> LyricAgent(
+                                    agent.optString("id"), agent.optString("name"),
+                                    runCatching { LyricAgentAlignment.valueOf(agent.optString("alignment")) }
+                                        .getOrDefault(LyricAgentAlignment.Normal),
+                                ) },
+                                timingKind = runCatching { LyricTimingKind.valueOf(vocal.optString("timingKind")) }
+                                    .getOrDefault(LyricTimingKind.Precise),
+                                translationLanguage = vocal.optString("translationLanguage").takeIf(String::isNotBlank),
+                            ))
+                        }
+                    },
                 ))
             }
         },
