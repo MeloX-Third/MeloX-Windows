@@ -24,6 +24,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -32,6 +35,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.semantics
@@ -295,7 +299,19 @@ internal fun LyricsPage(
                 color = surface.foreground.copy(alpha = .52f), fontSize = 15.sp, modifier = Modifier.align(Alignment.Center).padding(24.dp))
             lines.isEmpty() -> Text("暂无歌词", color = surface.foreground.copy(alpha = .42f), fontSize = 18.sp,
                 modifier = Modifier.align(Alignment.Center))
-            else -> Layout(modifier = Modifier.fillMaxSize().clipToBounds(), content = {
+            else -> Layout(modifier = Modifier.fillMaxSize().clipToBounds().then(
+                if (surface.maskViewportEdges) Modifier.graphicsLayer {
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }.drawWithContent {
+                    drawContent()
+                    drawRect(Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        .08f to Color.Black,
+                        .86f to Color.Black,
+                        1f to Color.Transparent,
+                    ), blendMode = BlendMode.DstIn)
+                } else Modifier
+            ), content = {
               LazyColumn(state = listState, modifier = Modifier.fillMaxSize().nestedScroll(userScroll), userScrollEnabled = interactive) {
                 item(key = "lyrics-top-padding") { Spacer(Modifier.height(topPadding)) }
                 itemsIndexed(lines, key = { index, line -> "${track.id}:${line.timeMs}:$index" }) { index, line ->

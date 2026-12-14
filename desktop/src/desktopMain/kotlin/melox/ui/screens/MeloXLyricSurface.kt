@@ -9,6 +9,7 @@ internal data class MeloXLyricSurface(
     val fontScale: Float? = null,
     val focusPosition: Float? = null,
     val focusedLineTopDp: Float? = null,
+    val maskViewportEdges: Boolean = false,
     val horizontalInset: Int = 8,
     val paragraphSpacing: Float? = null,
     val allowsBlur: Boolean = true,
