@@ -49,6 +49,8 @@ physical speaker acceptance, or pixel-perfect parity against Android captures.
   annotation/accompaniment typography profile.
 - `19d657d` matches background-vocal styling: 0.63 font coefficient, 15dp
   spacing on the lyric-facing edge, and 0.9 scale for non-current vocal rows.
+- `bdedf29` adds hover-driven desktop bottom-player progress expansion, elapsed
+  and remaining time labels, metadata blur, and collapse on pointer exit.
 
 The code increments above are committed and pushed. Dynamic-source live-account
 401/403/410 recovery, OAuth refresh, network switching, and native-window
@@ -59,8 +61,8 @@ acceptance remain pending user-side verification; see `COMPLETION_LOG.md`.
 - `:desktop:compileKotlinDesktop`, `:shared:desktopTest`, and
   `:desktop:desktopTest`: successful. XML results: 706 shared tests (0 failures,
   0 errors, 0 skipped) and 28 desktop tests (0 failures, 0 errors, 6 skipped).
-- Desktop layout replay with the full TTML lyric fixture: 8 modes, 90 scenes,
-  171 assertions passed. The set
+- Desktop layout replay with the full TTML lyric fixture and hover progress
+  controls: 8 modes, 94 scenes, 175 assertions passed. The set
   covers controls, independent-process reload, layout restore, current-layout
   reload, dark/light home, lyrics-light, and cold controls.
 - Song-actions desktop replay: controls and reload passed, 30 scenes and 29
