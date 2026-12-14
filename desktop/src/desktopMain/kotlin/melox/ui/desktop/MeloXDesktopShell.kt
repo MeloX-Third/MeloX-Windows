@@ -27,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithContent
@@ -256,16 +257,31 @@ private fun DesktopBottomPlayer(inspector: DesktopInspector?, onInspector: (Desk
     val color = MaterialTheme.colorScheme.onSurface
     val player = PlaybackCommands.playerController()
     val volume by melox.playback.MeloXPlaybackOutput.volumeLevel.collectAsState()
+    val positionMs by melox.playback.MeloXPlaybackOutput.positionMs.collectAsState()
+    val durationMs by melox.playback.MeloXPlaybackOutput.durationMs.collectAsState()
     var volumeExpanded by remember { mutableStateOf(false) }
     var lanOpen by remember { mutableStateOf(false) }
+    var progressExpanded by remember { mutableStateOf(false) }
+    val playerHoverInteraction = remember { MutableInteractionSource() }
+    val playerHovered by playerHoverInteraction.collectIsHoveredAsState()
+    val progressHoverInteraction = remember { MutableInteractionSource() }
+    val progressHovered by progressHoverInteraction.collectIsHoveredAsState()
+    LaunchedEffect(playerHovered, progressHovered) {
+        when {
+            progressHovered -> progressExpanded = true
+            !playerHovered -> progressExpanded = false
+        }
+    }
     Row(Modifier.widthIn(max = DesktopMetrics.PlayerWidth.dp).fillMaxWidth().height(DesktopMetrics.PlayerHeight.dp)
         .testTag("desktop-bottom-player").shadow(14.dp, RoundedCornerShape(27.dp))
         .meloXLiquidBottomBar(RoundedCornerShape(27.dp), bottomLiquidGlassTint(), surfaceColor = bottomGlassSurfaceColor(), dark = bottomBarTone() > .5f)
         .padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         DesktopTransport(Modifier.width(148.dp), color)
         Spacer(Modifier.width(9.dp))
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-            Row(Modifier.weight(1f).fillMaxWidth().testTag("mini-player-expand").clickable(role = Role.Button, onClick = onExpand),
+        Box(Modifier.weight(1f).fillMaxHeight().hoverable(playerHoverInteraction)) {
+            Row(Modifier.fillMaxWidth().fillMaxHeight()
+                .then(if (progressExpanded) Modifier.blur(7.dp) else Modifier)
+                .testTag("mini-player-expand").clickable(role = Role.Button, onClick = onExpand),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 MeloXArtworkImage(song.artworkUrl, color.copy(alpha = .2f), Modifier.size(36.dp).clip(RoundedCornerShape(6.dp)))
                 Column(Modifier.weight(1f)) {
@@ -274,7 +290,21 @@ private fun DesktopBottomPlayer(inspector: DesktopInspector?, onInspector: (Desk
                         color = color.copy(alpha = .6f), fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            DesktopSeekBar(Modifier.fillMaxWidth().height(8.dp), color)
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 1.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                AnimatedVisibility(progressExpanded) {
+                    Row(Modifier.fillMaxWidth().height(15.dp).testTag("desktop-progress-time"),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(formatPlayerTime(positionMs), fontSize = 12.sp,
+                            color = color.copy(alpha = .7f), style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
+                        Spacer(Modifier.weight(1f))
+                        Text("−${formatPlayerTime((durationMs - positionMs).coerceAtLeast(0L))}", fontSize = 12.sp,
+                            color = color.copy(alpha = .7f), style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
+                    }
+                }
+                DesktopSeekBar(Modifier.fillMaxWidth().height(if (progressExpanded) 14.dp else 8.dp)
+                    .hoverable(progressHoverInteraction), color)
+            }
         }
         Spacer(Modifier.width(9.dp))
         if (volumeExpanded && melox.settings.MeloXSettingsRuntime.showVolumeSlider) {
@@ -291,6 +321,11 @@ private fun DesktopBottomPlayer(inspector: DesktopInspector?, onInspector: (Desk
         DesktopIconButton(MeloXSymbol.Cloud, "desktop-lan", "局域网播放", color) { lanOpen = true }
     }
     if (lanOpen) MeloXLanDialog(true) { lanOpen = false }
+}
+
+private fun formatPlayerTime(positionMs: Long): String {
+    val seconds = (positionMs.coerceAtLeast(0L) / 1_000L).toInt()
+    return "%d:%02d".format(seconds / 60, seconds % 60)
 }
 
 @Composable

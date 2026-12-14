@@ -191,6 +191,8 @@ elif mode == 'reload-current':
 if mode in ('controls', 'cold-controls'):
     add('pause', 'tap@mini-player-play-pause', ['playing:false', 'no-playback-error:true'] if mode == 'cold-controls' else ['no-playback-error:true'])
     add('resume', 'tap@mini-player-play-pause', ['playing:true', 'no-playback-error:true'])
+    add('progress-hover', 'hover@desktop-seek', ['tag:desktop-progress-time'])
+    add('progress-hover-exit', 'hover@desktop-nav:Search', ['absent:desktop-progress-time'])
     add('queue', 'tap@desktop-show-queue', ['tag:desktop-inspector:Queue', 'tag:desktop-queue-track:1'])
     add('select-real-track', 'tap@desktop-queue-track:1', ['no-playback-error:true'])
     add('close-queue', 'tap@desktop-show-queue', ['absent:desktop-inspector:Queue'])
