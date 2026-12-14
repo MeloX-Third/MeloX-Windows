@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="DesktopLyricsFocusGeometryTest[desktop]" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-14T05:40:36.536Z" hostname="DESKTOP-EPOL8E0" time="0.014">
+<testsuite name="DesktopLyricsFocusGeometryTest[desktop]" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-14T07:34:07.456Z" hostname="DESKTOP-EPOL8E0" time="0.009">
   <properties/>
-  <testcase name="topAnchorClampsWhenTheFocusedRowCannotFitBelowIt[desktop]" classname="melox.ui.screens.DesktopLyricsFocusGeometryTest" time="0.004"/>
+  <testcase name="topAnchorClampsWhenTheFocusedRowCannotFitBelowIt[desktop]" classname="melox.ui.screens.DesktopLyricsFocusGeometryTest" time="0.003"/>
   <testcase name="measuredRowUsesTheRecoveredStandardLyricsTopAnchor[desktop]" classname="melox.ui.screens.DesktopLyricsFocusGeometryTest" time="0.001"/>
   <testcase name="sourceLineScaleInterpolatesBetweenDeselectedAndSelectedSizes[desktop]" classname="melox.ui.screens.DesktopLyricsFocusGeometryTest" time="0.004"/>
   <testcase name="sourceAnnotationSizesFollowStandardAndPrettyProfiles[desktop]" classname="melox.ui.screens.DesktopLyricsFocusGeometryTest" time="0.0"/>
-  <testcase name="sourceFocusOpacityAndUpcomingOpacityFollowTheProfileEndpoints[desktop]" classname="melox.ui.screens.DesktopLyricsFocusGeometryTest" time="0.001"/>
+  <testcase name="sourceFocusOpacityAndUpcomingOpacityFollowTheProfileEndpoints[desktop]" classname="melox.ui.screens.DesktopLyricsFocusGeometryTest" time="0.0"/>
   <testcase name="sourceGlyphLiftScalesToTheSelectedMotionProfile[desktop]" classname="melox.ui.screens.DesktopLyricsFocusGeometryTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>

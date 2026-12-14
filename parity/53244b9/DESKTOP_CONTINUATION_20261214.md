@@ -40,6 +40,13 @@ physical speaker acceptance, or pixel-perfect parity against Android captures.
 - `540d128` adds the source's deselected/selected lyric opacity endpoints
   (0.4→1.0) and selected upcoming opacity (0.5), without changing the legacy
   distance/dim behavior outside the desktop source profile.
+- `3e7ce24` preserves TTML background-vocal records in the local cached lyric
+  JSON; old cache entries still decode with an empty accompaniment list.
+  `LocalMusicLyricsPersistenceTest` verifies a parser → disk cache → repository
+  reload round trip, including timed syllables and duet alignment.
+- `6c28242` expands the lyrics replay fixture to timed TTML with romanization,
+  Chinese translations and background vocals, and exercises the desktop
+  annotation/accompaniment typography profile.
 
 The code increments above are local commits. Dynamic-source live-account
 401/403/410 recovery, OAuth refresh, network switching, and native-window
@@ -48,10 +55,10 @@ acceptance remain pending user-side verification; see `COMPLETION_LOG.md`.
 ## Verification on 2026-12-14
 
 - `:desktop:compileKotlinDesktop`, `:shared:desktopTest`, and
-  `:desktop:desktopTest`: successful. XML results: 705 shared tests (0 failures,
+  `:desktop:desktopTest`: successful. XML results: 706 shared tests (0 failures,
   0 errors, 0 skipped) and 28 desktop tests (0 failures, 0 errors, 6 skipped).
-- Desktop layout replay after the focus, mask, and motion-profile changes: 8
-  modes, 90 scenes, 168 assertions passed. The set
+- Desktop layout replay with the full TTML lyric fixture: 8 modes, 90 scenes,
+  171 assertions passed. The set
   covers controls, independent-process reload, layout restore, current-layout
   reload, dark/light home, lyrics-light, and cold controls.
 - Song-actions desktop replay: controls and reload passed, 30 scenes and 29
@@ -65,9 +72,8 @@ acceptance remain pending user-side verification; see `COMPLETION_LOG.md`.
   measured placement, small/oversized viewport clamping, and 2/3dp glyph-lift
   amplitude scaling, 0.98-to-1.0 line scaling, and source annotation font
   breakpoints and focus opacity endpoints. A targeted post-profile lyrics-light
-  replay passed 12 scenes and 16 assertions. The generated LRC has no
-  annotations, so annotation typography values are verified by unit tests
-  rather than that UI fixture.
+  replay passed 12 scenes and 19 assertions, including parsed timed lines,
+  translation records, and cached accompaniment data.
 - Full-player lyric viewport masking is exercised in the lyrics-light replay;
   the archived expanded-player image shows the production result. The visual
   profile still lacks the rest of the source animation phases and full
@@ -88,7 +94,7 @@ committed.
 ## Remaining acceptance
 
 - Desktop pixel parity remains partial; remaining lyric visuals still require
-  comparison against the Android baseline captures.
+  comparison against the a41ea0e desktop source captures.
 - Real-account media recovery, OAuth refresh, and physical network-switch
   acceptance await user results in `COMPLETION_LOG.md`.
 - Physical audible output, native-window plugin click, real NAS, QR/session
