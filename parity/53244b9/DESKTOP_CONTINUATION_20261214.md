@@ -33,6 +33,10 @@ physical speaker acceptance, or pixel-perfect parity against Android captures.
 - `bfb5648` applies the source's 0.98 deselected-line scale and line-change
   spring (mass 1, stiffness 100, damping 18; Compose damping ratio 0.9) to the
   desktop lyric profile, leaving other lyric surfaces' settings untouched.
+- `a459b0e` applies source annotation typography to desktop lyrics: romanization
+  coefficient 0.46 and translation coefficient 0.46 compact / 0.57 full size,
+  retaining the 13pt minimum and using the same values for focus-row height
+  estimation.
 
 The code increments above are local commits. Dynamic-source live-account
 401/403/410 recovery, OAuth refresh, network switching, and native-window
@@ -42,7 +46,7 @@ acceptance remain pending user-side verification; see `COMPLETION_LOG.md`.
 
 - `:desktop:compileKotlinDesktop`, `:shared:desktopTest`, and
   `:desktop:desktopTest`: successful. XML results: 705 shared tests (0 failures,
-  0 errors, 0 skipped) and 26 desktop tests (0 failures, 0 errors, 6 skipped).
+  0 errors, 0 skipped) and 27 desktop tests (0 failures, 0 errors, 6 skipped).
 - Desktop layout replay after the focus, mask, and motion-profile changes: 8
   modes, 90 scenes, 168 assertions passed. The set
   covers controls, independent-process reload, layout restore, current-layout
@@ -56,8 +60,10 @@ acceptance remain pending user-side verification; see `COMPLETION_LOG.md`.
   source's 69.734375dp anchor; the replay also confirms the real pointer seek
   and playback remain functional. `DesktopLyricsFocusGeometryTest` covers
   measured placement, small/oversized viewport clamping, and 2/3dp glyph-lift
-  amplitude scaling. A targeted post-lift lyrics-light replay passed 12 scenes
-  and 16 assertions.
+  amplitude scaling, 0.98-to-1.0 line scaling, and source annotation font
+  breakpoints. A targeted post-profile lyrics-light replay passed 12 scenes
+  and 16 assertions. The generated LRC has no annotations, so annotation
+  typography values are verified by unit tests rather than that UI fixture.
 - Full-player lyric viewport masking is exercised in the lyrics-light replay;
   the archived expanded-player image shows the production result. The visual
   profile still lacks the rest of the source animation phases and full
