@@ -17,6 +17,8 @@ internal data class MeloXLyricSurface(
     val translationFontCoefficient: Float? = null,
     val deselectedLyricOpacity: Float? = null,
     val selectedUpcomingOpacity: Float? = null,
+    val accompanimentFontCoefficient: Float? = null,
+    val accompanimentSpacingDp: Float? = null,
     val horizontalInset: Int = 8,
     val paragraphSpacing: Float? = null,
     val allowsBlur: Boolean = true,

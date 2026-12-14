@@ -269,6 +269,8 @@ fun main(args: Array<String>) = runBlocking {
                 } == true
                 "browsing" -> semantics.tagged("player-lyrics")?.config?.getOrNull(melox.ui.screens.MeloXLyricBrowsingKey) == expected.toBooleanStrict()
                 "word-lines-min" -> (semantics.tagged("player-lyrics")?.config?.getOrNull(melox.ui.screens.MeloXLyricWordLinesKey) ?: 0) >= expected.toInt()
+                "translation-lines-min" -> (semantics.tagged("player-lyrics")?.config?.getOrNull(melox.ui.screens.MeloXLyricTranslationLinesKey) ?: 0) >= expected.toInt()
+                "accompaniment-lines-min" -> (semantics.tagged("player-lyrics")?.config?.getOrNull(melox.ui.screens.MeloXLyricAccompanimentLinesKey) ?: 0) >= expected.toInt()
                 "play-ready" -> melox.playback.PlaybackCommands.playerController()?.playWhenReady == expected.toBooleanStrict()
                 "playing" -> melox.player.AudioPlayer.state.value.isPlaying == expected.toBooleanStrict()
                 "output-playing" -> melox.playback.MeloXPlaybackOutput.state.value.isPlaying == expected.toBooleanStrict()

@@ -89,6 +89,8 @@ internal val LocalMeloXPlayerLyrics = staticCompositionLocalOf<MeloXPlayerLyrics
 internal val MeloXLyricTimeMsKey = SemanticsPropertyKey<Long>("MeloXLyricTimeMs")
 internal val MeloXLyricBrowsingKey = SemanticsPropertyKey<Boolean>("MeloXLyricBrowsing")
 internal val MeloXLyricWordLinesKey = SemanticsPropertyKey<Int>("MeloXLyricWordLines")
+internal val MeloXLyricTranslationLinesKey = SemanticsPropertyKey<Int>("MeloXLyricTranslationLines")
+internal val MeloXLyricAccompanimentLinesKey = SemanticsPropertyKey<Int>("MeloXLyricAccompanimentLines")
 internal val MeloXLyricDocumentKey = SemanticsPropertyKey<String>("MeloXLyricDocument")
 
 /** Keep the source press indication without Desktop's persistent mouse-hover fill. */
@@ -275,6 +277,8 @@ internal fun LyricsPage(
     BoxWithConstraints(modifier.fillMaxSize().testTag("player-lyrics").semantics {
         this[MeloXLyricBrowsingKey] = browsing
         this[MeloXLyricWordLinesKey] = lines.count { it.syllables.isNotEmpty() }
+        this[MeloXLyricTranslationLinesKey] = lines.count { !it.translation.isNullOrBlank() }
+        this[MeloXLyricAccompanimentLinesKey] = lines.count { it.accompaniment.isNotEmpty() }
         this[MeloXLyricDocumentKey] = document?.let {
             "${it.source}:${it.quality};lines=${it.lines.size};pseudoTimingAllowed=${it.pseudoTimingAllowed};pseudoTimingEnabled=${MeloXSettingsRuntime.lyricPseudoTimingEnabled}"
         } ?: "loading"
@@ -396,7 +400,8 @@ internal fun LyricsPage(
                         .padding(horizontal = surface.horizontalInset.dp),
                         horizontalAlignment = if (flipped) Alignment.End else Alignment.Start) {
                         line.accompaniment.filter { it.timeMs < line.timeMs }.forEach {
-                            MeloXTimedAccompaniment(it, timeProvider, fontScale, MeloXSettingsRuntime.lyricReduceMotion, quality, effectiveBlur)
+                            MeloXTimedAccompaniment(it, timeProvider, fontScale, MeloXSettingsRuntime.lyricReduceMotion,
+                                quality, effectiveBlur, beforePrimary = true)
                         }
                         val timed = line.syllables.isNotEmpty() && wordByWord && (focus > .001f || activeAtOwnTime)
                         if (visibleRoman) {
@@ -409,7 +414,8 @@ internal fun LyricsPage(
                                 modifier = Modifier.fillMaxWidth().then(rowAlpha))
                         }
                         line.accompaniment.filterNot { it.timeMs < line.timeMs }.forEach {
-                            MeloXTimedAccompaniment(it, timeProvider, fontScale, MeloXSettingsRuntime.lyricReduceMotion, quality, effectiveBlur)
+                            MeloXTimedAccompaniment(it, timeProvider, fontScale, MeloXSettingsRuntime.lyricReduceMotion,
+                                quality, effectiveBlur, beforePrimary = false)
                         }
                         if (showRoman && !visibleRoman) {
                             Spacer(Modifier.height(with(density) { (romanSize * 1.2f).sp.toDp() } + 4.dp))

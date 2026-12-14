@@ -30,6 +30,8 @@ elif mode in ('controls', 'restore', 'cold-controls', 'home-dark', 'home-light',
     seeded = 'onboarding_completed=true\n'
     if mode in ('controls', 'restore', 'lyrics-light'):
         seeded += 'general_desktop_layout=false\n'
+    if mode == 'lyrics-light':
+        seeded += 'lyric_language=zh-CN\n'
     settings.write_text(seeded, encoding='utf-8')
 fixtures = []
 for index, hz in enumerate([220, 330]):
@@ -47,8 +49,33 @@ for index, hz in enumerate([220, 330]):
             for _ in range(seconds):
                 audio.writeframesraw(second)
     fixtures.append(path)
-lyrics = home / 'generated-desktop.lrc'
-lyrics.write_text('\n'.join(f'[{i * 4 // 60:02d}:{i * 4 % 60:02d}.00]Desktop generated lyric line {i + 1}' for i in range(100)) + '\n', encoding='utf-8')
+lyrics = home / 'generated-desktop.ttml'
+def ttml_time(seconds):
+    return f'{int(seconds) // 60:02d}:{int(seconds) % 60:02d}.{int((seconds % 1) * 1000):03d}'
+
+paragraphs = []
+for index in range(100):
+    start = index * 4
+    end = start + 4
+    first, second, third = start + .8, start + 1.8, start + 3.8
+    text = f'Desktop generated lyric line {index + 1}'
+    roman = f'desktop generated lyric line {index + 1}'
+    translation = f'桌面歌词翻译第{index + 1}行'
+    accompaniment = f'background vocal {index + 1}'
+    paragraphs.append(
+        f'<p begin="{ttml_time(start)}" end="{ttml_time(end)}" itunes:key="line-{index}">'
+        f'<span begin="{ttml_time(start)}" end="{ttml_time(first)}">Desktop </span>'
+        f'<span begin="{ttml_time(first)}" end="{ttml_time(second)}">generated </span>'
+        f'<span begin="{ttml_time(second)}" end="{ttml_time(third)}">lyric line {index + 1}</span>'
+        f'<span ttm:role="x-roman">{roman}</span>'
+        f'<span ttm:role="x-translation" xml:lang="zh-CN">{translation}</span>'
+        f'<span ttm:role="x-bg" begin="{ttml_time(start + .2)}" end="{ttml_time(start + 2.2)}">'
+        f'<span begin="{ttml_time(start + .2)}" end="{ttml_time(start + 2.2)}">{accompaniment}</span>'
+        f'</span></p>')
+lyrics.write_text(
+    '<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" '
+    'xmlns:itunes="http://music.apple.com/lyric-ttml-internal">'
+    '<body><div>' + ''.join(paragraphs) + '</div></body></tt>', encoding='utf-8')
 steps, checks = [], {}
 
 def add(name, action, assertions=()):
@@ -103,7 +130,9 @@ elif mode == 'lyrics-light':
     add('general', 'tap@settings-open-general', ['tag:settings-general'])
     add('reveal-switch', 'reveal@setting-general_desktop_layout')
     add('enable-desktop', 'tap@setting-general_desktop_layout', ['tag:desktop-sidebar', 'runtime:desktopLayoutEnabled:true'])
-    add('show-real-local-lyrics', 'tap@desktop-show-lyrics', ['tag:desktop-inspector:Lyrics', 'tag:player-lyrics', 'tag-prefix:lyric-line-', 'focus-top:selected:69.734375'])
+    add('show-real-local-lyrics', 'tap@desktop-show-lyrics', ['tag:desktop-inspector:Lyrics', 'tag:player-lyrics',
+        'tag-prefix:lyric-line-', 'focus-top:selected:69.734375', 'word-lines-min:1',
+        'translation-lines-min:1', 'accompaniment-lines-min:1'])
     add('seek-by-real-pointer', 'tap@lyric-line-1', ['position-min:4000', 'no-playback-error:true'])
     add('close-lyrics', 'tap@desktop-show-lyrics', ['absent:desktop-inspector:Lyrics'])
     add('expand-light-player', 'tap@mini-player-expand', ['tag:desktop-player-column', 'tag:player-lyrics'])
@@ -139,7 +168,7 @@ elif mode == 'cold-controls':
     add('consent', 'tap@remote-reject', ['cloud-enabled:false', 'absent:remote-reject'])
     add('cold-desktop-ready', 'wait@1500', ['runtime:desktopLayoutEnabled:true', 'tag:desktop-sidebar', 'tag:settings-root', 'playing:true'])
     add('cold-lyrics', 'tap@desktop-show-lyrics', ['tag:desktop-inspector:Lyrics', 'tag:player-lyrics', 'tag-prefix:lyric-line-'])
-    add('cold-seek-lyrics', 'tap@lyric-line-1', ['position-min:4000', 'no-playback-error:true'])
+    add('cold-seek-lyrics', 'tap@lyric-line-2', ['position-min:8000', 'no-playback-error:true'])
     add('cold-close-lyrics', 'tap@desktop-show-lyrics', ['absent:desktop-inspector:Lyrics'])
 elif mode == 'restore':
     # Fresh current-layout process: record consent, enable the Desktop shell,

@@ -241,15 +241,20 @@ internal fun MeloXGlyphLyricText(
 
 @Composable
 internal fun MeloXTimedAccompaniment(vocal: LyricAccompaniment, time: () -> Long,
-    fontScale: Float, reduceMotion: Boolean, quality: MeloXLyricsRenderingQuality, blur: Float) {
+    fontScale: Float, reduceMotion: Boolean, quality: MeloXLyricsRenderingQuality, blur: Float,
+    beforePrimary: Boolean) {
+    val surface = LocalMeloXLyricSurface.current
     val end = vocal.durationMs?.let { vocal.timeMs + it } ?: vocal.syllables.maxOfOrNull { it.endTimeMs } ?: vocal.timeMs
     val visible by remember(vocal, time) { derivedStateOf { time() in (vocal.timeMs - 600L)..(end + 600L) } }
     AnimatedVisibility(visible, enter = fadeIn(tween(600)) + slideInVertically(tween(600)) { it / 2 } + expandVertically(tween(600)),
         exit = fadeOut(tween(600)) + slideOutVertically(tween(600)) { it / 2 } + shrinkVertically(tween(600))) {
         MeloXGlyphLyricText(LyricLine(vocal.timeMs, vocal.durationMs, vocal.text, vocal.syllables, agent = vocal.agent),
-            time, vocal.syllables.isNotEmpty(), fontScale * .68f, reduceMotion, 1f,
+            time, vocal.syllables.isNotEmpty(), fontScale * (surface.accompanimentFontCoefficient ?: .68f), reduceMotion, 1f,
             followOwnTiming = true, renderingQuality = quality, softBlurDp = blur,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("lyric-accompaniment"))
+            modifier = Modifier.fillMaxWidth().then(surface.accompanimentSpacingDp?.let { spacing ->
+                Modifier.padding(top = if (beforePrimary) 0.dp else spacing.dp,
+                    bottom = if (beforePrimary) spacing.dp else 0.dp)
+            } ?: Modifier.padding(vertical = 4.dp)).testTag("lyric-accompaniment"))
     }
 }
 
