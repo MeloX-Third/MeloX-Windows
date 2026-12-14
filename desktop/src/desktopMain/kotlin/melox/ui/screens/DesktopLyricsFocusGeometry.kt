@@ -8,4 +8,7 @@ internal object DesktopLyricsFocusGeometry {
         val available = max(viewportHeight - rowHeight, 0f)
         return requestedTop.coerceIn(0f, available)
     }
+
+    fun profileGlyphLift(currentPx: Float, defaultAmplitudePx: Float, profileAmplitudePx: Float): Float =
+        if (defaultAmplitudePx > 0f) currentPx * profileAmplitudePx / defaultAmplitudePx else currentPx
 }

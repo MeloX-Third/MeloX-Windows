@@ -14,4 +14,11 @@ class DesktopLyricsFocusGeometryTest {
         assertEquals(50f, DesktopLyricsFocusGeometry.topOffset(80f, 30f, 69.734375f))
         assertEquals(0f, DesktopLyricsFocusGeometry.topOffset(80f, 100f, 69.734375f))
     }
+
+    @Test
+    fun sourceGlyphLiftScalesToTheSelectedMotionProfile() {
+        assertEquals(3f, DesktopLyricsFocusGeometry.profileGlyphLift(3.4f, 3.4f, 3f), .0001f)
+        assertEquals(2f, DesktopLyricsFocusGeometry.profileGlyphLift(3.4f, 3.4f, 2f), .0001f)
+        assertEquals(3.4f, DesktopLyricsFocusGeometry.profileGlyphLift(3.4f, 0f, 3f), .0001f)
+    }
 }

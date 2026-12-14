@@ -28,6 +28,7 @@ internal fun DesktopLyrics(track: MusicTrack, foreground: Color, active: Boolean
             fontScale = fontSize / 34f, focusPosition = focus.coerceIn(0f, 1f),
             focusedLineTopDp = if (compact) 69.734375f else null,
             maskViewportEdges = !compact,
+            glyphLiftDp = if (compact) 2f else 3f, forceCharacterLift = true,
             horizontalInset = 20, paragraphSpacing = 39f, allowsBlur = !compact)) {
             LyricsPage(track, foreground, interactive = active)
         }

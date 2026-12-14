@@ -295,7 +295,10 @@ fun main(args: Array<String>) = runBlocking {
                 }
                 "focus-top" -> {
                     val (index, requestedTop) = expected.split(':', limit = 2)
-                    val line = semantics.tagged("lyric-line-$index")?.boundsInWindow
+                    val line = if (index == "selected") semantics.firstOrNull {
+                        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("lyric-line-") == true &&
+                            it.config.getOrNull(SemanticsProperties.Selected) == true
+                    }?.boundsInWindow else semantics.tagged("lyric-line-$index")?.boundsInWindow
                     val panel = semantics.tagged("player-lyrics")?.boundsInWindow
                     line != null && panel != null && kotlin.math.abs(line.top - panel.top - requestedTop.toFloat() * density) <= 2f * density
                 }

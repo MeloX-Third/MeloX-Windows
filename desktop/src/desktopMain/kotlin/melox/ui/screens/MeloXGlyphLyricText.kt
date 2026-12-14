@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import melox.lyrics.*
 import melox.settings.MeloXFontPolicy
 import melox.settings.MeloXLyricsRenderingQuality
+import melox.settings.MeloXLyricsGroupingMode
 import melox.settings.MeloXSettingsRuntime
 import melox.ui.theme.MeloXLanTingProFontFamily
 import androidx.compose.ui.text.font.FontFamily
@@ -142,7 +143,11 @@ internal fun MeloXGlyphLyricText(
                 }
             }
         }
-        val liftMode = MeloXSettingsRuntime.lyricLiftMode
+        val lyricSurface = LocalMeloXLyricSurface.current
+        val liftMode = if (lyricSurface.forceCharacterLift) MeloXLyricsGroupingMode.Character
+            else MeloXSettingsRuntime.lyricLiftMode
+        val profileLiftPx = lyricSurface.glyphLiftDp?.let { with(density) { it.dp.toPx() } }
+        val defaultLiftPx = min(max(34f * fontScale * .1f, 1.5f), 6f) * density.density
         val longToneMode = MeloXSettingsRuntime.lyricLongToneDetectionMode
         val threshold = MeloXSettingsRuntime.lyricLongToneThresholdMs
         val timings = remember(line, liftMode, longToneMode, threshold) {
@@ -184,9 +189,12 @@ internal fun MeloXGlyphLyricText(
             }
             for (glyph in glyphs) {
                 val bounds = glyph.bounds
-                val fx = timings.getOrNull(glyph.offset)?.let {
+                val measuredFx = timings.getOrNull(glyph.offset)?.let {
                     MeloXLyricPresentation.glyphVisual(it, time, density.density, reduceMotion, fontScale)
                 } ?: MeloXLyricPresentation.InactiveGlyph
+                val fx = if (profileLiftPx != null && defaultLiftPx > 0f)
+                    measuredFx.copy(liftPx = DesktopLyricsFocusGeometry.profileGlyphLift(
+                        measuredFx.liftPx, defaultLiftPx, profileLiftPx)) else measuredFx
                 withTransform({
                     translate(fx.shakeXPx * strength, -fx.liftPx * strength + fx.shakeYPx * strength)
                     val scale = 1f + (fx.scale - 1f) * strength
