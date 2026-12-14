@@ -30,6 +30,9 @@ physical speaker acceptance, or pixel-perfect parity against Android captures.
   glyphs: 2dp in compact lyrics and 3dp in Now Playing, with source character
   grouping and the existing 320ms lift continuation. This override is
   desktop-local and does not change shared/Android rendering.
+- `bfb5648` applies the source's 0.98 deselected-line scale and line-change
+  spring (mass 1, stiffness 100, damping 18; Compose damping ratio 0.9) to the
+  desktop lyric profile, leaving other lyric surfaces' settings untouched.
 
 The code increments above are local commits. Dynamic-source live-account
 401/403/410 recovery, OAuth refresh, network switching, and native-window
@@ -39,9 +42,9 @@ acceptance remain pending user-side verification; see `COMPLETION_LOG.md`.
 
 - `:desktop:compileKotlinDesktop`, `:shared:desktopTest`, and
   `:desktop:desktopTest`: successful. XML results: 705 shared tests (0 failures,
-  0 errors, 0 skipped) and 25 desktop tests (0 failures, 0 errors, 6 skipped).
-- Desktop layout replay after the focus and mask changes: 8 modes, 90 scenes,
-  168 assertions passed. The set
+  0 errors, 0 skipped) and 26 desktop tests (0 failures, 0 errors, 6 skipped).
+- Desktop layout replay after the focus, mask, and motion-profile changes: 8
+  modes, 90 scenes, 168 assertions passed. The set
   covers controls, independent-process reload, layout restore, current-layout
   reload, dark/light home, lyrics-light, and cold controls.
 - Song-actions desktop replay: controls and reload passed, 30 scenes and 29
@@ -57,8 +60,8 @@ acceptance remain pending user-side verification; see `COMPLETION_LOG.md`.
   and 16 assertions.
 - Full-player lyric viewport masking is exercised in the lyrics-light replay;
   the archived expanded-player image shows the production result. The visual
-  profile still lacks source-equivalent syllable lift/spring and full animation
-  motion parity.
+  profile still lacks the rest of the source animation phases and full
+  expanded-window parity.
 - Optimistic seek audit: `PlaybackCommands.seekTo` records the requested
   position before dispatching to `AudioPlayer.seekTo`; the decoder-facing
   `pendingSeekMs` is retained until decoding resumes, and
