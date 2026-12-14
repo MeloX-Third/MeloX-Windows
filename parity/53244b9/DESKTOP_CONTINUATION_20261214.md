@@ -47,8 +47,10 @@ physical speaker acceptance, or pixel-perfect parity against Android captures.
 - `6c28242` expands the lyrics replay fixture to timed TTML with romanization,
   Chinese translations and background vocals, and exercises the desktop
   annotation/accompaniment typography profile.
+- `19d657d` matches background-vocal styling: 0.63 font coefficient, 15dp
+  spacing on the lyric-facing edge, and 0.9 scale for non-current vocal rows.
 
-The code increments above are local commits. Dynamic-source live-account
+The code increments above are committed and pushed. Dynamic-source live-account
 401/403/410 recovery, OAuth refresh, network switching, and native-window
 acceptance remain pending user-side verification; see `COMPLETION_LOG.md`.
 
@@ -73,7 +75,7 @@ acceptance remain pending user-side verification; see `COMPLETION_LOG.md`.
   amplitude scaling, 0.98-to-1.0 line scaling, and source annotation font
   breakpoints and focus opacity endpoints. A targeted post-profile lyrics-light
   replay passed 12 scenes and 19 assertions, including parsed timed lines,
-  translation records, and cached accompaniment data.
+  translation records, and cached accompaniment data after reload.
 - Full-player lyric viewport masking is exercised in the lyrics-light replay;
   the archived expanded-player image shows the production result. The visual
   profile still lacks the rest of the source animation phases and full
