@@ -32,6 +32,7 @@ internal fun DesktopLyrics(track: MusicTrack, foreground: Color, active: Boolean
             deselectedLineScale = .98f,
             romanizationFontCoefficient = .46f,
             translationFontCoefficient = if (compact) .46f else .57f,
+            deselectedLyricOpacity = .4f, selectedUpcomingOpacity = .5f,
             horizontalInset = 20, paragraphSpacing = 39f, allowsBlur = !compact)) {
             LyricsPage(track, foreground, interactive = active)
         }

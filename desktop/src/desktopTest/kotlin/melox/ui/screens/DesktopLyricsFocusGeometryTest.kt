@@ -35,4 +35,12 @@ class DesktopLyricsFocusGeometryTest {
         assertEquals(33.12f, DesktopLyricsFocusGeometry.profileAnnotationFontSize(72f, .46f), .001f)
         assertEquals(41.04f, DesktopLyricsFocusGeometry.profileAnnotationFontSize(72f, .57f), .001f)
     }
+
+    @Test
+    fun sourceFocusOpacityAndUpcomingOpacityFollowTheProfileEndpoints() {
+        assertEquals(.4f, DesktopLyricsFocusGeometry.profileFocusOpacity(0f, .4f), .0001f)
+        assertEquals(1f, DesktopLyricsFocusGeometry.profileFocusOpacity(1f, .4f), .0001f)
+        assertEquals(1f, DesktopLyricsFocusGeometry.profileUpcomingOpacity(0f, .4f, .5f), .0001f)
+        assertEquals(.5f, DesktopLyricsFocusGeometry.profileUpcomingOpacity(1f, .4f, .5f), .0001f)
+    }
 }

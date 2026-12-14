@@ -19,4 +19,14 @@ internal object DesktopLyricsFocusGeometry {
 
     fun profileAnnotationFontSize(primaryFontSize: Float, coefficient: Float, minimum: Float = 13f): Float =
         max(primaryFontSize * coefficient, minimum)
+
+    fun profileFocusOpacity(focus: Float, deselectedOpacity: Float): Float =
+        deselectedOpacity + (1f - deselectedOpacity) * focus.coerceIn(0f, 1f)
+
+    fun profileUpcomingOpacity(focus: Float, deselectedOpacity: Float, selectedOpacity: Float): Float {
+        val progress = focus.coerceIn(0f, 1f)
+        val outer = profileFocusOpacity(progress, deselectedOpacity)
+        val upcoming = deselectedOpacity + (selectedOpacity - deselectedOpacity) * progress
+        return if (outer > 0f) (upcoming / outer).coerceIn(0f, 1f) else 0f
+    }
 }

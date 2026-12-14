@@ -337,7 +337,9 @@ internal fun LyricsPage(
                         val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index + 1 }
                         abs((item?.offset?.toFloat() ?: viewportPx * focusPosition) + (rowHeights[index] ?: 0) * .5f - viewportPx * focusPosition)
                     } else abs(index - cascade.focusIndex.coerceAtLeast(0)) * estimatedStride
-                    val opacity = lyricDistanceOpacity(distance, estimatedStride, MeloXSettingsRuntime.lyricDimAmount, focus) *
+                    val opacity = surface.deselectedLyricOpacity?.let {
+                        DesktopLyricsFocusGeometry.profileFocusOpacity(focus, it)
+                    } ?: lyricDistanceOpacity(distance, estimatedStride, MeloXSettingsRuntime.lyricDimAmount, focus) *
                         lyricEmphasis(focus, MeloXSettingsRuntime.lyricDimAmount)
                     val distanceScale = if (interfaceHidden) MeloXSettingsRuntime.lyricHiddenInterfaceBlurScale else MeloXSettingsRuntime.lyricDistanceBlurScale
                     val blur = lyricDistanceBlur(distance, estimatedStride, .8f * distanceScale * MeloXSettingsRuntime.lyricBlurStrength, focus)
@@ -357,9 +359,15 @@ internal fun LyricsPage(
                         MeloXLyricsRenderingQuality.High -> it
                     } }
                     val rowAlpha = Modifier.graphicsLayer { alpha = opacity.coerceIn(0f, 1f) }
-                    val followingAlpha = lyricDistanceOpacity(estimatedStride, estimatedStride, MeloXSettingsRuntime.lyricDimAmount, 0f) *
-                        lyricEmphasis(0f, MeloXSettingsRuntime.lyricDimAmount)
-                    val unplayedAlpha = (followingAlpha / opacity.coerceAtLeast(.001f)).coerceIn(0f, 1f)
+                    val unplayedAlpha = surface.selectedUpcomingOpacity?.let { selectedOpacity ->
+                        surface.deselectedLyricOpacity?.let { deselected ->
+                            DesktopLyricsFocusGeometry.profileUpcomingOpacity(focus, deselected, selectedOpacity)
+                        }
+                    } ?: run {
+                        val followingAlpha = lyricDistanceOpacity(estimatedStride, estimatedStride,
+                            MeloXSettingsRuntime.lyricDimAmount, 0f) * lyricEmphasis(0f, MeloXSettingsRuntime.lyricDimAmount)
+                        (followingAlpha / opacity.coerceAtLeast(.001f)).coerceIn(0f, 1f)
+                    }
                     val interlude = interludeByIndex[index]?.takeIf { countdownEnabled }
                     if (interlude != null) MeloXLyricInterludeCountdown(interlude, { renderedPosition.longValue },
                         MeloXSettingsRuntime.lyricReduceMotion, Modifier.padding(bottom = 8.dp).graphicsLayer {
