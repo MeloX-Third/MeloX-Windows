@@ -1,0 +1,61 @@
+# Desktop migration continuation — 2026-12-14
+
+## Scope
+
+Desktop only. `parity/desktop-a41ea0e/MATRIX.md` remains the sole desktop UI
+baseline. This record does not claim mobile UI parity, native-window parity,
+physical speaker acceptance, or pixel-perfect parity against Android captures.
+
+## Verified increments
+
+- `8e15623` ports AutoMix defaults and confidence options, offline analysis
+  gating, and full-track download rejection for preview-only results.
+- `3ff2296` unifies downloaded lyrics, provider download/playback resolution,
+  download concurrency, local-file policy, and download UI gating.
+- `232d2b9` ports font-scope preference behavior and lyric timing behavior.
+- `4e1d5be` corrects the song-actions replay for the actual desktop layout.
+  The old 427×924 viewport compressed the fixed desktop sidebar/player layout;
+  the desktop player and menu replay now uses 1024×768 and asserts the desktop
+  popup tags. Mobile-only sheet assertions were removed rather than treating
+  them as desktop behavior.
+
+The code increments above are local commits. Dynamic-source live-account
+401/403/410 recovery, OAuth refresh, network switching, and native-window
+acceptance remain pending user-side verification; see `COMPLETION_LOG.md`.
+
+## Verification on 2026-12-14
+
+- `:desktop:compileKotlinDesktop`, `:shared:desktopTest`, and
+  `:desktop:desktopTest`: successful. XML results: 705 shared tests (0 failures,
+  0 errors, 0 skipped) and 22 desktop tests (0 failures, 0 errors, 6 skipped).
+- Desktop layout replay: 8 modes, 90 scenes, 167 assertions passed. The set
+  covers controls, independent-process reload, layout restore, current-layout
+  reload, dark/light home, lyrics-light, and cold controls.
+- Song-actions desktop replay: controls and reload passed, 24 scenes and 23
+  assertions total, with actual decoded PCM. The desktop popup and disabled
+  local-track download state are asserted. Recognition microphone matching
+  and two-account Listen Together are not exercised by this replay.
+- Optimistic seek audit: `PlaybackCommands.seekTo` records the requested
+  position before dispatching to `AudioPlayer.seekTo`; the decoder-facing
+  `pendingSeekMs` is retained until decoding resumes, and
+  `AudioPlayer.displayedPosition` returns the pending target while it is set.
+  `PlaybackLinkTest` covers the displayed-position calculation, and the
+  `lyrics-light` / `cold-controls` replays verify pointer seeking and playback
+  recovery. No Windows-specific UI polling timeout was added.
+
+Machine-readable reports and representative replay captures are in
+`evidence/desktop-migration-20261214/`. Reports reference the 2026-12-14 local
+capture homes under `desktop/build`; generated build directories are not
+committed.
+
+## Remaining acceptance
+
+- Desktop pixel parity remains partial; remaining lyric visuals still require
+  comparison against the Android baseline captures.
+- Real-account media recovery, OAuth refresh, and physical network-switch
+  acceptance await user results in `COMPLETION_LOG.md`.
+- Physical audible output, native-window plugin click, real NAS, QR/session
+  login, playlist writes, and real recognition remain outside the software
+  replay evidence.
+- Keep mobile entry closed. Do not treat the desktop menu replay as acceptance
+  of mobile sheet behavior.

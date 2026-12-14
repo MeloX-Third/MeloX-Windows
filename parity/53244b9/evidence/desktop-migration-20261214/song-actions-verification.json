@@ -1,0 +1,25 @@
+{
+  "status": "PASSED",
+  "captures": [
+    {
+      "capture": "song-actions-controls-r6",
+      "scenes": 12,
+      "steps": 11,
+      "assertions": 11,
+      "capture_sha256": "fbcf1ede57a38050680c3aa57f6f18ab019d64aeef31793adc1828b327d3459a",
+      "pcm_written_frames": 273170
+    },
+    {
+      "capture": "song-actions-reload-r6",
+      "scenes": 12,
+      "steps": 11,
+      "assertions": 12,
+      "capture_sha256": "be8e83c3fe2b04cd7e2090e83bd31d0e690bb5899b56eefafd011b4dda0afd5f",
+      "pcm_written_frames": 192171
+    }
+  ],
+  "android_pixel_motion_acceptance": "BLOCKED: no same-content pinned Android frames",
+  "live_recognition_hit_and_microphone": "NOT_TESTED_BY_THIS_REPLAY",
+  "two_account_listen_together": "NOT_TESTED_BY_THIS_REPLAY",
+  "physical_audible_acceptance": "BLOCKED"
+}
