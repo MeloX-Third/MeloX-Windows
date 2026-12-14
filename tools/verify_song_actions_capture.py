@@ -12,9 +12,9 @@ parser.add_argument('--output', type=Path, required=True)
 args = parser.parse_args()
 records, homes = [], []
 required = [
-    {'tag:desktop-song-menu', 'disabled:desktop-song-download', 'local-favorite:true',
+    {'tag:desktop-song-menu', 'tag:quality-dialog', 'tag:lan-output-panel', 'disabled:desktop-song-download', 'local-favorite:true',
      'ui-font:system'},
-    {'tag:desktop-song-menu', 'disabled:desktop-song-download', 'local-favorite:true', 'local-favorite:false',
+    {'tag:desktop-song-menu', 'tag:quality-dialog', 'tag:lan-output-panel', 'disabled:desktop-song-download', 'local-favorite:true', 'local-favorite:false',
      'ui-font:system', 'ui-font:pinned'},
 ]
 for directory, expected in zip([args.controls, args.reload], required):

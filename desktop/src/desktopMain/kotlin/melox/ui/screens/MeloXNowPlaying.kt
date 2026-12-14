@@ -286,6 +286,8 @@ fun MeloXNowPlayingScreen(
                     onDismiss = { showActions = false },
                     fromPlayer = true,
                     onSelectLyrics = { showLyricSelection = true },
+                    onSelectQuality = { showActions = false; showQuality = true },
+                    onSelectOutput = { showActions = false; showOutputSwitcher() },
                 )
             }
         }

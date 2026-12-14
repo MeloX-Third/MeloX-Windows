@@ -37,11 +37,17 @@ if reload:
 else:
     add('favorite-initial', 'wait@200', 'local-favorite:false')
 add('actions', 'tap@player-actions', 'tag:desktop-song-menu')
+add('quality-open', 'tap@desktop-song-quality', 'absent:desktop-song-menu', 'tag:quality-dialog')
+add('quality-close', 'escape', 'absent:quality-dialog')
+add('actions-after-quality', 'tap@player-actions', 'tag:desktop-song-menu')
 if reload:
     add('favorite-reset', 'tap@desktop-song-favorite', 'local-favorite:false')
 else:
     add('favorite-write', 'tap@desktop-song-favorite', 'local-favorite:true')
-add('actions-reopen', 'tap@player-actions', 'tag:desktop-song-menu')
+add('actions-after-favorite', 'tap@player-actions', 'tag:desktop-song-menu')
+add('output-open', 'tap@desktop-song-output', 'absent:desktop-song-menu', 'tag:lan-output-panel')
+add('output-close', 'tap@lan-output-close', 'absent:lan-output-panel')
+add('actions-after-output', 'tap@player-actions', 'tag:desktop-song-menu')
 add('download-unavailable', 'wait@100', 'disabled:desktop-song-download')
 add('menu-close', 'escape', 'absent:desktop-song-menu')
 add('collapse', 'escape', 'tag:settings-root')

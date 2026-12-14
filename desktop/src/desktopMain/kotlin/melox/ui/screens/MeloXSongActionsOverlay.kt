@@ -76,12 +76,14 @@ fun MeloXSongActionsOverlay(
     fromPlayer: Boolean = false,
     desktopAnchor: androidx.compose.ui.unit.IntOffset? = null,
     onSelectLyrics: (() -> Unit)? = null,
+    onSelectQuality: (() -> Unit)? = null,
+    onSelectOutput: (() -> Unit)? = null,
 ) {
     if (!visible) return
     if (melox.settings.MeloXSettingsRuntime.desktopLayoutEnabled) {
         melox.ui.desktop.MeloXDesktopSongMenu(song, onDismiss, desktopAnchor, sourcePlaylist,
             sourceOwnedPlaylistId, sourceProviderPlaylist, onSourcePlaylistChanged, onSelectLyrics = onSelectLyrics,
-            fromPlayer = fromPlayer)
+            fromPlayer = fromPlayer, onSelectQuality = onSelectQuality, onSelectOutput = onSelectOutput)
         return
     }
     // A different native identity owns different jobs/state, even when legacy ids collide.

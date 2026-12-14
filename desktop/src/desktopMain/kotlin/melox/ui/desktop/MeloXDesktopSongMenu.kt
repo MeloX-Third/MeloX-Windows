@@ -72,6 +72,8 @@ internal fun MeloXDesktopSongMenu(
     previousMemberId: String? = null,
     nextMemberId: String? = null,
     fromPlayer: Boolean = false,
+    onSelectQuality: (() -> Unit)? = null,
+    onSelectOutput: (() -> Unit)? = null,
 ) = key(song) {
     val scope = rememberCoroutineScope()
     val cookie = remember { { NeteaseSessionStore.readCookie() } }
@@ -285,6 +287,13 @@ internal fun MeloXDesktopSongMenu(
             DesktopMenuDivider()
             if (onSelectLyrics != null) DesktopSongMenuItem(null, MeloXSymbol.Book, "select-lyrics", label = "选择歌词来源") {
                 onSelectLyrics(); onDismiss()
+            }
+            if (onSelectQuality != null) DesktopSongMenuItem("ui.player.playback_quality", MeloXSymbol.MusicNote, "quality") {
+                onSelectQuality(); onDismiss()
+            }
+            if (onSelectOutput != null) DesktopSongMenuItem(null, MeloXSymbol.Volume, "output",
+                label = desktopPlatformString("audio-output")) {
+                onSelectOutput(); onDismiss()
             }
             pluginEntries.forEach { target ->
                 DesktopSongMenuItem(null, null, "plugin:${target.entry.id}", !busy, label = target.label) {

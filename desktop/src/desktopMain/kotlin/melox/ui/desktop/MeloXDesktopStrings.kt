@@ -47,6 +47,7 @@ internal fun desktopPlatformString(key: String): String {
         "download-preparing" -> if (chinese) "准备中" else "Preparing"
         "download-cancel" -> if (chinese) "取消下载" else "Cancel download"
         "download-resume" -> if (chinese) "继续下载" else "Resume"
+        "audio-output" -> if (chinese) "音频输出" else "Audio Output"
         "daily-history-open-playlist" -> if (chinese) "打开为歌单" else "Open as playlist"
         "daily-history-empty" -> if (chinese) "暂无历史记录。打开每日推荐后会自动保存最近 30 天的记录。" else "No history yet. Opening daily recommendations saves up to 30 daily records."
         "daily-history-unreadable" -> if (chinese) "无法读取这一天的记录" else "Unable to read this day's record"
