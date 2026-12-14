@@ -7,6 +7,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.VerticalScrollbar
@@ -45,6 +46,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -283,7 +285,24 @@ private fun DesktopBottomPlayer(inspector: DesktopInspector?, onInspector: (Desk
                 .then(if (progressExpanded) Modifier.blur(7.dp) else Modifier)
                 .testTag("mini-player-expand").clickable(role = Role.Button, onClick = onExpand),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                MeloXArtworkImage(song.artworkUrl, color.copy(alpha = .2f), Modifier.size(36.dp).clip(RoundedCornerShape(6.dp)))
+                val artworkInteraction = remember(song.id) { MutableInteractionSource() }
+                val artworkHovered by artworkInteraction.collectIsHoveredAsState()
+                val artworkHoverProgress by animateFloatAsState(if (artworkHovered) 1f else 0f,
+                    tween(if (MeloXSettingsRuntime.reduceMotion) 0 else 180), label = "bottom-artwork-hover")
+                Box(Modifier.size(36.dp).zIndex(if (artworkHovered) 1f else 0f)
+                    .graphicsLayer { scaleX = 1f + .18f * artworkHoverProgress; scaleY = 1f + .18f * artworkHoverProgress }
+                    .clip(RoundedCornerShape(6.dp)).hoverable(artworkInteraction)
+                    .testTag("desktop-bottom-player-artwork").semantics {
+                        stateDescription = if (artworkHovered) "hovered" else "idle"
+                    }) {
+                    MeloXArtworkImage(song.artworkUrl, color.copy(alpha = .2f), Modifier.fillMaxSize())
+                    if (artworkHoverProgress > .001f) {
+                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .32f * artworkHoverProgress)),
+                            contentAlignment = Alignment.Center) {
+                            MeloXSymbolIcon(MeloXSymbol.Pip, color = Color.White.copy(alpha = artworkHoverProgress), size = 11)
+                        }
+                    }
+                }
                 Column(Modifier.weight(1f)) {
                     Text(song.title, color = color, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(listOf(song.artistText, song.album?.name.orEmpty()).filter { it.isNotBlank() }.joinToString(" — "),

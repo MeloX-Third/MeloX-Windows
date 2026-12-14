@@ -193,6 +193,8 @@ if mode in ('controls', 'cold-controls'):
     add('resume', 'tap@mini-player-play-pause', ['playing:true', 'no-playback-error:true'])
     add('progress-hover', 'hover@desktop-seek', ['tag:desktop-progress-time'])
     add('progress-hover-exit', 'hover@desktop-nav:Search', ['absent:desktop-progress-time'])
+    add('artwork-hover', 'hover@desktop-bottom-player-artwork', ['state:desktop-bottom-player-artwork:hovered'])
+    add('artwork-hover-exit', 'hover@desktop-nav:Search', ['state:desktop-bottom-player-artwork:idle'])
     add('queue', 'tap@desktop-show-queue', ['tag:desktop-inspector:Queue', 'tag:desktop-queue-track:1'])
     add('queue-reorder', 'mouse-drag@desktop-queue-track:2,0,-60',
         ['queue-title-order:generated-desktop-0:generated-desktop-2:generated-desktop-1'])
