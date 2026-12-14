@@ -53,6 +53,8 @@ physical speaker acceptance, or pixel-perfect parity against Android captures.
   and remaining time labels, metadata blur, and collapse on pointer exit.
 - `3bf2c1a` adds immediate mouse drag-reordering for upcoming Desktop queue
   entries while retaining stable entry IDs and the current-track boundary.
+- `a4f7f01` exposes the player quality detail and audio-output panel from the
+  desktop song menu, with replay coverage for opening and closing both panels.
 
 The code increments above are committed and pushed. Dynamic-source live-account
 401/403/410 recovery, OAuth refresh, network switching, and native-window
@@ -67,9 +69,10 @@ acceptance remain pending user-side verification; see `COMPLETION_LOG.md`.
   controls and queue reorder: 8 modes, 96 scenes, 177 assertions passed. The set
   covers controls, independent-process reload, layout restore, current-layout
   reload, dark/light home, lyrics-light, and cold controls.
-- Song-actions desktop replay: controls and reload passed, 30 scenes and 29
-  assertions total, with actual decoded PCM. The desktop popup, local favorite
-  persistence/reset, and disabled local-track download state are asserted.
+- Song-actions desktop replay: controls and reload passed, 42 scenes and 45
+  assertions total, with actual decoded PCM. The desktop popup, quality detail,
+  audio-output panel, local favorite persistence/reset, and disabled local-track
+  download state are asserted.
   Recognition microphone matching and two-account Listen Together are not
   exercised by this replay.
 - Compact lyric focus: the measured selected-row top is within 2dp of the
