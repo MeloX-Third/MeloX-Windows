@@ -18,6 +18,8 @@ physical speaker acceptance, or pixel-perfect parity against Android captures.
   the desktop player and menu replay now uses 1024×768 and asserts the desktop
   popup tags. Mobile-only sheet assertions were removed rather than treating
   them as desktop behavior.
+- `2f7b22a` adds a real local-favorite persistence check through the desktop
+  song menu, including an independent-JVM reload and reset.
 
 The code increments above are local commits. Dynamic-source live-account
 401/403/410 recovery, OAuth refresh, network switching, and native-window
@@ -31,10 +33,11 @@ acceptance remain pending user-side verification; see `COMPLETION_LOG.md`.
 - Desktop layout replay: 8 modes, 90 scenes, 167 assertions passed. The set
   covers controls, independent-process reload, layout restore, current-layout
   reload, dark/light home, lyrics-light, and cold controls.
-- Song-actions desktop replay: controls and reload passed, 24 scenes and 23
-  assertions total, with actual decoded PCM. The desktop popup and disabled
-  local-track download state are asserted. Recognition microphone matching
-  and two-account Listen Together are not exercised by this replay.
+- Song-actions desktop replay: controls and reload passed, 30 scenes and 29
+  assertions total, with actual decoded PCM. The desktop popup, local favorite
+  persistence/reset, and disabled local-track download state are asserted.
+  Recognition microphone matching and two-account Listen Together are not
+  exercised by this replay.
 - Optimistic seek audit: `PlaybackCommands.seekTo` records the requested
   position before dispatching to `AudioPlayer.seekTo`; the decoder-facing
   `pendingSeekMs` is retained until decoding resumes, and

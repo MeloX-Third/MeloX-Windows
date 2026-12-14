@@ -2,20 +2,20 @@
   "status": "PASSED",
   "captures": [
     {
-      "capture": "song-actions-controls-r6",
-      "scenes": 12,
-      "steps": 11,
-      "assertions": 11,
-      "capture_sha256": "fbcf1ede57a38050680c3aa57f6f18ab019d64aeef31793adc1828b327d3459a",
-      "pcm_written_frames": 273170
+      "capture": "song-actions-controls-r7",
+      "scenes": 15,
+      "steps": 14,
+      "assertions": 14,
+      "capture_sha256": "700999b773e3b39e49602e88ec250b5f8fec7cc62a5c7e202035ed461199e220",
+      "pcm_written_frames": 270064
     },
     {
-      "capture": "song-actions-reload-r6",
-      "scenes": 12,
-      "steps": 11,
-      "assertions": 12,
-      "capture_sha256": "be8e83c3fe2b04cd7e2090e83bd31d0e690bb5899b56eefafd011b4dda0afd5f",
-      "pcm_written_frames": 192171
+      "capture": "song-actions-reload-r7",
+      "scenes": 15,
+      "steps": 14,
+      "assertions": 15,
+      "capture_sha256": "9ae3405fb5831bda5c36070e14d9fae60391c86ec3e91bf9c7d2f08d2f3c1ef0",
+      "pcm_written_frames": 191162
     }
   ],
   "android_pixel_motion_acceptance": "BLOCKED: no same-content pinned Android frames",
