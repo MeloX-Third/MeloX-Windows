@@ -103,7 +103,7 @@ elif mode == 'lyrics-light':
     add('general', 'tap@settings-open-general', ['tag:settings-general'])
     add('reveal-switch', 'reveal@setting-general_desktop_layout')
     add('enable-desktop', 'tap@setting-general_desktop_layout', ['tag:desktop-sidebar', 'runtime:desktopLayoutEnabled:true'])
-    add('show-real-local-lyrics', 'tap@desktop-show-lyrics', ['tag:desktop-inspector:Lyrics', 'tag:player-lyrics', 'tag-prefix:lyric-line-'])
+    add('show-real-local-lyrics', 'tap@desktop-show-lyrics', ['tag:desktop-inspector:Lyrics', 'tag:player-lyrics', 'tag-prefix:lyric-line-', 'focus-top:1:69.734375'])
     add('seek-by-real-pointer', 'tap@lyric-line-1', ['position-min:4000', 'no-playback-error:true'])
     add('close-lyrics', 'tap@desktop-show-lyrics', ['absent:desktop-inspector:Lyrics'])
     add('expand-light-player', 'tap@mini-player-expand', ['tag:desktop-player-column', 'tag:player-lyrics'])

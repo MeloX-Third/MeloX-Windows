@@ -293,6 +293,12 @@ fun main(args: Array<String>) = runBlocking {
                     line != null && panel != null && kotlin.math.abs(line.top + line.height * focus -
                         (panel.top + panel.height * focus)) <= 8f * density
                 }
+                "focus-top" -> {
+                    val (index, requestedTop) = expected.split(':', limit = 2)
+                    val line = semantics.tagged("lyric-line-$index")?.boundsInWindow
+                    val panel = semantics.tagged("player-lyrics")?.boundsInWindow
+                    line != null && panel != null && kotlin.math.abs(line.top - panel.top - requestedTop.toFloat() * density) <= 2f * density
+                }
                 else -> error("Unknown capture assertion $kind")
             }
         }

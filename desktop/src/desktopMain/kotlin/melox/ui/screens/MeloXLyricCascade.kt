@@ -52,6 +52,8 @@ internal fun rememberMeloXLyricCascade(
     val lines = document?.lines.orEmpty()
     val state = remember(document) { MeloXLyricCascadeState(lines.size) }
     val density = LocalDensity.current
+    val focusedLineTopDp = LocalMeloXLyricSurface.current.focusedLineTopDp
+    val focusedLineTopPx = focusedLineTopDp?.let { with(density) { it.dp.toPx() } }
     val primaryHeight = with(density) { (40.8f * fontScale).sp.toPx() }
     val romanSize = max(34f * fontScale * MeloXSettingsRuntime.lyricRomanizationFontScale, 13f)
     val translationSize = max(34f * fontScale * MeloXSettingsRuntime.lyricTranslationFontScale, 13f)
@@ -71,7 +73,8 @@ internal fun rememberMeloXLyricCascade(
     }
     val follow = MeloXSettingsRuntime.lyricAutoFollowEnabled
     val reduceMotion = MeloXSettingsRuntime.lyricReduceMotion
-    LaunchedEffect(document, target, browsing, interactive, viewportHeight, focusPosition, fontScale, follow, reduceMotion) {
+    LaunchedEffect(document, target, browsing, interactive, viewportHeight, focusPosition, fontScale,
+        focusedLineTopPx, follow, reduceMotion) {
         if (!interactive || viewportHeight <= 0) return@LaunchedEffect
         if (browsing) {
             state.reanchorAfterBrowse = true
@@ -83,7 +86,10 @@ internal fun rememberMeloXLyricCascade(
             return@LaunchedEffect
         }
         val previous = state.focusIndex
-        val desiredTop = viewportHeight * focusPosition - estimatedHeight(target) * focusPosition
+        val focusedHeight = estimatedHeight(target)
+        val desiredTop = focusedLineTopPx?.let {
+            DesktopLyricsFocusGeometry.topOffset(viewportHeight, focusedHeight, it)
+        } ?: viewportHeight * focusPosition - focusedHeight * focusPosition
         val targetOffset = -desiredTop.roundToInt()
         if (previous !in lines.indices) {
             list.scrollToItem(target + 1, targetOffset)
