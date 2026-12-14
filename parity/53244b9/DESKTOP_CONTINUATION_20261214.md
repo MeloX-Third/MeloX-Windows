@@ -20,6 +20,9 @@ physical speaker acceptance, or pixel-perfect parity against Android captures.
   them as desktop behavior.
 - `2f7b22a` adds a real local-favorite persistence check through the desktop
   song menu, including an independent-JVM reload and reset.
+- `77486b1` aligns the compact desktop lyrics focus row with the a41ea0e source
+  geometry: measured row top at 69.734375dp (clamped to the viewport) and
+  39dp paragraph spacing. The lyrics replay now asserts the measured top.
 
 The code increments above are local commits. Dynamic-source live-account
 401/403/410 recovery, OAuth refresh, network switching, and native-window
@@ -29,8 +32,8 @@ acceptance remain pending user-side verification; see `COMPLETION_LOG.md`.
 
 - `:desktop:compileKotlinDesktop`, `:shared:desktopTest`, and
   `:desktop:desktopTest`: successful. XML results: 705 shared tests (0 failures,
-  0 errors, 0 skipped) and 22 desktop tests (0 failures, 0 errors, 6 skipped).
-- Desktop layout replay: 8 modes, 90 scenes, 167 assertions passed. The set
+  0 errors, 0 skipped) and 24 desktop tests (0 failures, 0 errors, 6 skipped).
+- Desktop layout replay: 8 modes, 90 scenes, 168 assertions passed. The set
   covers controls, independent-process reload, layout restore, current-layout
   reload, dark/light home, lyrics-light, and cold controls.
 - Song-actions desktop replay: controls and reload passed, 30 scenes and 29
@@ -38,6 +41,10 @@ acceptance remain pending user-side verification; see `COMPLETION_LOG.md`.
   persistence/reset, and disabled local-track download state are asserted.
   Recognition microphone matching and two-account Listen Together are not
   exercised by this replay.
+- Compact lyric focus: the measured selected-row top is within 2dp of the
+  source's 69.734375dp anchor; the replay also confirms the real pointer seek
+  and playback remain functional. `DesktopLyricsFocusGeometryTest` covers
+  measured placement and small/oversized viewport clamping.
 - Optimistic seek audit: `PlaybackCommands.seekTo` records the requested
   position before dispatching to `AudioPlayer.seekTo`; the decoder-facing
   `pendingSeekMs` is retained until decoding resumes, and

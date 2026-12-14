@@ -198,7 +198,7 @@
     "settings:tap@desktop-settings",
     "reopen-general:tap@settings-open-general"
   ],
-  "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r2-home",
+  "home": "D:\\MeloX-Windows\\desktop\\build\\parity\\desktop-layout-r6-home",
   "animation_clock": "wall clock with explicit frame samples",
   "enabled_start_tab": false,
   "play_id": null,
@@ -206,17 +206,17 @@
   "pcm_outputs": [
     {
       "file": "pcm-output-0.s16le",
-      "written_frames": 1555684,
+      "written_frames": 1416493,
       "hardware_output": false,
       "closed": true,
-      "consumed_frames": 1546868
+      "consumed_frames": 1407801
     },
     {
       "file": "pcm-output-1.s16le",
-      "written_frames": 1751117,
+      "written_frames": 1758330,
       "hardware_output": false,
       "closed": true,
-      "consumed_frames": 1742331
+      "consumed_frames": 1749602
     }
   ],
   "width": 1280,
@@ -224,14 +224,14 @@
     {
       "memory": {
         "direct_buffer_bytes": 16551,
-        "heap_used_bytes": 18765160,
-        "resident_bytes": 181809152,
-        "private_commit_bytes": 168386560,
-        "uptime_ms": 5363,
+        "heap_used_bytes": 19203024,
+        "resident_bytes": 201199616,
+        "private_commit_bytes": 186933248,
+        "uptime_ms": 4434,
         "heap_max_bytes": 1037959168,
         "threads": 27,
-        "heap_committed_bytes": 31449088,
-        "non_heap_used_bytes": 55437808
+        "heap_committed_bytes": 31232000,
+        "non_heap_used_bytes": 55405264
       },
       "legal_consent_version": "",
       "skia": {
@@ -276,15 +276,15 @@
       "is_loading": true,
       "personalization_consent": false,
       "assertions": [],
-      "track": "local:31239272e25fd34220911351",
+      "track": "local:09a528844f95d2c6bc343701",
       "cloud_choice_made": false,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
@@ -294,11 +294,11 @@
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 1811.2431,
+      "captured_elapsed_ms": 1645.6321,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 0,
@@ -309,14 +309,14 @@
     {
       "memory": {
         "direct_buffer_bytes": 16698,
-        "heap_used_bytes": 17043064,
-        "resident_bytes": 296792064,
-        "private_commit_bytes": 281735168,
-        "uptime_ms": 7877,
+        "heap_used_bytes": 17378024,
+        "resident_bytes": 303779840,
+        "private_commit_bytes": 288751616,
+        "uptime_ms": 6887,
         "heap_max_bytes": 1037959168,
         "threads": 27,
-        "heap_committed_bytes": 31449088,
-        "non_heap_used_bytes": 58240680
+        "heap_committed_bytes": 31232000,
+        "non_heap_used_bytes": 58246472
       },
       "legal_consent_version": "",
       "skia": {
@@ -364,48 +364,48 @@
         "expected": "cloud-enabled:false",
         "passed": true
       }],
-      "track": "local:31239272e25fd34220911351",
+      "track": "local:09a528844f95d2c6bc343701",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 630,
+      "position_ms": 837,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 4299.4046,
+      "captured_elapsed_ms": 4075.6839,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 0,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 2481.9123
+      "action_elapsed_ms": 2427.5913
     },
     {
       "memory": {
         "direct_buffer_bytes": 16698,
-        "heap_used_bytes": 18593128,
-        "resident_bytes": 315588608,
-        "private_commit_bytes": 300343296,
-        "uptime_ms": 9453,
+        "heap_used_bytes": 18913536,
+        "resident_bytes": 316596224,
+        "private_commit_bytes": 301084672,
+        "uptime_ms": 8451,
         "heap_max_bytes": 1037959168,
         "threads": 27,
-        "heap_committed_bytes": 31449088,
-        "non_heap_used_bytes": 58739592
+        "heap_committed_bytes": 31232000,
+        "non_heap_used_bytes": 58803160
       },
       "legal_consent_version": "",
       "skia": {
@@ -467,48 +467,48 @@
           "passed": true
         }
       ],
-      "track": "local:31239272e25fd34220911351",
+      "track": "local:09a528844f95d2c6bc343701",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 2179,
+      "position_ms": 2413,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 5877.1151,
+      "captured_elapsed_ms": 5641.0052,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 0,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 1580.6537
+      "action_elapsed_ms": 1563.7588
     },
     {
       "memory": {
         "direct_buffer_bytes": 16698,
-        "heap_used_bytes": 20128224,
-        "resident_bytes": 316100608,
-        "private_commit_bytes": 300744704,
-        "uptime_ms": 11452,
+        "heap_used_bytes": 20374600,
+        "resident_bytes": 316977152,
+        "private_commit_bytes": 301355008,
+        "uptime_ms": 10179,
         "heap_max_bytes": 1037959168,
         "threads": 27,
-        "heap_committed_bytes": 31449088,
-        "non_heap_used_bytes": 59176160
+        "heap_committed_bytes": 31232000,
+        "non_heap_used_bytes": 59206032
       },
       "legal_consent_version": "",
       "skia": {
@@ -553,48 +553,48 @@
       "is_loading": false,
       "personalization_consent": false,
       "assertions": [],
-      "track": "local:31239272e25fd34220911351",
+      "track": "local:09a528844f95d2c6bc343701",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 4132,
+      "position_ms": 4067,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 7875.0488,
+      "captured_elapsed_ms": 7368.1833,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 0,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 1991.546
+      "action_elapsed_ms": 1726.1136
     },
     {
       "memory": {
         "direct_buffer_bytes": 16698,
-        "heap_used_bytes": 23586808,
-        "resident_bytes": 327000064,
-        "private_commit_bytes": 310697984,
-        "uptime_ms": 15246,
+        "heap_used_bytes": 23503768,
+        "resident_bytes": 325537792,
+        "private_commit_bytes": 310784000,
+        "uptime_ms": 12588,
         "heap_max_bytes": 1037959168,
         "threads": 27,
-        "heap_committed_bytes": 31449088,
-        "non_heap_used_bytes": 62415728
+        "heap_committed_bytes": 31232000,
+        "non_heap_used_bytes": 62539552
       },
       "legal_consent_version": "",
       "skia": {
@@ -642,48 +642,48 @@
         "expected": "tag:settings-general",
         "passed": true
       }],
-      "track": "local:31239272e25fd34220911351",
+      "track": "local:09a528844f95d2c6bc343701",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 7998,
+      "position_ms": 6519,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 11668.3793,
+      "captured_elapsed_ms": 9777.4225,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 0,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 3792.1504
+      "action_elapsed_ms": 2408.7863
     },
     {
       "memory": {
         "direct_buffer_bytes": 16698,
-        "heap_used_bytes": 18101736,
-        "resident_bytes": 323866624,
-        "private_commit_bytes": 308420608,
-        "uptime_ms": 17024,
+        "heap_used_bytes": 17981688,
+        "resident_bytes": 328339456,
+        "private_commit_bytes": 311582720,
+        "uptime_ms": 14328,
         "heap_max_bytes": 1037959168,
         "threads": 27,
-        "heap_committed_bytes": 31449088,
-        "non_heap_used_bytes": 62682320
+        "heap_committed_bytes": 31232000,
+        "non_heap_used_bytes": 62768488
       },
       "legal_consent_version": "",
       "skia": {
@@ -728,48 +728,48 @@
       "is_loading": false,
       "personalization_consent": false,
       "assertions": [],
-      "track": "local:31239272e25fd34220911351",
+      "track": "local:09a528844f95d2c6bc343701",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 9735,
+      "position_ms": 8243,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 13447.4353,
+      "captured_elapsed_ms": 11516.8415,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 0,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 1780.6181
+      "action_elapsed_ms": 1739.5632
     },
     {
       "memory": {
         "direct_buffer_bytes": 16698,
-        "heap_used_bytes": 20112528,
-        "resident_bytes": 327192576,
-        "private_commit_bytes": 310525952,
-        "uptime_ms": 18790,
+        "heap_used_bytes": 20068576,
+        "resident_bytes": 325718016,
+        "private_commit_bytes": 309149696,
+        "uptime_ms": 15998,
         "heap_max_bytes": 1037959168,
         "threads": 27,
-        "heap_committed_bytes": 31449088,
-        "non_heap_used_bytes": 62984448
+        "heap_committed_bytes": 31232000,
+        "non_heap_used_bytes": 62971824
       },
       "legal_consent_version": "",
       "skia": {
@@ -823,48 +823,48 @@
           "passed": true
         }
       ],
-      "track": "local:31239272e25fd34220911351",
+      "track": "local:09a528844f95d2c6bc343701",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 11583,
+      "position_ms": 9894,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 15213.3849,
+      "captured_elapsed_ms": 13187.2956,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 0,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 1764.0555
+      "action_elapsed_ms": 1669.6675
     },
     {
       "memory": {
         "direct_buffer_bytes": 16698,
-        "heap_used_bytes": 24292608,
-        "resident_bytes": 245874688,
-        "private_commit_bytes": 229388288,
-        "uptime_ms": 21436,
+        "heap_used_bytes": 24338128,
+        "resident_bytes": 250585088,
+        "private_commit_bytes": 234041344,
+        "uptime_ms": 18558,
         "heap_max_bytes": 1037959168,
         "threads": 27,
-        "heap_committed_bytes": 31449088,
-        "non_heap_used_bytes": 66537144
+        "heap_committed_bytes": 31232000,
+        "non_heap_used_bytes": 66510608
       },
       "legal_consent_version": "",
       "skia": {
@@ -938,48 +938,48 @@
           "passed": true
         }
       ],
-      "track": "local:31239272e25fd34220911351",
+      "track": "local:09a528844f95d2c6bc343701",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 14161,
+      "position_ms": 12444,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 17859.4379,
+      "captured_elapsed_ms": 15747.8001,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 0,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 2644.9009
+      "action_elapsed_ms": 2559.751
     },
     {
       "memory": {
         "direct_buffer_bytes": 16698,
-        "heap_used_bytes": 25308472,
-        "resident_bytes": 354758656,
-        "private_commit_bytes": 339349504,
-        "uptime_ms": 24547,
+        "heap_used_bytes": 25260440,
+        "resident_bytes": 364634112,
+        "private_commit_bytes": 344518656,
+        "uptime_ms": 21513,
         "heap_max_bytes": 1037959168,
         "threads": 27,
-        "heap_committed_bytes": 31449088,
-        "non_heap_used_bytes": 68438832
+        "heap_committed_bytes": 31232000,
+        "non_heap_used_bytes": 68655320
       },
       "legal_consent_version": "",
       "skia": {
@@ -1049,48 +1049,48 @@
           "passed": true
         }
       ],
-      "track": "local:31239272e25fd34220911351",
+      "track": "local:09a528844f95d2c6bc343701",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 17323,
+      "position_ms": 15407,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 20969.4653,
+      "captured_elapsed_ms": 18701.5553,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 0,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 3108.4971
+      "action_elapsed_ms": 2951.9871
     },
     {
       "memory": {
         "direct_buffer_bytes": 16698,
-        "heap_used_bytes": 21652744,
-        "resident_bytes": 241684480,
-        "private_commit_bytes": 240332800,
-        "uptime_ms": 27063,
+        "heap_used_bytes": 21767208,
+        "resident_bytes": 268283904,
+        "private_commit_bytes": 264105984,
+        "uptime_ms": 23989,
         "heap_max_bytes": 1037959168,
         "threads": 27,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 69208760
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 69191024
       },
       "legal_consent_version": "",
       "skia": {
@@ -1164,48 +1164,48 @@
           "passed": true
         }
       ],
-      "track": "local:31239272e25fd34220911351",
+      "track": "local:09a528844f95d2c6bc343701",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 19788,
+      "position_ms": 17867,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 23486.848,
+      "captured_elapsed_ms": 21178.3131,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 0,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 2514.5372
+      "action_elapsed_ms": 2474.3702
     },
     {
       "memory": {
         "direct_buffer_bytes": 16698,
-        "heap_used_bytes": 29147504,
-        "resident_bytes": 368357376,
-        "private_commit_bytes": 366215168,
-        "uptime_ms": 30117,
+        "heap_used_bytes": 29089104,
+        "resident_bytes": 368586752,
+        "private_commit_bytes": 363163648,
+        "uptime_ms": 27021,
         "heap_max_bytes": 1037959168,
         "threads": 27,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 70642936
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 70585544
       },
       "legal_consent_version": "",
       "skia": {
@@ -1275,54 +1275,54 @@
           "passed": true
         }
       ],
-      "track": "local:31239272e25fd34220911351",
+      "track": "local:09a528844f95d2c6bc343701",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 22847,
+      "position_ms": 20912,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 26539.7129,
+      "captured_elapsed_ms": 24209.5496,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 0,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 3049.8489
+      "action_elapsed_ms": 3028.4553
     },
     {
       "memory": {
         "direct_buffer_bytes": 16698,
-        "heap_used_bytes": 24979640,
-        "resident_bytes": 360624128,
-        "private_commit_bytes": 355893248,
-        "uptime_ms": 32675,
+        "heap_used_bytes": 25415400,
+        "resident_bytes": 369278976,
+        "private_commit_bytes": 359575552,
+        "uptime_ms": 29555,
         "heap_max_bytes": 1037959168,
         "threads": 27,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 71480224
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 71428352
       },
       "legal_consent_version": "",
       "skia": {
         "font_cache_bytes": 202202,
         "live_objects": null,
-        "resource_cache_bytes": 0
+        "resource_cache_bytes": 147504
       },
       "cloud_enabled": false,
       "title": "generated-desktop-0",
@@ -1390,54 +1390,54 @@
           "passed": true
         }
       ],
-      "track": "local:31239272e25fd34220911351",
+      "track": "local:09a528844f95d2c6bc343701",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 25442,
+      "position_ms": 23498,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 29098.4394,
+      "captured_elapsed_ms": 26743.9119,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 0,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 2556.9294
+      "action_elapsed_ms": 2532.8926
     },
     {
       "memory": {
         "direct_buffer_bytes": 16698,
-        "heap_used_bytes": 27328392,
-        "resident_bytes": 344653824,
-        "private_commit_bytes": 339070976,
-        "uptime_ms": 35738,
+        "heap_used_bytes": 27695800,
+        "resident_bytes": 361795584,
+        "private_commit_bytes": 353931264,
+        "uptime_ms": 32465,
         "heap_max_bytes": 1037959168,
         "threads": 27,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 71713656
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 71597624
       },
       "legal_consent_version": "",
       "skia": {
         "font_cache_bytes": 202570,
         "live_objects": null,
-        "resource_cache_bytes": 0
+        "resource_cache_bytes": 147504
       },
       "cloud_enabled": false,
       "title": "generated-desktop-0",
@@ -1479,54 +1479,54 @@
         "expected": "no-playback-error:true",
         "passed": true
       }],
-      "track": "local:31239272e25fd34220911351",
+      "track": "local:09a528844f95d2c6bc343701",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 26984,
+      "position_ms": 24963,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": true,
-      "captured_elapsed_ms": 32160.9665,
+      "captured_elapsed_ms": 29655.3453,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 0,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 3060.3384
+      "action_elapsed_ms": 2909.5327
     },
     {
       "memory": {
         "direct_buffer_bytes": 16698,
-        "heap_used_bytes": 29788176,
-        "resident_bytes": 353701888,
-        "private_commit_bytes": 348549120,
-        "uptime_ms": 39850,
+        "heap_used_bytes": 29797480,
+        "resident_bytes": 360210432,
+        "private_commit_bytes": 351809536,
+        "uptime_ms": 35358,
         "heap_max_bytes": 1037959168,
         "threads": 27,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 71935504
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 71855440
       },
       "legal_consent_version": "",
       "skia": {
         "font_cache_bytes": 202570,
         "live_objects": null,
-        "resource_cache_bytes": 0
+        "resource_cache_bytes": 147504
       },
       "cloud_enabled": false,
       "title": "generated-desktop-0",
@@ -1574,54 +1574,54 @@
           "passed": true
         }
       ],
-      "track": "local:31239272e25fd34220911351",
+      "track": "local:09a528844f95d2c6bc343701",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 29460,
+      "position_ms": 26340,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 36272.9306,
+      "captured_elapsed_ms": 32547.4327,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 0,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 4111.4574
+      "action_elapsed_ms": 2892.2286
     },
     {
       "memory": {
         "direct_buffer_bytes": 16698,
-        "heap_used_bytes": 34376536,
-        "resident_bytes": 362139648,
-        "private_commit_bytes": 356048896,
-        "uptime_ms": 42885,
+        "heap_used_bytes": 34484784,
+        "resident_bytes": 375287808,
+        "private_commit_bytes": 364736512,
+        "uptime_ms": 38450,
         "heap_max_bytes": 1037959168,
         "threads": 27,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 72685568
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 72622416
       },
       "legal_consent_version": "",
       "skia": {
         "font_cache_bytes": 221684,
         "live_objects": null,
-        "resource_cache_bytes": 0
+        "resource_cache_bytes": 147504
       },
       "cloud_enabled": false,
       "title": "generated-desktop-0",
@@ -1669,54 +1669,54 @@
           "passed": true
         }
       ],
-      "track": "local:31239272e25fd34220911351",
+      "track": "local:09a528844f95d2c6bc343701",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 32550,
+      "position_ms": 29510,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 39307.8937,
+      "captured_elapsed_ms": 35639.2831,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 0,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 3035.3493
+      "action_elapsed_ms": 3091.0024
     },
     {
       "memory": {
         "direct_buffer_bytes": 17000,
-        "heap_used_bytes": 25840920,
-        "resident_bytes": 361697280,
-        "private_commit_bytes": 356749312,
-        "uptime_ms": 46966,
+        "heap_used_bytes": 26177880,
+        "resident_bytes": 362774528,
+        "private_commit_bytes": 351223808,
+        "uptime_ms": 42527,
         "heap_max_bytes": 1037959168,
-        "threads": 30,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 73280944
+        "threads": 29,
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 73180864
       },
       "legal_consent_version": "",
       "skia": {
         "font_cache_bytes": 227063,
         "live_objects": null,
-        "resource_cache_bytes": 0
+        "resource_cache_bytes": 147504
       },
       "cloud_enabled": false,
       "title": "generated-desktop-1",
@@ -1758,54 +1758,54 @@
         "expected": "no-playback-error:true",
         "passed": true
       }],
-      "track": "local:495e22491c87ebb4adcb5f1c",
+      "track": "local:52f7f454de09b1fd3763fc99",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 726,
+      "position_ms": 1224,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 43388.5346,
+      "captured_elapsed_ms": 39715.4368,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 1,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 4078.7665
+      "action_elapsed_ms": 4075.3584
     },
     {
       "memory": {
         "direct_buffer_bytes": 17000,
-        "heap_used_bytes": 28827176,
-        "resident_bytes": 335364096,
-        "private_commit_bytes": 332525568,
-        "uptime_ms": 50892,
+        "heap_used_bytes": 28948952,
+        "resident_bytes": 337264640,
+        "private_commit_bytes": 329236480,
+        "uptime_ms": 46338,
         "heap_max_bytes": 1037959168,
-        "threads": 30,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 73749984
+        "threads": 29,
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 73527088
       },
       "legal_consent_version": "",
       "skia": {
         "font_cache_bytes": 227063,
         "live_objects": null,
-        "resource_cache_bytes": 0
+        "resource_cache_bytes": 147504
       },
       "cloud_enabled": false,
       "title": "generated-desktop-1",
@@ -1847,54 +1847,54 @@
         "expected": "absent:desktop-inspector:Queue",
         "passed": true
       }],
-      "track": "local:495e22491c87ebb4adcb5f1c",
+      "track": "local:52f7f454de09b1fd3763fc99",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 4707,
+      "position_ms": 5101,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 47314.5406,
+      "captured_elapsed_ms": 43526.8855,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 1,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 3925.7204
+      "action_elapsed_ms": 3811.5751
     },
     {
       "memory": {
         "direct_buffer_bytes": 17000,
-        "heap_used_bytes": 32293440,
-        "resident_bytes": 359944192,
-        "private_commit_bytes": 352882688,
-        "uptime_ms": 53770,
+        "heap_used_bytes": 32400216,
+        "resident_bytes": 360882176,
+        "private_commit_bytes": 349413376,
+        "uptime_ms": 49293,
         "heap_max_bytes": 1037959168,
-        "threads": 30,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 74199032
+        "threads": 29,
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 73954792
       },
       "legal_consent_version": "",
       "skia": {
         "font_cache_bytes": 227063,
         "live_objects": null,
-        "resource_cache_bytes": 0
+        "resource_cache_bytes": 147504
       },
       "cloud_enabled": false,
       "title": "generated-desktop-1",
@@ -1936,54 +1936,54 @@
         "expected": "tag:desktop-volume-slider",
         "passed": true
       }],
-      "track": "local:495e22491c87ebb4adcb5f1c",
+      "track": "local:52f7f454de09b1fd3763fc99",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 7610,
+      "position_ms": 8072,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 50192.6279,
+      "captured_elapsed_ms": 46482.4538,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 1,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 2877.2986
+      "action_elapsed_ms": 2955.05
     },
     {
       "memory": {
         "direct_buffer_bytes": 17000,
-        "heap_used_bytes": 34976752,
-        "resident_bytes": 362090496,
-        "private_commit_bytes": 354013184,
-        "uptime_ms": 55852,
+        "heap_used_bytes": 34952440,
+        "resident_bytes": 361349120,
+        "private_commit_bytes": 348950528,
+        "uptime_ms": 51413,
         "heap_max_bytes": 1037959168,
-        "threads": 30,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 74434256
+        "threads": 29,
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 74185168
       },
       "legal_consent_version": "",
       "skia": {
         "font_cache_bytes": 227063,
         "live_objects": null,
-        "resource_cache_bytes": 0
+        "resource_cache_bytes": 147504
       },
       "cloud_enabled": false,
       "title": "generated-desktop-1",
@@ -2025,54 +2025,54 @@
         "expected": "volume:0.4",
         "passed": true
       }],
-      "track": "local:495e22491c87ebb4adcb5f1c",
+      "track": "local:52f7f454de09b1fd3763fc99",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 9679,
+      "position_ms": 10128,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 52275.1372,
+      "captured_elapsed_ms": 48601.7564,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 1,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 2082.5022
+      "action_elapsed_ms": 2117.8935
     },
     {
       "memory": {
         "direct_buffer_bytes": 17000,
-        "heap_used_bytes": 24534544,
-        "resident_bytes": 360779776,
-        "private_commit_bytes": 352645120,
-        "uptime_ms": 58932,
+        "heap_used_bytes": 24712224,
+        "resident_bytes": 364580864,
+        "private_commit_bytes": 351809536,
+        "uptime_ms": 54356,
         "heap_max_bytes": 1037959168,
-        "threads": 30,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 74560896
+        "threads": 29,
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 74439472
       },
       "legal_consent_version": "",
       "skia": {
         "font_cache_bytes": 227063,
         "live_objects": null,
-        "resource_cache_bytes": 0
+        "resource_cache_bytes": 147504
       },
       "cloud_enabled": false,
       "title": "generated-desktop-1",
@@ -2114,54 +2114,54 @@
         "expected": "absent:desktop-volume-slider",
         "passed": true
       }],
-      "track": "local:495e22491c87ebb4adcb5f1c",
+      "track": "local:52f7f454de09b1fd3763fc99",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 12718,
+      "position_ms": 13144,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 55354.3807,
+      "captured_elapsed_ms": 51546.0659,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 1,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 3078.7389
+      "action_elapsed_ms": 2945.3357
     },
     {
       "memory": {
-        "direct_buffer_bytes": 31840,
-        "heap_used_bytes": 35671344,
-        "resident_bytes": 402239488,
-        "private_commit_bytes": 391380992,
-        "uptime_ms": 62350,
+        "direct_buffer_bytes": 29887,
+        "heap_used_bytes": 33930048,
+        "resident_bytes": 383164416,
+        "private_commit_bytes": 368214016,
+        "uptime_ms": 57717,
         "heap_max_bytes": 1037959168,
         "threads": 36,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 86644624
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 86667704
       },
       "legal_consent_version": "",
       "skia": {
         "font_cache_bytes": 246969,
         "live_objects": null,
-        "resource_cache_bytes": 4020
+        "resource_cache_bytes": 151524
       },
       "cloud_enabled": false,
       "title": "generated-desktop-1",
@@ -2213,54 +2213,54 @@
           "passed": true
         }
       ],
-      "track": "local:495e22491c87ebb4adcb5f1c",
+      "track": "local:52f7f454de09b1fd3763fc99",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": "loading",
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 16176,
+      "position_ms": 16417,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 58772.3282,
+      "captured_elapsed_ms": 54905.5181,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": 0,
       "queue_index": 1,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 3418.1756
+      "action_elapsed_ms": 3357.9008
     },
     {
       "memory": {
-        "direct_buffer_bytes": 32823,
-        "heap_used_bytes": 27819160,
-        "resident_bytes": 383025152,
-        "private_commit_bytes": 374345728,
-        "uptime_ms": 66649,
+        "direct_buffer_bytes": 31853,
+        "heap_used_bytes": 37374568,
+        "resident_bytes": 387022848,
+        "private_commit_bytes": 371613696,
+        "uptime_ms": 62051,
         "heap_max_bytes": 1037959168,
         "threads": 36,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 89725992
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 89296704
       },
       "legal_consent_version": "",
       "skia": {
-        "font_cache_bytes": 288033,
+        "font_cache_bytes": 288330,
         "live_objects": null,
-        "resource_cache_bytes": 4020
+        "resource_cache_bytes": 151524
       },
       "cloud_enabled": false,
       "title": "generated-desktop-1",
@@ -2308,54 +2308,54 @@
           "passed": true
         }
       ],
-      "track": "local:495e22491c87ebb4adcb5f1c",
+      "track": "local:52f7f454de09b1fd3763fc99",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 20431,
+      "position_ms": 20763,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 63072.4134,
+      "captured_elapsed_ms": 59239.7721,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 1,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 4301.7527
+      "action_elapsed_ms": 4333.8266
     },
     {
       "memory": {
-        "direct_buffer_bytes": 32823,
-        "heap_used_bytes": 31020320,
-        "resident_bytes": 403308544,
-        "private_commit_bytes": 395149312,
-        "uptime_ms": 70577,
+        "direct_buffer_bytes": 31853,
+        "heap_used_bytes": 28643088,
+        "resident_bytes": 395190272,
+        "private_commit_bytes": 380366848,
+        "uptime_ms": 65868,
         "heap_max_bytes": 1037959168,
         "threads": 36,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 89974112
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 89637592
       },
       "legal_consent_version": "",
       "skia": {
         "font_cache_bytes": 289492,
         "live_objects": null,
-        "resource_cache_bytes": 16788
+        "resource_cache_bytes": 164202
       },
       "cloud_enabled": false,
       "title": "generated-desktop-1",
@@ -2397,54 +2397,54 @@
         "expected": "no-playback-error:true",
         "passed": true
       }],
-      "track": "local:495e22491c87ebb4adcb5f1c",
+      "track": "local:52f7f454de09b1fd3763fc99",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 22614,
+      "position_ms": 22909,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": true,
-      "captured_elapsed_ms": 66999.9812,
+      "captured_elapsed_ms": 63057.3845,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 1,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 3924.5175
+      "action_elapsed_ms": 3816.9457
     },
     {
       "memory": {
-        "direct_buffer_bytes": 32823,
-        "heap_used_bytes": 33749560,
-        "resident_bytes": 389623808,
-        "private_commit_bytes": 382001152,
-        "uptime_ms": 74474,
+        "direct_buffer_bytes": 31853,
+        "heap_used_bytes": 31465088,
+        "resident_bytes": 398225408,
+        "private_commit_bytes": 382742528,
+        "uptime_ms": 69678,
         "heap_max_bytes": 1037959168,
         "threads": 36,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 90188064
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 90041160
       },
       "legal_consent_version": "",
       "skia": {
         "font_cache_bytes": 289594,
         "live_objects": null,
-        "resource_cache_bytes": 32832
+        "resource_cache_bytes": 180246
       },
       "cloud_enabled": false,
       "title": "generated-desktop-1",
@@ -2492,54 +2492,54 @@
           "passed": true
         }
       ],
-      "track": "local:495e22491c87ebb4adcb5f1c",
+      "track": "local:52f7f454de09b1fd3763fc99",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 24448,
+      "position_ms": 24644,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 70896.6599,
+      "captured_elapsed_ms": 66867.3288,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 1,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 3895.951
+      "action_elapsed_ms": 3809.4823
     },
     {
       "memory": {
-        "direct_buffer_bytes": 32823,
-        "heap_used_bytes": 37957576,
-        "resident_bytes": 398381056,
-        "private_commit_bytes": 390344704,
-        "uptime_ms": 78018,
+        "direct_buffer_bytes": 31853,
+        "heap_used_bytes": 35400360,
+        "resident_bytes": 400490496,
+        "private_commit_bytes": 383483904,
+        "uptime_ms": 73252,
         "heap_max_bytes": 1037959168,
         "threads": 36,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 90875832
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 90528520
       },
       "legal_consent_version": "",
       "skia": {
         "font_cache_bytes": 289594,
         "live_objects": null,
-        "resource_cache_bytes": 32832
+        "resource_cache_bytes": 180246
       },
       "cloud_enabled": false,
       "title": "generated-desktop-1",
@@ -2587,54 +2587,54 @@
           "passed": true
         }
       ],
-      "track": "local:495e22491c87ebb4adcb5f1c",
+      "track": "local:52f7f454de09b1fd3763fc99",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 27986,
+      "position_ms": 28183,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 74440.2889,
+      "captured_elapsed_ms": 70441.4222,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 1,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 3542.7043
+      "action_elapsed_ms": 3573.9622
     },
     {
       "memory": {
-        "direct_buffer_bytes": 32823,
-        "heap_used_bytes": 30326736,
-        "resident_bytes": 399917056,
-        "private_commit_bytes": 386781184,
-        "uptime_ms": 80870,
+        "direct_buffer_bytes": 31853,
+        "heap_used_bytes": 40485584,
+        "resident_bytes": 399167488,
+        "private_commit_bytes": 381915136,
+        "uptime_ms": 76054,
         "heap_max_bytes": 1037959168,
         "threads": 36,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 92068512
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 91549576
       },
       "legal_consent_version": "",
       "skia": {
         "font_cache_bytes": 308172,
         "live_objects": null,
-        "resource_cache_bytes": 20064
+        "resource_cache_bytes": 180246
       },
       "cloud_enabled": false,
       "title": "generated-desktop-1",
@@ -2682,54 +2682,54 @@
           "passed": true
         }
       ],
-      "track": "local:495e22491c87ebb4adcb5f1c",
+      "track": "local:52f7f454de09b1fd3763fc99",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 30819,
+      "position_ms": 31014,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 77292.6769,
+      "captured_elapsed_ms": 73242.5569,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 1,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 2851.5852
+      "action_elapsed_ms": 2800.3397
     },
     {
       "memory": {
-        "direct_buffer_bytes": 32823,
-        "heap_used_bytes": 37072600,
-        "resident_bytes": 401444864,
-        "private_commit_bytes": 387018752,
-        "uptime_ms": 83651,
+        "direct_buffer_bytes": 31853,
+        "heap_used_bytes": 34344504,
+        "resident_bytes": 401125376,
+        "private_commit_bytes": 382078976,
+        "uptime_ms": 78918,
         "heap_max_bytes": 1037959168,
         "threads": 36,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 93265696
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 92725088
       },
       "legal_consent_version": "",
       "skia": {
         "font_cache_bytes": 338658,
         "live_objects": null,
-        "resource_cache_bytes": 20064
+        "resource_cache_bytes": 180246
       },
       "cloud_enabled": false,
       "title": "generated-desktop-1",
@@ -2777,54 +2777,54 @@
           "passed": true
         }
       ],
-      "track": "local:495e22491c87ebb4adcb5f1c",
+      "track": "local:52f7f454de09b1fd3763fc99",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 33650,
+      "position_ms": 33914,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 80073.1269,
+      "captured_elapsed_ms": 76106.9455,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 1,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 2780.2725
+      "action_elapsed_ms": 2866.6453
     },
     {
       "memory": {
-        "direct_buffer_bytes": 32823,
-        "heap_used_bytes": 30174616,
-        "resident_bytes": 395530240,
-        "private_commit_bytes": 382967808,
-        "uptime_ms": 86493,
+        "direct_buffer_bytes": 31853,
+        "heap_used_bytes": 38811208,
+        "resident_bytes": 397647872,
+        "private_commit_bytes": 379355136,
+        "uptime_ms": 81805,
         "heap_max_bytes": 1037959168,
         "threads": 36,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 93884920
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 93446360
       },
       "legal_consent_version": "",
       "skia": {
         "font_cache_bytes": 338658,
         "live_objects": null,
-        "resource_cache_bytes": 20064
+        "resource_cache_bytes": 180246
       },
       "cloud_enabled": false,
       "title": "generated-desktop-1",
@@ -2866,54 +2866,54 @@
         "expected": "tag:settings-root",
         "passed": true
       }],
-      "track": "local:495e22491c87ebb4adcb5f1c",
+      "track": "local:52f7f454de09b1fd3763fc99",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 36481,
+      "position_ms": 36748,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 82915.9098,
+      "captured_elapsed_ms": 78994.0581,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 1,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 2842.6234
+      "action_elapsed_ms": 2884.0406
     },
     {
       "memory": {
-        "direct_buffer_bytes": 32823,
-        "heap_used_bytes": 32781536,
-        "resident_bytes": 403492864,
-        "private_commit_bytes": 390303744,
-        "uptime_ms": 89462,
+        "direct_buffer_bytes": 31853,
+        "heap_used_bytes": 41230824,
+        "resident_bytes": 400633856,
+        "private_commit_bytes": 382676992,
+        "uptime_ms": 84650,
         "heap_max_bytes": 1037959168,
         "threads": 36,
-        "heap_committed_bytes": 47333376,
-        "non_heap_used_bytes": 94017608
+        "heap_committed_bytes": 47341568,
+        "non_heap_used_bytes": 93599712
       },
       "legal_consent_version": "",
       "skia": {
         "font_cache_bytes": 338658,
         "live_objects": null,
-        "resource_cache_bytes": 20064
+        "resource_cache_bytes": 180246
       },
       "cloud_enabled": false,
       "title": "generated-desktop-1",
@@ -2961,36 +2961,36 @@
           "passed": true
         }
       ],
-      "track": "local:495e22491c87ebb4adcb5f1c",
+      "track": "local:52f7f454de09b1fd3763fc99",
       "cloud_choice_made": true,
       "queue_count": 2,
       "lyric_style": "AppleMusic",
       "text_pv_intensity": 1,
       "error_kind": null,
       "queue_tracks": [
-        "local:31239272e25fd34220911351",
-        "local:495e22491c87ebb4adcb5f1c"
+        "local:09a528844f95d2c6bc343701",
+        "local:52f7f454de09b1fd3763fc99"
       ],
       "lyric_document": null,
       "automix_progress": 0,
       "automix_active": false,
       "duration_ms": 420000,
-      "position_ms": 39412,
+      "position_ms": 39577,
       "repeat_mode": 0,
       "shuffle_enabled": false,
       "is_paused": false,
-      "captured_elapsed_ms": 85884.4477,
+      "captured_elapsed_ms": 81839.5823,
       "page": null,
       "queue_entry_ids": [
-        "0511efe7-cb2d-47de-b683-7e5c8d2e0b26",
-        "ab13428a-b3ff-4457-8d75-d23c3663ad5d"
+        "aeb375b1-8fe3-4b9b-a042-c78afd41a0b3",
+        "09a752e1-712d-44d0-92b6-824e8e0fb1d7"
       ],
       "lyric_word_lines": null,
       "queue_index": 1,
       "text_pv_speed": 2,
       "controls_visible": false,
       "autoplay_enabled": false,
-      "action_elapsed_ms": 2967.898
+      "action_elapsed_ms": 2851.4618
     }
   ],
   "theme": "Dark",

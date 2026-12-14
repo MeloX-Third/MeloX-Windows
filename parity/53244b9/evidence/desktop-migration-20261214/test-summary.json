@@ -10,11 +10,11 @@
     "shared_failures":  0,
     "shared_errors":  0,
     "shared_skipped":  0,
-    "desktop_tests":  22,
+    "desktop_tests":  24,
     "desktop_failures":  0,
     "desktop_errors":  0,
     "desktop_skipped":  6,
-    "combined_tests":  727,
+    "combined_tests":  729,
     "combined_failures":  0,
     "combined_errors":  0,
     "combined_skipped":  6
