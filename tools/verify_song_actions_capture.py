@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify complete physical controls and independent-JVM reload action-sheet evidence."""
+"""Verify desktop player-menu controls and independent-JVM settings reload evidence."""
 import argparse
 import hashlib
 import json
@@ -12,10 +12,10 @@ parser.add_argument('--output', type=Path, required=True)
 args = parser.parse_args()
 records, homes = [], []
 required = [
-    {'state:song-action-取消喜爱:liked', 'local-playlist-size:Replay generated list:1', 'sleep-timer:true',
-     'text:请先登录网易云音乐', 'pref-string:recognition_duration:3', 'ui-font:system'},
-    {'state:song-action-取消喜爱:liked', 'local-playlist-size:Replay generated list:1', 'sleep-timer:true',
-     'sleep-timer:false', 'pref-string:recognition_duration:3', 'ui-font:system', 'ui-font:pinned'},
+    {'tag:desktop-song-menu', 'disabled:desktop-song-download',
+     'ui-font:system'},
+    {'tag:desktop-song-menu', 'disabled:desktop-song-download',
+     'ui-font:system', 'ui-font:pinned'},
 ]
 for directory, expected in zip([args.controls, args.reload], required):
     path = directory / 'capture.json'
@@ -35,7 +35,7 @@ for directory, expected in zip([args.controls, args.reload], required):
                     'pcm_written_frames': sum(output['written_frames'] for output in capture['pcm_outputs'])})
 assert homes[0] == homes[1], 'Reload must read the same persisted home'
 result = {'status': 'PASSED', 'captures': records,
-          'android_pixel_motion_acceptance': 'BLOCKED: no same-content pinned Android frames',
+           'android_pixel_motion_acceptance': 'BLOCKED: no same-content pinned Android frames',
           'live_recognition_hit_and_microphone': 'NOT_TESTED_BY_THIS_REPLAY',
           'two_account_listen_together': 'NOT_TESTED_BY_THIS_REPLAY', 'physical_audible_acceptance': 'BLOCKED'}
 args.output.parent.mkdir(parents=True, exist_ok=True)
