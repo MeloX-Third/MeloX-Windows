@@ -11,7 +11,8 @@ import melox.platform.meloXDataDir
 class MeloXCustomBackgroundStore(private val directory: File = File(meloXDataDir(), "player-backgrounds")) {
     fun importImage(source: File): File {
         require(source.isFile && source.length() in 1..MaxImportBytes) { "请选择不超过 48 MB 的图片" }
-        directory.mkdirs()
+        require(!java.nio.file.Files.isSymbolicLink(directory.toPath())) { "背景图片目录无效" }
+        check(directory.isDirectory || directory.mkdirs()) { "无法创建背景图片目录" }
         val target = File(directory, "custom-${UUID.randomUUID()}.png")
         try {
             ImageIO.createImageInputStream(source).use { input ->
@@ -35,9 +36,11 @@ class MeloXCustomBackgroundStore(private val directory: File = File(meloXDataDir
     }
 
     fun ownedImage(path: String): File? = path.takeIf(String::isNotBlank)?.let(::File)?.takeIf { file ->
-        !java.nio.file.Files.isSymbolicLink(file.toPath()) && file.isFile &&
-            file.canonicalFile.parentFile == directory.canonicalFile && file.name.startsWith("custom-") && file.extension == "png"
+        !java.nio.file.Files.isSymbolicLink(directory.toPath()) && !java.nio.file.Files.isSymbolicLink(file.toPath()) && file.isFile &&
+            file.canonicalFile.parentFile == directory.canonicalFile && OwnedName.matches(file.name)
     }
+
+    fun discardOwned(path: String) { ownedImage(path)?.delete() }
 
     fun prune(keep: File?) {
         directory.listFiles().orEmpty().forEach { file ->
@@ -45,5 +48,8 @@ class MeloXCustomBackgroundStore(private val directory: File = File(meloXDataDir
         }
     }
 
-    companion object { const val MaxImportBytes = 48L * 1024 * 1024 }
+    companion object {
+        const val MaxImportBytes = 48L * 1024 * 1024
+        private val OwnedName = Regex("custom-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\\.png")
+    }
 }

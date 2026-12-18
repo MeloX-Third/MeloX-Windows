@@ -640,7 +640,7 @@ private fun AppearanceSettings() {
             listOf(MeloXPlayerBackgroundMode.FlowingLight to pinnedString("settings_bg_flowing_light"),
                 MeloXPlayerBackgroundMode.AppleLyrics to pinnedString("settings_bg_apple_lyrics"),
                 MeloXPlayerBackgroundMode.BlurredArtwork to pinnedString("settings_bg_blurred_artwork"),
-                MeloXPlayerBackgroundMode.CustomImage to "自定义图片")) {
+                MeloXPlayerBackgroundMode.CustomImage to melox.ui.desktop.desktopString("ui.player.customImage.option"))) {
             MeloXSettingsPreferences.setString("player_background_mode", it.name)
         }
         if (r.playerBackgroundMode == MeloXPlayerBackgroundMode.CustomImage) CustomBackgroundSettings()

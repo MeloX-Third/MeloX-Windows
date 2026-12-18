@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import melox.settings.*
+import melox.ui.desktop.desktopString
 import javax.swing.JFileChooser
 import javax.swing.SwingUtilities
 import javax.swing.filechooser.FileNameExtensionFilter
@@ -25,29 +26,34 @@ internal fun CustomBackgroundSettings() {
     val store = remember { MeloXCustomBackgroundStore() }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    Text("选择的图片会复制到 MeloX 私有目录，最长边限制为 1280 像素；原图保留。", Modifier.padding(vertical = 8.dp))
-    Text(if (MeloXSettingsRuntime.customBackgroundPath.isBlank()) "尚未选择图片，暂用歌曲封面" else "已保存自定义背景",
+    Text(desktopString("ui.player.customImage.description"), Modifier.padding(vertical = 8.dp))
+    Text(if (MeloXSettingsRuntime.customBackgroundPath.isBlank()) desktopString("ui.player.customImage.empty") else desktopString("ui.player.customImage.saved"),
         Modifier.testTag("custom-background-status"))
-    SettingsActionButton(if (busy) "正在导入…" else "选择背景图片", Modifier.testTag("custom-background-import"), enabled = !busy) {
+    SettingsActionButton(if (busy) desktopString("ui.player.customImage.busy") else desktopString("ui.player.customImage.pick"), Modifier.testTag("custom-background-import"), enabled = !busy) {
         busy = true; message = null
         scope.launch {
             try {
                 val selected = chooseBackgroundImage() ?: return@launch
                 val imported = withContext(Dispatchers.IO) { store.importImage(selected) }
-                ensureActive()
+                try { ensureActive() } catch (cancelled: CancellationException) {
+                    withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { store.discardOwned(imported.path) }
+                    throw cancelled
+                }
+                val previous = MeloXSettingsRuntime.customBackgroundPath
                 MeloXSettingsPreferences.setString("player_custom_background_path", imported.absolutePath)
-                withContext(Dispatchers.IO) { store.prune(imported) }
-                message = "背景图片已更新"
+                withContext(Dispatchers.IO) { store.discardOwned(previous) }
+                message = desktopString("ui.player.customImage.updated")
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (failure: Exception) { message = failure.message ?: "图片导入失败" }
+            catch (failure: Exception) { message = failure.message ?: desktopString("ui.player.customImage.error") }
             finally { busy = false }
         }
     }
     if (MeloXSettingsRuntime.customBackgroundPath.isNotBlank()) {
-        SettingsActionButton("移除自定义背景", Modifier.testTag("custom-background-clear"), enabled = !busy) {
+        SettingsActionButton(desktopString("ui.player.customImage.clear"), Modifier.testTag("custom-background-clear"), enabled = !busy) {
+            val previous = MeloXSettingsRuntime.customBackgroundPath
             MeloXSettingsPreferences.setString("player_custom_background_path", "")
             MeloXSettingsPreferences.setString("player_background_mode", MeloXPlayerBackgroundMode.BlurredArtwork.name)
-            scope.launch(Dispatchers.IO) { store.prune(null) }
+            scope.launch(Dispatchers.IO) { store.discardOwned(previous) }
         }
     }
     message?.let { Text(it, Modifier.testTag("custom-background-message")) }
@@ -60,9 +66,9 @@ private suspend fun chooseBackgroundImage(): java.io.File? = suspendCancellableC
         if (!continuation.isActive) return@invokeLater
         try {
             val picker = JFileChooser().apply {
-                dialogTitle = "选择播放器背景图片"
+                dialogTitle = desktopString("ui.player.customImage.title")
                 fileSelectionMode = JFileChooser.FILES_ONLY
-                fileFilter = FileNameExtensionFilter("图片", "png", "jpg", "jpeg", "bmp", "gif")
+                fileFilter = FileNameExtensionFilter(desktopString("ui.player.customImage.filter"), "png", "jpg", "jpeg", "bmp", "gif")
                 isMultiSelectionEnabled = false
             }
             chooser.set(picker)
