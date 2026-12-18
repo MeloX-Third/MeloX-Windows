@@ -469,12 +469,14 @@ fun SearchScreen(
                     query = picked; searchSuggestions = emptyList()
                     skipSearchDebounce = true; searchTrigger += 1
                 },
-                libraryScope = libraryScope && effectiveSource.builtIn == MusicSource.Netease,
-                libraryScopeAvailable = effectiveSource.builtIn == MusicSource.Netease,
+                searchCopy = melox.search.desktopSearchCopy(effectiveSource.builtIn?.storageValue, effectiveSource.displayName,
+                    unifiedEnabled && requestedSource == null && kind == MeloXSearchKind.Songs, libraryScope, { melox.ui.desktop.desktopString(it) }),
                 extensions = { melox.ui.desktop.DesktopPluginEntries(melox.plugin.PluginUiSlot.Search, query = query) },
                 sourcePicker = {
                     val choices = melox.music.provider.MusicProviderSelectionStore.visibleSources().map {
-                        melox.music.model.SourceId.fromBuiltIn(it) to it.displayName
+                        melox.music.model.SourceId.fromBuiltIn(it) to melox.search.desktopCatalogLabel(it.storageValue, it.displayName) { key ->
+                            melox.ui.desktop.desktopString(key)
+                        }
                     } + providerRegistry.enabledDynamicProviders().filter {
                         it is SearchCapability && it.supports(melox.music.provider.MusicCapability.Search)
                     }.map { it.sourceId to it.displayName }
@@ -490,7 +492,6 @@ fun SearchScreen(
                 onKind = { kind = it },
                 loading = loading,
                 error = error,
-                sourceLabel = if (unifiedEnabled && requestedSource == null && kind == MeloXSearchKind.Songs) "聚合搜索" else effectiveSource.displayName,
                 sourceFailures = unifiedFailures.map { "${it.sourceId.displayName}：${it.message}" },
                 searched = query.isNotBlank(),
                 songs = songs,
