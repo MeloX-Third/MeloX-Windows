@@ -187,7 +187,9 @@ private fun LibrarySourceContent(navState: MeloXNavState?, requestedPage: String
             val cachedSnapshot = cache.loadSnapshot(userId)
             runCatching {
                 withContext(Dispatchers.IO) {
-                    NeteaseLibraryClient(cookieProvider = { requestedCookie }).snapshot(userId)
+                    NeteaseLibraryClient(cookieProvider = {
+                        requestedCookie.takeIf { NeteaseSessionStore.revision.value == requestedRevision }.orEmpty()
+                    }).snapshot(userId)
                 }
             }
                 .onSuccess { fresh ->
@@ -196,7 +198,7 @@ private fun LibrarySourceContent(navState: MeloXNavState?, requestedPage: String
                     }
                     val trusted = reconcileLikedSongs(fresh, cachedSnapshot)
                     snapshot = trusted
-                    cache.saveSnapshot(userId, trusted)
+                    cache.saveRefreshedSnapshot(userId, trusted)
                 }
                 .onFailure {
                     if (it is kotlinx.coroutines.CancellationException) throw it
@@ -266,7 +268,11 @@ private fun LibrarySourceContent(navState: MeloXNavState?, requestedPage: String
         if (source == MusicSource.Netease) {
             val userId = session.profile?.userId ?: return@LaunchedEffect
             cache.loadSnapshot(userId)?.let { snapshot = it }
-            if (snapshot == null || NeteaseLibraryCache.beginLibraryColdStartRefresh(userId, cache.cacheDir)) {
+            val needsFavoriteOrder = snapshot?.let { cached ->
+                cached.favoriteOrderedIds == null && cached.likedPlaylistId != null
+            } ?: false
+            val coldRefresh = NeteaseLibraryCache.beginLibraryColdStartRefresh(userId, cache.cacheDir, needsFavoriteOrder)
+            if (snapshot == null || coldRefresh) {
                 refreshLibrary()
             }
         } else {
@@ -588,10 +594,14 @@ private fun LibrarySourceContent(navState: MeloXNavState?, requestedPage: String
 
 internal fun NeteaseLibrarySnapshot.withSongLiked(song: SearchSong, liked: Boolean): NeteaseLibrarySnapshot =
     copy(
-        likedSongs = if (liked) {
-            listOf(song) + likedSongs.filterNot { it.id == song.id }
-        } else {
-            likedSongs.filterNot { it.id == song.id }
+        likedSongs = when {
+            !liked -> likedSongs.filterNot { it.id == song.id }
+            favoriteOrderedIds == null -> listOf(song) + likedSongs.filterNot { it.id == song.id }
+            likedSongs.none { it.id == song.id } -> likedSongs + song
+            else -> likedSongs.map { if (it.id == song.id) song else it }
+        },
+        favoriteOrderedIds = favoriteOrderedIds?.let { ids ->
+            if (liked) (ids + song.id).distinct() else ids.filterNot { it == song.id }
         },
     )
 

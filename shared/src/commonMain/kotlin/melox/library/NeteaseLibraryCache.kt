@@ -21,6 +21,12 @@ class NeteaseLibraryCache(private val directory: File = File(meloXDataDir(), "ne
         writeJson(File(directory, "library_$userId.json")) { encodeSnapshot(snapshot) }
     }
 
+    /** A transient order-source failure must not replace a verified offline snapshot. */
+    suspend fun saveRefreshedSnapshot(userId: Long, snapshot: NeteaseLibrarySnapshot) {
+        if (snapshot.favoriteOrderedIds == null && loadSnapshot(userId)?.favoriteOrderedIds != null) return
+        saveSnapshot(userId, snapshot)
+    }
+
     suspend fun loadPlaylistDetail(playlistId: Long): NeteasePlaylistDetail? = readJson(
         file = File(directory, "playlist_$playlistId.json"),
         decode = ::decodePlaylistDetail,
@@ -118,8 +124,12 @@ class NeteaseLibraryCache(private val directory: File = File(meloXDataDir(), "ne
 
         /** Returns true only for the first automatic refresh in this app process. */
         @Synchronized
-        fun beginLibraryColdStartRefresh(userId: Long, directory: File = File(meloXDataDir(), "netease_library_cache")): Boolean =
-            boundedAdd(refreshedLibraries, userId) && isCacheStale(File(directory, "library_$userId.json"))
+        fun beginLibraryColdStartRefresh(
+            userId: Long,
+            directory: File = File(meloXDataDir(), "netease_library_cache"),
+            needsFavoriteOrder: Boolean = false,
+        ): Boolean = boundedAdd(refreshedLibraries, userId) &&
+            (needsFavoriteOrder || isCacheStale(File(directory, "library_$userId.json")))
 
         /** Each opened playlist is refreshed at most once in this app process. */
         @Synchronized
@@ -152,8 +162,22 @@ class NeteaseLibraryCache(private val directory: File = File(meloXDataDir(), "ne
     }
 }
 
-private fun encodeSnapshot(value: NeteaseLibrarySnapshot) = JSONObject().put("playlists", encodePlaylists(value.playlists)).put("likedSongs", encodeSongs(value.likedSongs)).put("recentSongs", encodeSongs(value.recentSongs)).put("likedPlaylistId", value.likedPlaylistId)
-private fun decodeSnapshot(value: JSONObject) = NeteaseLibrarySnapshot(decodePlaylists(value.optJSONArray("playlists") ?: JSONArray()), decodeSongs(value.optJSONArray("likedSongs") ?: JSONArray()), decodeSongs(value.optJSONArray("recentSongs") ?: JSONArray()), value.optLong("likedPlaylistId", -1L).takeIf { it > 0L })
+private fun encodeSnapshot(value: NeteaseLibrarySnapshot) = JSONObject()
+    .put("playlists", encodePlaylists(value.playlists))
+    .put("likedSongs", encodeSongs(value.likedSongs))
+    .put("recentSongs", encodeSongs(value.recentSongs))
+    .put("likedPlaylistId", value.likedPlaylistId)
+    .apply { value.favoriteOrderedIds?.let { put("favoriteOrderedIds", JSONArray(it)) } }
+
+private fun decodeSnapshot(value: JSONObject) = NeteaseLibrarySnapshot(
+    playlists = decodePlaylists(value.optJSONArray("playlists") ?: JSONArray()),
+    likedSongs = decodeSongs(value.optJSONArray("likedSongs") ?: JSONArray()),
+    recentSongs = decodeSongs(value.optJSONArray("recentSongs") ?: JSONArray()),
+    likedPlaylistId = value.optLong("likedPlaylistId", -1L).takeIf { it > 0L },
+    favoriteOrderedIds = value.optJSONArray("favoriteOrderedIds")?.let { array ->
+        mergeLikedSongIds(emptyList(), List(array.length()) { array.optLong(it) })
+    },
+)
 
 private fun encodePlaylistDetail(value: NeteasePlaylistDetail) = JSONObject()
     .put("summary", encodePlaylist(value.summary))

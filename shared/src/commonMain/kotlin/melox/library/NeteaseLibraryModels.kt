@@ -36,4 +36,5 @@ data class NeteaseLibrarySnapshot(
     val likedSongs: List<SearchSong>,
     val recentSongs: List<SearchSong>,
     val likedPlaylistId: Long? = null,
+    val favoriteOrderedIds: List<Long>? = null,
 )

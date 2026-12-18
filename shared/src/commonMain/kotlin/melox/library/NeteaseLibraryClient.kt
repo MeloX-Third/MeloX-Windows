@@ -35,39 +35,22 @@ class NeteaseLibraryClient(
     private val authenticatedWeapi = melox.network.NeteaseAuthenticatedWeapi(cookieProvider, httpClient)
 
     suspend fun snapshot(userId: Long): NeteaseLibrarySnapshot = withContext(Dispatchers.IO) {
-        ensureLoggedIn()
-        val allPlaylists = userPlaylistsBlocking(userId)
-        val likedPlaylist = allPlaylists.firstOrNull { it.specialType == 5 }
-        val likedPlaylistId = likedPlaylist?.id ?: allPlaylists.firstOrNull()?.id
-        val playlists = allPlaylists
-        var likedIds = likedSongIdsBlocking(userId)
-        var likedById = songDetailsPaged(likedIds).associateBy(SearchSong::id)
-        // like/get can lag behind the system playlist (a song added through
-        // "add to playlist" never shows in like/get); song/detail can also drop
-        // ids silently. Only re-read the playlist when the counts disagree, so a
-        // healthy account sends no extra request.
-        if (likedPlaylist != null && needsLikedPlaylistBackfill(
-                likedTrackCount = likedPlaylist.trackCount,
-                likeIds = likedIds,
-                resolvedDetails = likedById.size,
-            )) {
-            val base = runCatching { fetchPlaylistBase(likedPlaylist.id) }.getOrNull()
-            if (base != null) {
-                likedIds = mergeLikedSongIds(likedIds, base.desiredIds)
-                likedById = likedById + base.byId
-            }
-        }
-        val missingIds = likedIds.filterNot { it in likedById }
-        if (missingIds.isNotEmpty()) {
-            likedById = likedById + songDetailsPaged(missingIds, pageSize = 50).associateBy(SearchSong::id)
-        }
-        // A transient empty detail payload must never be cached as "no favorites".
-        if (likedIds.isNotEmpty() && likedById.isEmpty()) {
-            throw IOException("收藏歌曲详情暂时不可用，请稍后重试")
-        }
-        val liked = likedIds.mapNotNull(likedById::get)
-        val recent = recentSongsBlocking(100)
-        NeteaseLibrarySnapshot(playlists = playlists, likedSongs = liked, recentSongs = recent, likedPlaylistId = likedPlaylistId)
+        val guard = favoriteSessionGuard(cookieProvider)
+        val owner = currentCoroutineContext()[Job]
+        val playlists = userPlaylistsBlocking(userId, owner = owner)
+        guard()
+        val favorite = playlists.explicitFavoritePlaylist(userId)
+        val favorites = resolveFavorites(userId, owner, guard) { favorite }
+        val recent = recentSongsBlocking(100, owner)
+        guard()
+        NeteaseLibrarySnapshot(
+            playlists = playlists,
+            likedSongs = favorites.songs,
+            recentSongs = recent,
+            // Keep the legacy Heart Mode fallback, but do not trust an arbitrary first playlist for ordering.
+            likedPlaylistId = favorite?.id ?: playlists.firstOrNull()?.id,
+            favoriteOrderedIds = favorites.verifiedOrder,
+        )
     }
 
     suspend fun playlistDetail(playlistId: Long): NeteasePlaylistDetail =
@@ -85,10 +68,11 @@ class NeteaseLibraryClient(
         val summary: NeteasePlaylistSummary,
         val desiredIds: List<Long>,
         val byId: LinkedHashMap<Long, SearchSong>,
+        val hasTrackIds: Boolean,
     )
 
     /** Mirror of Android edc829e fetchPlaylistBase: one detail request, no extra pages. */
-    private fun fetchPlaylistBase(playlistId: Long): PlaylistDetailBase {
+    private fun fetchPlaylistBase(playlistId: Long, owner: Job? = null): PlaylistDetailBase {
         val authenticated = NeteaseSessionStore.containsMusicU(cookieProvider())
         val response = eapi(
             uri = "/api/v6/playlist/detail",
@@ -97,6 +81,7 @@ class NeteaseLibraryClient(
                 .put("n", 1_000)
                 .put("s", 8),
             authenticated = authenticated,
+            owner = owner,
         )
         val playlist = response.optJSONObject("playlist")
             ?: throw IOException("网易云没有返回歌单详情")
@@ -116,7 +101,7 @@ class NeteaseLibraryClient(
         for (index in 0 until initialTracks.length()) {
             parseSong(initialTracks.optJSONObject(index))?.let { byId[it.id] = it }
         }
-        return PlaylistDetailBase(summary, desiredIds, byId)
+        return PlaylistDetailBase(summary, desiredIds, byId, playlist.optJSONArray("trackIds") != null)
     }
 
     private fun assemblePlaylistDetail(base: PlaylistDetailBase, extra: List<SearchSong>): NeteasePlaylistDetail {
@@ -131,11 +116,40 @@ class NeteaseLibraryClient(
     }
 
     suspend fun likedSongs(userId: Long): List<SearchSong> = withContext(Dispatchers.IO) {
-        val ids = likedSongIdsBlocking(userId, currentCoroutineContext()[Job]).distinct()
-        val songs = songDetailsPaged(ids).associateBy(SearchSong::id)
-        if (ids.isNotEmpty() && songs.isEmpty()) throw IOException("收藏歌曲详情暂时不可用，请稍后重试")
-        ids.mapNotNull(songs::get)
+        val guard = favoriteSessionGuard(cookieProvider)
+        val owner = currentCoroutineContext()[Job]
+        resolveFavorites(userId, owner, guard) {
+            userPlaylistsBlocking(userId, owner = owner).explicitFavoritePlaylist(userId)
+        }.songs
     }
+
+    private fun resolveFavorites(
+        userId: Long,
+        owner: Job?,
+        guard: () -> Unit,
+        favorite: () -> NeteasePlaylistSummary?,
+    ): NeteaseFavorites = loadNeteaseFavorites(
+        owner = owner,
+        guardAccount = guard,
+        playlist = {
+            favorite()?.let { wanted ->
+                guard()
+                owner?.ensureActive()
+                val base = fetchPlaylistBase(wanted.id, owner)
+                requireUsableFavoriteTrackIds(wanted, base.summary, base.desiredIds, base.byId, base.hasTrackIds)
+            }
+        },
+        likes = {
+            readFavoriteLikePages { checkpoint ->
+                owner?.ensureActive()
+                guard()
+                val data = JSONObject().put("uid", userId)
+                checkpoint?.let { data.put("checkPoint", it) }
+                eapi("/api/song/like/get", data, authenticated = true, owner = owner)
+            }
+        },
+        songDetails = { songDetailsBlocking(it, owner) },
+    )
 
     /** Independent library sections: a history failure must not hide favorites. */
     suspend fun userPlaylists(userId: Long): List<NeteasePlaylistSummary> = withContext(Dispatchers.IO) {

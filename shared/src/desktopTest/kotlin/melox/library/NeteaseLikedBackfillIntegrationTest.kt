@@ -96,12 +96,12 @@ class NeteaseLikedBackfillIntegrationTest {
         assertEquals(1, paths.count { it == "/eapi/v6/playlist/detail" })
     }
 
-    @Test fun healthyAccountSendsNoBackfillRequest() {
+    @Test fun equalCountsStillRequestThePlaylistOwnOrder() {
         val (snapshot, paths) = snapshot(
             Fixture(likeIds = listOf(1, 2), trackCount = 2, detailIds = listOf(1, 2),
-                playlistTrackIds = listOf(1, 2), embeddedTrackIds = listOf(1, 2)),
+                playlistTrackIds = listOf(2, 1), embeddedTrackIds = listOf(1, 2)),
         )
-        assertEquals(listOf(1L, 2L), snapshot.likedSongs.map { it.id })
-        assertEquals(0, paths.count { it == "/eapi/v6/playlist/detail" })
+        assertEquals(listOf(2L, 1L), snapshot.likedSongs.map { it.id })
+        assertEquals(1, paths.count { it == "/eapi/v6/playlist/detail" })
     }
 }

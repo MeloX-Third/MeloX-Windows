@@ -137,7 +137,16 @@ internal fun MeloXDesktopLibrary(page: String?, onLogin: () -> Unit) {
                             val playlists = client.userPlaylists(user)
                             protectedPlaylistId = playlists.firstOrNull { it.specialType == 5 }?.id ?: playlists.firstOrNull()?.id
                             cards = playlists.map { value -> DesktopLibraryCard(value.id, value.name, value.creatorName, value.coverUrl, value) { playlist = value } }
-                        } else songs = client.likedSongs(user)
+                        } else {
+                            val favorites = NeteaseLibraryClient(cookieProvider = {
+                                cookie.takeIf { NeteaseSessionStore.revision.value == revision }.orEmpty()
+                            }).likedSongs(user)
+                            currentCoroutineContext().ensureActive()
+                            if (NeteaseSessionStore.revision.value != revision || NeteaseSessionStore.readCookie() != cookie) {
+                                throw CancellationException("Library account changed")
+                            }
+                            songs = favorites
+                        }
                     }
                 }
             }
