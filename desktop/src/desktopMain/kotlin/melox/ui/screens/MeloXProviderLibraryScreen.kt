@@ -210,7 +210,7 @@ private fun ProviderLibraryContent(source: SourceId, requestedPage: String?, onL
             } else items(entries, key = { it.key }) { entry ->
                 Row(Modifier.fillMaxWidth().height(66.dp).clickable { detail = entry }
                     .testTag("provider-library-card:$sourceTag:${entry.key}").padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    MeloXArtworkImage(entry.artwork, MaterialTheme.colorScheme.surfaceVariant, Modifier.size(44.dp).clip(
+                    MeloXBrowseArtworkImage(entry.artwork, MaterialTheme.colorScheme.surfaceVariant, Modifier.size(44.dp).clip(
                         if (section == "Artists") androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(6.dp)))
                     Column(Modifier.padding(start = 14.dp)) { Text(entry.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(entry.subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }

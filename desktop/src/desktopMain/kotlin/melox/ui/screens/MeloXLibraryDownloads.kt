@@ -313,7 +313,7 @@ internal fun MeloXLibraryDownloadsPage() {
                         },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        MeloXArtworkImage(
+                        MeloXBrowseArtworkImage(
                             url = item.track.artworkUrl,
                             fallbackColor = MeloXColors.Surface,
                             modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)),
@@ -371,7 +371,7 @@ internal fun MeloXLibraryDownloadsPage() {
             items(active) { item ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                     Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
-                        MeloXArtworkImage(
+                        MeloXBrowseArtworkImage(
                             url = item.song.artworkUrl,
                             fallbackColor = MeloXColors.Surface,
                             modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)),
@@ -416,7 +416,7 @@ internal fun MeloXLibraryDownloadsPage() {
                 }
                 items(paused) { item ->
                     Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
-                        MeloXArtworkImage(
+                        MeloXBrowseArtworkImage(
                             url = item.song.artworkUrl,
                             fallbackColor = MeloXColors.Surface,
                             modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)),
@@ -451,7 +451,7 @@ internal fun MeloXLibraryDownloadsPage() {
                 items(providerActive) { attempt ->
                     val progress = providerDownloads.progressFor(attempt.track.id)
                     Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
-                        MeloXArtworkImage(
+                        MeloXBrowseArtworkImage(
                             url = attempt.track.artworkUrl,
                             fallbackColor = MeloXColors.Surface,
                             modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)),
@@ -600,7 +600,7 @@ private fun MeloXLocalArtwork(path: String?, modifier: Modifier = Modifier) {
             return
         }
     }
-    MeloXArtworkImage(
+    MeloXBrowseArtworkImage(
         url = path,
         fallbackColor = MeloXColors.Surface,
         modifier = modifier,

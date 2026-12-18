@@ -30,23 +30,34 @@ fun MeloXArtworkImage(
     fallbackColor: Color,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    browseThumbnail: Boolean = false,
 ) {
-    var viewport by remember { mutableStateOf(IntSize.Zero) }
-    val sizedModifier = modifier.onSizeChanged { measured ->
-        val size = IntSize(melox.ui.artwork.artworkSizeBucket(measured.width), melox.ui.artwork.artworkSizeBucket(measured.height))
-        if (viewport != size) viewport = size
+    var measured by remember { mutableStateOf(IntSize.Zero) }
+    val viewport = remember(measured) {
+        if (measured.width <= 0 || measured.height <= 0) IntSize.Zero else IntSize(
+            melox.ui.artwork.artworkSizeBucket(measured.width),
+            melox.ui.artwork.artworkSizeBucket(measured.height),
+        )
     }
+    val sizedModifier = modifier.onSizeChanged { if (measured != it) measured = it }
     val revision by melox.provider.jellyfin.JellyfinSessionStore.revision.collectAsState()
     val session = remember(revision) { melox.provider.jellyfin.JellyfinSessionStore.read() }
     val pluginRevision = melox.ui.artwork.pluginArtworkRevision()
     val plugin = url?.let(melox.plugin.PluginArtworkAccess::isPluginArtwork) == true
-    val cacheKey = remember(url, session, viewport, pluginRevision) { url?.takeIf { it.isNotBlank() && viewport != IntSize.Zero }?.let {
-        melox.provider.jellyfin.JellyfinArtworkAccess.cacheKey(it, session) + "#crop=${viewport.width}x${viewport.height}" +
+    val variant = remember(browseThumbnail, url, measured, session) {
+        val original = url
+        if (browseThumbnail && !original.isNullOrBlank() && measured.width > 0 && measured.height > 0 &&
+            melox.provider.jellyfin.JellyfinArtworkAccess.requestHeaders(original, session).isEmpty())
+            melox.network.browseThumbnailUrl(original, maxOf(measured.width, measured.height))
+        else null
+    }
+    val cacheKey = remember(url, session, variant, viewport, pluginRevision) { url?.takeIf { it.isNotBlank() && viewport != IntSize.Zero }?.let {
+        melox.provider.jellyfin.JellyfinArtworkAccess.cacheKey(it, session) + "#crop=${viewport.width}x${viewport.height}" + (variant?.let { "#thumb=$it" } ?: "") +
             (if (plugin) "#plugin=$pluginRevision" else "")
     } }
     val requestedViewport = viewport
     val bitmap = rememberMeloXArtworkBitmap(cacheKey, cacheAllowed = !plugin) {
-        runCatching {
+        try {
             if (plugin) {
                 val access = checkNotNull(melox.plugin.PluginArtworkAccess.capture(checkNotNull(url)))
                 val bytes = checkNotNull(melox.ui.artwork.pluginArtworkBytes(url))
@@ -56,14 +67,19 @@ fun MeloXArtworkImage(
                     }
                 }
             } else {
-                val connection = melox.provider.jellyfin.JellyfinArtworkAccess.openConnection(checkNotNull(url), session).apply {
-                    connectTimeout = 10_000
-                    readTimeout = 10_000
+                melox.network.readBrowseArtwork(checkNotNull(url), variant) { candidate ->
+                    val connection = melox.provider.jellyfin.JellyfinArtworkAccess.openConnection(candidate, session).apply {
+                        connectTimeout = 10_000
+                        readTimeout = 10_000
+                    }
+                    connection.getInputStream().use { melox.ui.artwork.decodeMeloXArtwork(it.readBytes(), requestedViewport.width, requestedViewport.height) }
                 }
-                connection.getInputStream().use { melox.ui.artwork.decodeMeloXArtwork(it.readBytes(), requestedViewport.width, requestedViewport.height) }
             }
-        }.getOrNull().also {
-            if (it == null) logDebug("MeloXArtwork", "artwork load failed")
+        } catch (cancelled: java.util.concurrent.CancellationException) {
+            throw cancelled
+        } catch (failed: Exception) {
+            logDebug("MeloXArtwork", "artwork load failed")
+            null
         }
     }
 
@@ -89,3 +105,12 @@ fun MeloXArtworkImage(
         )
     }
 }
+
+/** Browse-surface image with Android-compatible CDN thumbnail requests; player artwork stays original. */
+@Composable
+fun MeloXBrowseArtworkImage(
+    url: String?,
+    fallbackColor: Color,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+) = MeloXArtworkImage(url, fallbackColor, modifier, contentDescription, browseThumbnail = true)
