@@ -10,6 +10,7 @@ import melox.music.model.MusicArtistRef
 import melox.music.model.MusicAlbumRef
 import melox.music.model.ProviderTrackMetadata
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.URI
@@ -118,6 +119,17 @@ class LocalProvider(
         }
         val result = all.drop((page.coerceAtLeast(1) - 1) * pageSize.coerceAtLeast(1)).take(pageSize.coerceAtLeast(1)).map(::musicTrack)
         MusicPage(result, page, pageSize, all.size.toLong())
+    }
+
+    /** Offline source selection only. Never use the aggregate or query another provider. */
+    suspend fun openCatalogSearch(query:String): LocalCatalogSearchSnapshot = withContext(Dispatchers.IO) {
+        val key=query.trim()
+        val owner=kotlinx.coroutines.currentCoroutineContext()
+        LocalCatalogSearchSnapshot(if(key.isEmpty()) emptyList() else repository.tracksForCatalogSearch()
+            .asSequence().filter { record ->
+                owner.ensureActive()
+                listOf(record.title,record.artist,record.album,record.displayName).any {it.contains(key,ignoreCase=true)}
+            }.map(::musicTrack).toList())
     }
 
     // Pinned LocalProvider exposes the same indexed songs to Library and unified aggregation.

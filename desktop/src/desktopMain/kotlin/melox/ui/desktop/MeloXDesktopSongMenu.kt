@@ -273,7 +273,7 @@ internal fun MeloXDesktopSongMenu(
                     liked = desired; onDismiss()
                 }
             }
-            DesktopSongMenuItem("ui.common.download", MeloXSymbol.Download, "download",
+            if(track?.id?.source != MusicSource.Local) DesktopSongMenuItem("ui.common.download", MeloXSymbol.Download, "download",
                 !busy && id != null && downloadProgress == null && pausedProgress == null,
                 label = downloadLabel, detail = downloadDetail) {
                 if (pausedProgress != null) downloadStore.resume(song.id)
