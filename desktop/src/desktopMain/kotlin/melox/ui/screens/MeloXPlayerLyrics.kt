@@ -578,7 +578,7 @@ private fun MeloXLyricSharePanel(track: MusicTrack, sourceColor: Color, snapshot
                 runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null) }
                     .onSuccess { status = "歌词文本已复制，可粘贴分享" }.onFailure { status = it.message ?: "复制失败" }
             }
-            ShareAction(if (generating) "生成中…" else "生成图片", selected.isNotEmpty() && !generating, Modifier.weight(1f)) {
+            ShareAction(if (generating) "生成中…" else "生成图片", selected.isNotEmpty() && !generating, Modifier.weight(1f).testTag("lyric-share-image")) {
                 val chosen = snapshot.selectedLines(selected)
                 generating = true
                 scope.launch {
@@ -689,7 +689,7 @@ internal suspend fun saveLyricShareImage(track: MusicTrack, lines: List<LyricLin
             layout.rows.forEach { row -> row.layout?.draw(graphics, 78f, row.baseline) }
         } finally { graphics.dispose() }
     }
-    check(javax.imageio.ImageIO.write(image, "png", destination)) { "PNG 编码失败" }
+    try { writeNewLyricSharePng(image, destination) } finally { image.flush(); cover?.flush() }
 }
 
 internal fun loadLyricShareArtwork(
