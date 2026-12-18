@@ -1,5 +1,6 @@
 package melox.ui.screens
 
+import melox.ui.desktop.DesktopPlaylistLocation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
@@ -87,6 +88,7 @@ fun PlaylistDetailScreen(
     val currentSongId by remember { derivedStateOf { PlaybackCommands.currentSongId() } }
     val queue by PlaybackCommands.queue.collectAsState()
     val playingId = queue.songs.getOrNull(queue.index)?.id ?: currentSongId
+    val activeTrack by melox.player.AudioPlayer.currentTrack.collectAsState()
     val playbackState by melox.playback.MeloXPlaybackOutput.state.collectAsState()
     val scope = rememberCoroutineScope()
     var filter by remember(playlist.id) { mutableStateOf("") }
@@ -225,6 +227,8 @@ fun PlaylistDetailScreen(
             onMenuAnchor = { menuAnchor = it },
             status = operation,
             tag = "desktop-playlist-detail",
+            playlistLocation = DesktopPlaylistLocation(playlist.providerPlaylist?.id?.toString() ?: "netease:${playlist.id}",
+                songs, activeTrack?.id, clearFilter = { filter = "" }),
             toolbarAccessory = {
                 melox.ui.desktop.DesktopPluginEntries(melox.plugin.PluginUiSlot.Playlist, resource = playlist.providerPlaylist?.id)
             },
