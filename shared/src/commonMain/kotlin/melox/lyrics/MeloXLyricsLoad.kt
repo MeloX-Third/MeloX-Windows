@@ -37,6 +37,7 @@ class MeloXLyricsLoad(
         val preference: MeloXLyricPreference,
         val registry: MusicProviderRegistry?,
         val bilibiliAlignment: Boolean,
+        val cacheRevision: Long,
         val lxIdentity: String,
         val providerGeneration: Long,
     )
@@ -46,11 +47,29 @@ class MeloXLyricsLoad(
     }
     private val inFlight = mutableMapOf<Key, Deferred<LyricsDocument>>()
 
+    private val pendingUpgrades = mutableSetOf<Deferred<LyricsDocument>>()
+    private val mutableRevision = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    val revision: kotlinx.coroutines.flow.StateFlow<Long> = mutableRevision
+
+    /** Clearing changes generation before cancellation; a non-cooperative source cannot restore old data. */
+    fun clearMemoryCache() {
+        val retired = synchronized(lock) {
+            mutableRevision.value += 1L
+            cache.clear()
+            (inFlight.values.toList() + pendingUpgrades).also { inFlight.clear(); pendingUpgrades.clear() }
+        }
+        retired.forEach { it.cancel() }
+    }
+
+    private fun requireCurrent(key: Key) {
+        if (key.cacheRevision != revision.value) throw CancellationException("Lyric cache was cleared")
+    }
+
     private fun key(track: MusicTrack, registry: MusicProviderRegistry?, preference: MeloXLyricPreference): Key {
         val automatic = MeloXSettingsRuntime.automaticLyricSelectionEnabled || track.id.sourceId.builtIn == MusicSource.Local
         return Key(track, automatic,
             if (automatic && MeloXSettingsRuntime.lyricStrongBindingEnabled) LyricBindingStore.read(track.id) else null,
-            preference, registry, MeloXSettingsRuntime.bilibiliLyricAudioAlignmentEnabled,
+            preference, registry, MeloXSettingsRuntime.bilibiliLyricAudioAlignmentEnabled, revision.value,
             if (ThirdPartyMusicSourceConsentStore.enabled()) LxUserSourceStore.list().joinToString("|") { it.id } else "",
             registry?.generation ?: melox.music.provider.MeloXMusicProviders.create().generation)
     }
@@ -60,17 +79,25 @@ class MeloXLyricsLoad(
         preference: MeloXLyricPreference = requestedLyricPreference()): Flow<LyricsDocument> = flow {
         val key = key(track, registry, preference)
         val initial = load(key)
+        requireCurrent(key)
         emit(initial)
         if (!isOnline()) return@flow
         if (key.binding != null && hasWordTiming(initial) || track.id.sourceId.builtIn == null || track.id.sourceId.builtIn == MusicSource.Bilibili || !key.automatic || initial.source == LyricSource.AmlL || initial.lines.isEmpty()) return@flow
-        val upgrade = workerScope.async { safe { sources.amll(track, registry, key.preference) } }
+        val upgrade = synchronized(lock) {
+            requireCurrent(key)
+            workerScope.async { safe { sources.amll(track, registry, key.preference) } }.also { pendingUpgrades.add(it) }
+        }
         try {
             val authored = withTimeoutOrNull(15_000L) { upgrade.await() } ?: return@flow
             if (authored.source != LyricSource.AmlL || !hasWordTiming(authored) || !isLyricUpgradeCompatible(initial, authored)) return@flow
             val processed = process(authored, key.preference)
-            if (track.id.sourceId.builtIn != MusicSource.Local) synchronized(lock) { cache[key] = processed }
+            synchronized(lock) {
+                requireCurrent(key)
+                if (track.id.sourceId.builtIn != MusicSource.Local) cache[key] = processed
+            }
             emit(processed)
         } finally {
+            synchronized(lock) { pendingUpgrades.remove(upgrade) }
             upgrade.cancel()
         }
     }
@@ -82,11 +109,15 @@ class MeloXLyricsLoad(
 
     private suspend fun load(key: Key): LyricsDocument {
         val pending = synchronized(lock) {
+            requireCurrent(key)
             if (key.track.id.sourceId.builtIn != MusicSource.Local) cache[key]?.let { return it }
             inFlight.getOrPut(key) {
                 workerScope.async {
                     val document = process(loadDocument(key), key.preference)
-                    if (key.track.id.sourceId.builtIn != MusicSource.Local && document.lines.isNotEmpty()) synchronized(lock) { cache[key] = document }
+                    synchronized(lock) {
+                        requireCurrent(key)
+                        if (key.track.id.sourceId.builtIn != MusicSource.Local && document.lines.isNotEmpty()) cache[key] = document
+                    }
                     document
                 }
             }
@@ -94,7 +125,7 @@ class MeloXLyricsLoad(
         pending.invokeOnCompletion {
             synchronized(lock) { if (inFlight[key] === pending) inFlight.remove(key) }
         }
-        return withTimeoutOrNull(45_000L) { pending.await() } ?: run {
+        return withTimeoutOrNull(45_000L) { pending.await().also { requireCurrent(key) } } ?: run {
             pending.cancel()
             throw IOException("歌词加载超时")
         }
