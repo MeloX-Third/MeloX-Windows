@@ -288,6 +288,7 @@ object AudioPlayer {
             // Bound the already-processed block as well as the output queue so
             // volume changes take effect promptly on the software-gain path.
             val buffer = ByteArray(PCM_SAMPLE_RATE * PCM_BYTES_PER_FRAME / 20)
+            val outputQueue = MeloXPcmQueueBudget()
             val equalizer = melox.playback.MeloXEqualizerController()
             val rateProcessor = MeloXPcmRate()
             var started = false
@@ -367,6 +368,7 @@ object AudioPlayer {
                     val outputCount = if (output === buffer) read else output.size
                     equalizer.process(output, outputCount, volumeLinear)
                     val written = writePcmBlock(line, output, outputCount,
+                        queueBudget = outputQueue,
                         isCurrent = { session.get() === request && seekRevision.get() == launchedRevision },
                         isPaused = paused::get, pauseVersion = pauseVersion::get,
                         startIfPlaying = { synchronized(playbackLock) {

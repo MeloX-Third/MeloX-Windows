@@ -12,7 +12,7 @@ internal object MeloXPcmOutput {
     val format = AudioFormat(44100f, 16, 2, true, false)
     // Software gain is applied before PCM is queued. A one-second device buffer
     // makes a slider change audible only after the old samples have drained.
-    private const val BufferBytes = 44100 * 4 / 10
+    internal const val BufferBytes = 44100 * 4 / 10
 
     fun open(): SourceDataLine {
         val candidates = sequence {
