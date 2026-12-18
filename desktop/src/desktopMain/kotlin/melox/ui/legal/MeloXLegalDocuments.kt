@@ -43,6 +43,11 @@ private object PinnedSettingsStrings {
             .reader(Charsets.UTF_8).use(::load)
         checkNotNull(PinnedSettingsStrings::class.java.classLoader.getResourceAsStream("parity/pinned-v065-split-layout.properties"))
             .reader(Charsets.UTF_8).use(::load)
+        loadOverlay("android-settings-port.properties")
+    }
+    private fun Properties.loadOverlay(file: String) {
+        PinnedSettingsStrings::class.java.classLoader.getResourceAsStream("desktop-overlay/$file")
+            ?.reader(Charsets.UTF_8)?.use(::load)
     }
     private val localized = java.util.concurrent.ConcurrentHashMap<String, Properties>()
     fun forLocale(locale: Locale): Properties {
@@ -57,6 +62,7 @@ private object PinnedSettingsStrings {
                 val resource = if (suffix == "tr") "parity/android-current-tr.properties" else "parity/pinned-settings-pages-$suffix.properties"
                 checkNotNull(PinnedSettingsStrings::class.java.classLoader.getResourceAsStream(resource))
                     .reader(Charsets.UTF_8).use(::load)
+                loadOverlay("android-settings-port-$suffix.properties")
             }
         }
     }
