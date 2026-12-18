@@ -74,6 +74,8 @@ internal fun MeloXDesktopSongMenu(
     fromPlayer: Boolean = false,
     onSelectQuality: (() -> Unit)? = null,
     onSelectOutput: (() -> Unit)? = null,
+    localMoves: List<DesktopLocalPlaylistMove> = emptyList(),
+    onLocalMove: (suspend (DesktopLocalPlaylistMove) -> Unit)? = null,
 ) = key(song) {
     val scope = rememberCoroutineScope()
     val cookie = remember { { NeteaseSessionStore.readCookie() } }
@@ -261,6 +263,18 @@ internal fun MeloXDesktopSongMenu(
                 }
                 nextMemberId?.let { anchorId ->
                     DesktopSongMenuItem(null, null, "move-down", !busy, label = "下移") { move(anchorId, false) }
+                }
+            }
+            if (onLocalMove != null && track?.id?.source == MusicSource.Local) {
+                localMoves.forEach { move ->
+                    DesktopSongMenuItem(null, null, if (move.upward) "local-move-up" else "local-move-down",
+                        !busy, label = move.label(melox.settings.MeloXAppLanguage.locale)) {
+                        operation {
+                            onLocalMove(move)
+                            onSourcePlaylistChanged?.invoke()
+                            onDismiss()
+                        }
+                    }
                 }
             }
             DesktopMenuDivider()

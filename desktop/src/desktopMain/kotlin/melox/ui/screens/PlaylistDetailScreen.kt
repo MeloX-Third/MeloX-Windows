@@ -1,6 +1,9 @@
 package melox.ui.screens
 
 import melox.ui.desktop.DesktopPlaylistLocation
+import melox.ui.desktop.DesktopLocalPlaylistMove
+import melox.ui.desktop.desktopLocalPlaylistMoves
+import melox.provider.local.LocalProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
@@ -261,6 +264,13 @@ fun PlaylistDetailScreen(
             onConfirm = { mutate({ deleter.deletePlaylist(writable) }) { deleting = false; onBack() } },
         )
         actionSong?.let { song ->
+            val localPlaylist = shown.providerPlaylist?.takeIf { it.id.source == melox.music.model.MusicSource.Local }
+            val moves = if (!loading && error == null) desktopLocalPlaylistMoves(localPlaylist, songs, song, filter) else emptyList()
+            val handleLocalMove: (suspend (DesktopLocalPlaylistMove) -> Unit)? =
+                if (moves.isEmpty() || localPlaylist == null) null else { move ->
+                    val moved = LocalProvider().moveAdjacentPlaylistTrack(localPlaylist, move.itemKey, move.neighborKey, move.upward)
+                    check(moved) { DesktopLocalPlaylistMove.failure(melox.settings.MeloXAppLanguage.locale) }
+                }
             val memberIndex = song.playlistMemberId?.let { member -> songs.indexOfFirst { it.playlistMemberId == member } } ?: -1
             MeloXDesktopSongMenu(song, { actionSong = null }, anchor = menuAnchor,
                 sourcePlaylist = if (playlist.providerPlaylist == null) melox.download.MeloXDownloadPlaylistRef(shown.id, shown.name, shown.coverUrl) else null,
@@ -268,7 +278,10 @@ fun PlaylistDetailScreen(
                 sourceProviderPlaylist = shown.providerPlaylist,
                 onSourcePlaylistChanged = { refreshRevision++ },
                 previousMemberId = songs.getOrNull(memberIndex - 1)?.playlistMemberId,
-                nextMemberId = if (memberIndex >= 0) songs.getOrNull(memberIndex + 1)?.playlistMemberId else null)
+                nextMemberId = if (memberIndex >= 0) songs.getOrNull(memberIndex + 1)?.playlistMemberId else null,
+                localMoves = moves,
+                onLocalMove = handleLocalMove,
+            )
         }
         return
     }
