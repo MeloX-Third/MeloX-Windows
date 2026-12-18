@@ -81,6 +81,7 @@ class MeloXLyricsLoad(
         val initial = load(key)
         requireCurrent(key)
         emit(initial)
+        if(track.id.sourceId.builtIn==MusicSource.Local && initial.source==LyricSource.Local) return@flow
         if (!isOnline()) return@flow
         if (key.binding != null && hasWordTiming(initial) || track.id.sourceId.builtIn == null || track.id.sourceId.builtIn == MusicSource.Bilibili || !key.automatic || initial.source == LyricSource.AmlL || initial.lines.isEmpty()) return@flow
         val upgrade = synchronized(lock) {
@@ -133,6 +134,11 @@ class MeloXLyricsLoad(
 
     private suspend fun loadDocument(key: Key): LyricsDocument {
         val (track, automatic, binding, preference, registry) = key
+        if(track.id.sourceId.builtIn==MusicSource.Local) {
+            val local=if(registry==null) melox.provider.local.LocalProvider()
+                else registry[MusicSource.Local] as? melox.provider.local.LocalProvider
+            local?.localSidecar(track)?.let { return it }
+        }
         downloadedLyrics(track)?.takeIf { it.lines.isNotEmpty() }?.let { return it }
         if (!automatic) return safe { sources.provider(track, registry, preference) }
         if (track.id.sourceId.builtIn == MusicSource.Bilibili) {
