@@ -1,5 +1,6 @@
 package melox.ui.screens
 
+import melox.network.openCountedArtwork
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.spring
@@ -669,7 +670,7 @@ internal fun loadLyricShareArtwork(
         connectTimeout = 10_000
         readTimeout = 10_000
     }
-    return connection.getInputStream().use(javax.imageio.ImageIO::read)
+    return connection.openCountedArtwork().use(javax.imageio.ImageIO::read)
 }
 
 private fun drawShareCover(graphics: java.awt.Graphics2D, cover: java.awt.image.BufferedImage,
