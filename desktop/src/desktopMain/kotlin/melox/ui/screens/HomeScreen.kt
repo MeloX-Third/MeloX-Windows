@@ -134,6 +134,12 @@ private fun NeteaseHome(
     var dailySongs by remember { mutableStateOf<List<melox.model.SearchSong>>(emptyList()) }
     var desktopActionKey by remember { mutableStateOf("daily_songs") }
     var dailyHistoryOpen by remember { mutableStateOf(false) }
+    suspend fun openDailyRecommendations() {
+        error = melox.ui.desktop.openDesktopDailyRecommendations { songs ->
+            desktopActionKey = "daily_songs"
+            dailySongs = songs
+        }
+    }
     var recentSongs by remember { mutableStateOf<List<melox.model.SearchSong>>(emptyList()) }
     var homePodcast by remember { mutableStateOf<melox.network.MeloXPodcast?>(null) }
     var homeEpisode by remember { mutableStateOf<Long?>(null) }
@@ -237,6 +243,7 @@ private fun NeteaseHome(
                 try {
                     error = null
                     when (title) {
+                        "每日推荐" -> openDailyRecommendations()
                         "热歌榜" -> {
                             val chart = content?.chartPlaylists?.firstOrNull { it.name.contains("热歌榜") || it.id == 3_778_678L }
                                 ?: withContext(Dispatchers.IO) { client.playlistDetail(3_778_678L).summary }
@@ -252,18 +259,9 @@ private fun NeteaseHome(
                             onOpenPlaylist(radar)
                         }
                         else -> {
-                            val archiveCookie = melox.account.NeteaseSessionStore.readCookie()
-                            val songs = withContext(Dispatchers.IO) {
-                                if (title == "每日推荐") melox.library.NeteaseLibraryClient(cookieProvider = { archiveCookie }).dailyRecommendedSongs()
-                                else action.run(client, session)
-                            }
-                            if (archiveCookie != melox.account.NeteaseSessionStore.readCookie()) return@launch
-                            if (title == "每日推荐" && archiveCookie == melox.account.NeteaseSessionStore.readCookie()) {
-                                val saved = melox.dailyhistory.DailyHistoryStore.instance.archive(
-                                    melox.dailyhistory.DailyHistoryStore.accountKey(archiveCookie),
-                                    java.time.LocalDate.now().toString(), songs)
-                                if (songs.isNotEmpty() && !saved) error = "每日推荐已加载，但历史记录保存失败"
-                            }
+                            val actionCookie = melox.account.NeteaseSessionStore.readCookie()
+                            val songs = withContext(Dispatchers.IO) { action.run(client, session) }
+                            if (actionCookie != melox.account.NeteaseSessionStore.readCookie()) return@launch
                             if (title == "心动模式") songs.firstOrNull()?.let {
                                 melox.playback.PlaybackCommands.playQueue(songs, it.id, heartMode = true)
                             } ?: run { error = "没有可播放的推荐歌曲" }
@@ -370,14 +368,25 @@ private fun NeteaseHome(
             }
         } else if (block.section == "QuickActions") {
             item {
+                androidx.compose.material3.TextButton(
+                    onClick = { dailyHistoryOpen = true },
+                    modifier = Modifier.padding(horizontal = 20.dp).testTag("home-daily-history"),
+                ) { Text(melox.ui.desktop.desktopPlatformString("daily-history")) }
                 HomeQuickActionsRow(activeAction, neteaseActions()) { action ->
                     if (action.tool != null) { onOpenTool(action.tool); return@HomeQuickActionsRow }
                     activeAction = action.title
                     error = null
                     scope.launch {
+                        if (action.title == "每日推荐") {
+                            try { openDailyRecommendations() }
+                            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                            catch (failure: Exception) { error = failure.message ?: "每日推荐加载失败" }
+                            finally { activeAction = null }
+                            return@launch
+                        }
                         runCatching { withContext(Dispatchers.IO) { action.run(client, session) } }
                             .onSuccess { songs ->
-                                if (action.title in setOf("每日推荐", "热歌榜", "私人雷达") && songs.isNotEmpty()) {
+                                if (action.title in setOf("热歌榜", "私人雷达") && songs.isNotEmpty()) {
                                     desktopActionKey = action.title
                                     dailySongs = songs
                                 }
@@ -414,6 +423,9 @@ private fun NeteaseHome(
         if (content != null && blocks.none { it.section != "QuickActions" } && homePodcasts.isEmpty() && error == null) {
             item { Text("网易云音乐当前没有返回可展示内容", Modifier.padding(horizontal = 20.dp), color = MeloXColors.pageOnBackground().copy(alpha = .5f)) }
         }
+    }
+    melox.ui.navigation.MeloXDetailOverlay(dailyHistoryOpen.takeIf { it }, { dailyHistoryOpen = false }) {
+        melox.ui.desktop.MeloXDesktopDailyHistory { dailyHistoryOpen = false }
     }
     melox.ui.navigation.MeloXDetailOverlay(dailySongs.takeIf { it.isNotEmpty() }, { dailySongs = emptyList() }) { songs ->
         MeloXProviderSongListDetail(songs, desktopActionKey) { dailySongs = emptyList() }

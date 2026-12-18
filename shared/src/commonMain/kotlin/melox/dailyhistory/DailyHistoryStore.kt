@@ -2,6 +2,7 @@ package melox.dailyhistory
 
 import java.io.File
 import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
@@ -32,6 +33,8 @@ class DailyHistoryStore(private val directory: File = File(meloXDataDir(), "melo
         fun accountKey(cookie: String): String = MessageDigest.getInstance("SHA-256")
             .digest(cookie.ifBlank { "anonymous" }.toByteArray(Charsets.UTF_8))
             .take(8).joinToString("") { "%02x".format(it.toInt() and 255) }
+
+        const val RETAINED_DAYS = 30
 
         fun validDate(key: String): Boolean = runCatching {
             LocalDate.parse(key).toString() == key && Regex("\\d{4}-\\d{2}-\\d{2}").matches(key)
@@ -64,7 +67,7 @@ class DailyHistoryStore(private val directory: File = File(meloXDataDir(), "melo
                     }).toString()
                     val destination = File(dir, "$date.json")
                     writeAtomic(destination, encoded)
-                    dates(dir).drop(30).forEach { Files.deleteIfExists(File(dir, "$it.json").toPath()) }
+                    dates(dir).drop(RETAINED_DAYS).forEach { Files.deleteIfExists(File(dir, "$it.json").toPath()) }
                 }.isSuccess
             }
         }
@@ -77,7 +80,12 @@ class DailyHistoryStore(private val directory: File = File(meloXDataDir(), "melo
      */
     private fun writeAtomic(destination: File, encoded: String,
         replace: (File) -> Unit = { source ->
-            Files.move(source.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            try {
+                Files.move(source.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(source.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
         }) {
         val previous = if (destination.isFile) java.nio.file.Files.readAllBytes(destination.toPath()) else null
         val temporary = Files.createTempFile(destination.parentFile.toPath(), "${destination.name}-", ".tmp").toFile()

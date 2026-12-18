@@ -111,11 +111,11 @@ private enum class SettingsRoute(val resourceKey: String, val symbol: String) {
     ;
     val title: String get() = if (this == PlaylistMigration) "歌单迁移" else if (this == DailyHistory) melox.ui.desktop.desktopPlatformString("daily-history") else if (this == KugouLiteVip) "签到领会员" else pinnedString("settings_route_$resourceKey")
     val subtitle: String get() = if (this == PlaylistMigration) "预览并复制歌单到本地曲库" else if (this == DailyHistory) melox.ui.desktop.desktopPlatformString("daily-history-description") else if (this == KugouLiteVip) "酷狗概念版每日签到与会员领取" else pinnedString(if (this == Privacy) "settings_privacy_personalization" else "settings_sub_$resourceKey")
-    val keywords: String get() = if (this == PlaylistMigration) "歌单 迁移 导入 音源 playlist transfer" else if (this == DailyHistory) title else if (this == KugouLiteVip) "酷狗 概念版 签到 领取 会员 VIP 畅听" else pinnedString(if (this == Privacy) "settings_privacy_algorithm" else "settings_kw_$resourceKey")
+    val keywords: String get() = if (this == PlaylistMigration) "歌单 迁移 导入 音源 playlist transfer" else if (this == DailyHistory) "$title history daily archive 日推" else if (this == KugouLiteVip) "酷狗 概念版 签到 领取 会员 VIP 畅听" else pinnedString(if (this == Privacy) "settings_privacy_algorithm" else "settings_kw_$resourceKey")
 }
 
 private val SettingsSections = listOf(
-    "settings_section_app" to listOf(SettingsRoute.General, SettingsRoute.Appearance, SettingsRoute.Content, SettingsRoute.Playback, SettingsRoute.Lyrics, SettingsRoute.Storage, SettingsRoute.PlaylistMigration),
+    "settings_section_app" to listOf(SettingsRoute.General, SettingsRoute.Appearance, SettingsRoute.Content, SettingsRoute.DailyHistory, SettingsRoute.Playback, SettingsRoute.Lyrics, SettingsRoute.Storage, SettingsRoute.PlaylistMigration),
     "settings_section_more" to listOf(SettingsRoute.Features, SettingsRoute.Recognition, SettingsRoute.Messages, SettingsRoute.ListenTogether, SettingsRoute.KugouLiteVip,
         SettingsRoute.TabLayout, SettingsRoute.SystemPlayback, SettingsRoute.SkylineLyrics, SettingsRoute.FloatingLyrics),
     "settings_section_about" to listOf(SettingsRoute.RemoteConfig, SettingsRoute.About, SettingsRoute.Legal, SettingsRoute.Privacy, SettingsRoute.Developer, SettingsRoute.Experimental),
@@ -481,6 +481,10 @@ private fun SettingsDetail(
     onOpenServices: () -> Unit,
     onBack: () -> Unit,
 ) {
+    if (route == SettingsRoute.DailyHistory) {
+        melox.ui.desktop.MeloXDesktopDailyHistory(onBack)
+        return
+    }
     melox.ui.glass.MeloXPinnedListPage(route.title, onNavigateBack = onBack,
         bottomPadding = MeloXBottomContentClearanceDp,
         modifier = Modifier.testTag("settings-${route.name.lowercase()}")) {

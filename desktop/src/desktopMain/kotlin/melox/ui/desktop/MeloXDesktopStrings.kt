@@ -38,6 +38,11 @@ internal fun desktopQualityTitle(quality: melox.audio.MusicQuality): String = de
 internal fun desktopPlatformString(key: String): String {
     val chinese = melox.settings.MeloXAppLanguage.locale.language == "zh"
     return when (key) {
+        "daily-history-retention" -> if (chinese) "仅保存在本机，最多保留 30 个有记录的日期。" else "Stored only on this device, for up to 30 days with saved entries."
+        "daily-history-sign-in" -> if (chinese) "查看新的每日推荐需要先登录网易云音乐。" else "Sign in to NetEase to open new daily recommendations."
+        "daily-history-account-changed" -> if (chinese) "账号已切换，请重新打开每日推荐。" else "The account changed. Open daily recommendations again."
+        "daily-history-no-recommendations" -> if (chinese) "没有可播放的推荐歌曲。" else "No playable recommendations."
+        "daily-history-save-failed" -> if (chinese) "每日推荐已打开，但未能保存到本机历史。" else "The recommendations opened but could not be saved locally."
         "daily-history" -> if (chinese) "每日推荐历史" else "Daily recommendation history"
         "daily-history-today" -> if (chinese) "今天" else "Today"
         "daily-history-empty-month" -> if (chinese) "本月暂无推荐历史" else "No recommendation history this month"
@@ -50,7 +55,7 @@ internal fun desktopPlatformString(key: String): String {
         "download-resume" -> if (chinese) "继续下载" else "Resume"
         "audio-output" -> if (chinese) "音频输出" else "Audio Output"
         "daily-history-open-playlist" -> if (chinese) "打开为歌单" else "Open as playlist"
-        "daily-history-empty" -> if (chinese) "暂无历史记录。打开每日推荐后会自动保存最近 30 天的记录。" else "No history yet. Opening daily recommendations saves up to 30 daily records."
+        "daily-history-empty" -> if (chinese) "暂无历史记录。打开每日推荐后会自动保存在本机。" else "No history yet. Opening daily recommendations saves up to 30 daily records."
         "daily-history-unreadable" -> if (chinese) "无法读取这一天的记录" else "Unable to read this day's record"
         // Pinned Android strings home_for_you_melox / home_local_algorithm.
         "home-for-you-melox" -> if (chinese) "MeloX \u4E3A\u4F60\u63A8\u8350" else "MeloX for you"
