@@ -79,16 +79,20 @@ internal fun DesktopLibrarySongs(titleKey: String, songs: List<SearchSong>, load
 }
 
 @Composable
-internal fun MeloXDesktopDownloads() {
+internal fun MeloXDesktopDownloads(providerOverride: MeloXProviderDownloadStore? = null) {
     val store = remember { MeloXDownloadStore.instance() }
-    val providers = remember { MeloXProviderDownloadStore.get() }
+    val providers = providerOverride ?: remember { MeloXProviderDownloadStore.get() }
     val songs = store.downloadedSongs + providers.downloads.map { MeloXLegacyUiBridge.track(it.track) }
     var exportMessage by remember { mutableStateOf<String?>(null) }
-    val exportSongs = melox.ui.screens.rememberDownloadExporter { exportMessage = it }
+    val exportSongs = melox.ui.screens.rememberDownloadExporter(providers) { exportMessage = it }
     var deleting by remember { mutableStateOf<SearchSong?>(null) }
     DesktopLibrarySongs("ui.navigation.downloads", songs, tag = "desktop-downloads", headerActions = {
         DesktopDialogButton("ui.common.play_all", songs.isNotEmpty(), "desktop-downloads-play") { songs.firstOrNull()?.let { PlaybackCommands.playQueue(songs, it.id) } }
     }, preamble = {
+        providers.manualFolderOutcome?.let { outcome -> item("provider-manual-folder-feedback") {
+            melox.ui.screens.ProviderManualFolderFeedback(outcome)
+        } }
+
         providers.taskRecoveryError?.let { message -> item("provider-recovery-error") {
             Text(message, color = MaterialTheme.colorScheme.error)
         } }

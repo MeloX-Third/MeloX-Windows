@@ -926,7 +926,7 @@ private fun ProviderSearchSongResults(
         items(values, key = { "${it.id.sourceId.value}:${it.id.value}" }) { track ->
             SearchSwipeSongRow(MeloXLegacyUiBridge.track(track), onPlay = { onPlay(track) }, onMore = null,
                 endAction = if (melox.download.MeloXProviderDownloadStore.canDownload(providers, track.id.sourceId)) {
-                    MeloXSwipeAction(pinnedString("search_download_local"), MeloXSymbol.Download, Color(0xFF0EA5E9)) { downloads.start(track) }
+                    MeloXSwipeAction(pinnedString("search_download_local"), MeloXSymbol.Download, Color(0xFF0EA5E9)) { downloads.startManual(track) }
                 } else null,
                 sourceLabel = track.id.sourceId.displayName.takeIf { showSource },
                 modifier = Modifier.testTag("search-track-${track.id.sourceId.value}-${track.id.value}"))

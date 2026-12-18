@@ -68,6 +68,7 @@ class MeloXProviderDownloadStore internal constructor(
     private val directory: File = File(meloXDataDir(), "melox_provider_downloads"),
     private val lyricsLoader: suspend (MusicTrack, MusicProviderRegistry) -> LyricsDocument =
         { track, registry -> MeloXLyricsLoad.shared.load(track, registry) },
+    private val folders: DesktopManualDownloadFolder = DesktopManualDownloadFolder(),
     private val registryFactory: () -> melox.music.provider.MusicProviderRegistry = MeloXMusicProviders::create,
 ) {
     init { directory.mkdirs() }
@@ -83,6 +84,9 @@ class MeloXProviderDownloadStore internal constructor(
     private val transferSession = java.util.UUID.randomUUID().toString()
     private val downloadSlots = kotlinx.coroutines.sync.Semaphore(2)
 
+    private val retryDestinations=ConcurrentHashMap<String,DesktopManualDownloadFolder.Selection>()
+    var manualFolderOutcome by androidx.compose.runtime.mutableStateOf<ProviderManualFolderOutcome?>(null)
+        private set
     val downloads = mutableStateListOf<MeloXProviderDownloadedSong>()
     val activeDownloads = mutableStateMapOf<String, Boolean>()
     val activeProgress = mutableStateMapOf<String, MeloXProviderActiveDownload>()
@@ -144,13 +148,14 @@ class MeloXProviderDownloadStore internal constructor(
 
     fun retry(id: MusicResourceId) {
         val attempt = attempts[key(id)] ?: return
-        start(attempt.track, attempt.quality)
+        startOwned(attempt.track,attempt.quality,retryDestinations[key(id)])
     }
 
     fun dismiss(id: MusicResourceId) {
         val identity = key(id)
         if (jobs.containsKey(identity)) return
         val attempt = attempts[identity] ?: return
+        retryDestinations.remove(identity)
         lateinit var cleanup: Job
         cleanup = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
             try {
@@ -174,6 +179,7 @@ class MeloXProviderDownloadStore internal constructor(
     fun remove(id: MusicResourceId) {
         val idKey = key(id)
         if (!removing.add(idKey)) return
+        retryDestinations.remove(idKey)
         removedIdentities.add(idKey)
         val owner = jobs[idKey]
         owner?.cancel()
@@ -211,9 +217,21 @@ class MeloXProviderDownloadStore internal constructor(
 
     private fun lyricsFile(id: MusicResourceId) = File(directory, "${digest(key(id))}.lyrics.json")
 
-    fun start(track: MusicTrack, quality: AudioQualityTier = AudioQualityTier.Standard) {
+    fun start(track: MusicTrack, quality: AudioQualityTier = AudioQualityTier.Standard) =
+        startOwned(track,quality,null) // Private, including non-interactive callers.
+
+    fun startManual(track: MusicTrack, quality: AudioQualityTier = AudioQualityTier.Standard) {
+        val selected=try { folders.selected() } catch(_:Exception) {
+            manualFolderOutcome=ProviderManualFolderOutcome(track.title,ProviderManualFolderOutcome.Status.Unavailable)
+            return startOwned(track,quality,null)
+        }
+        startOwned(track,quality,selected)
+    }
+
+    private fun startOwned(track: MusicTrack, quality: AudioQualityTier, selected:DesktopManualDownloadFolder.Selection?) {
         val idKey = key(track.id)
         if (isDownloaded(track.id) || jobs.containsKey(idKey) || idKey in removing) return
+        if(selected!=null) retryDestinations[idKey]=selected else retryDestinations.remove(idKey)
         downloadErrors.remove(idKey)
         activeDownloads[idKey] = true
         activeProgress[idKey] = MeloXProviderActiveDownload(track, quality)
@@ -341,8 +359,16 @@ class MeloXProviderDownloadStore internal constructor(
                     committed = true
                 }
                 taskStore.remove(track.id, attempt.revision)
-                withContext(Dispatchers.Main) { attempts.remove(idKey); downloadErrors.remove(idKey) }
+                val owner=currentCoroutineContext()
+                val result=publishManualProviderFile(folders,selected,track,
+                    authorized=provider is DownloadCapability && plugin==null && track.id.sourceId.builtIn!=MusicSource.AppleMusic,
+                    audio=target){ owner.ensureActive(); check(current()) { "SOURCE_UNAVAILABLE" } }
+                withContext(Dispatchers.Main) {
+                    attempts.remove(idKey); downloadErrors.remove(idKey);retryDestinations.remove(idKey)
+                    if(result!=null) manualFolderOutcome=result
+                }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                retryDestinations.remove(idKey)
                 withContext(NonCancellable) {
                     runCatching { taskStore.remove(track.id, attempt.revision) }.onFailure {
                         withContext(Dispatchers.Main) { downloadErrors[idKey] = melox.plugin.PluginErrors.message("PERSISTENCE_FAILED") }
@@ -594,7 +620,7 @@ class MeloXProviderDownloadStore internal constructor(
     }
 
     private fun extensionFor(format: String?): String = when (format?.lowercase()) {
-        "mp3" -> "mp3"
+        "mp3", "wav", "flac" -> format.lowercase()
         "m4a", "mp4" -> "m4a"
         "opus", "ogg" -> "ogg"
         else -> "audio"
