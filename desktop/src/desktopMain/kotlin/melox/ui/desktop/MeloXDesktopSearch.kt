@@ -78,7 +78,8 @@ internal fun MeloXDesktopSearchScaffold(
                 Spacer(Modifier.weight(1f))
                 DesktopSearchField(query, onQuery, onSubmit, suggestions, onSuggestion, desktopString(searchCopy.promptKey))
                 Spacer(Modifier.weight(1f))
-                DesktopSearchScope(searchCopy, onScope)
+                // A sole catalog scope is not a choice. The active-source picker below already names it.
+                if (searchCopy.libraryAvailable) DesktopSearchScope(searchCopy, onScope)
             }
             HorizontalDivider(thickness = .5.dp)
             if (sourcePicker != null || extensions != null) {

@@ -473,17 +473,21 @@ fun SearchScreen(
                     unifiedEnabled && requestedSource == null && kind == MeloXSearchKind.Songs, libraryScope, { melox.ui.desktop.desktopString(it) }),
                 extensions = { melox.ui.desktop.DesktopPluginEntries(melox.plugin.PluginUiSlot.Search, query = query) },
                 sourcePicker = {
-                    val choices = melox.music.provider.MusicProviderSelectionStore.visibleSources().map {
+                    val choices = melox.music.provider.MusicProviderSelectionStore.visibleSources().filter { item ->
+                        item == MusicSource.Netease || providerRegistry[item] is SearchCapability
+                    }.map {
                         melox.music.model.SourceId.fromBuiltIn(it) to melox.search.desktopCatalogLabel(it.storageValue, it.displayName) { key ->
                             melox.ui.desktop.desktopString(key)
                         }
                     } + providerRegistry.enabledDynamicProviders().filter {
                         it is SearchCapability && it.supports(melox.music.provider.MusicCapability.Search)
                     }.map { it.sourceId to it.displayName }
-                    melox.ui.desktop.DesktopSettingsPicker("搜索来源", effectiveSource, choices,
+                    melox.ui.desktop.DesktopSettingsPicker(melox.ui.desktop.desktopString("ui.desktop.search.active_source"), effectiveSource, choices,
                         "desktop-search-source", enabled = choices.isNotEmpty()) { selected ->
-                        libraryScope = false
-                        melox.ui.navigation.MeloXSearchLaunchBus.postSourceId(query, kind, selected)
+                        if (selected != effectiveSource) {
+                            libraryScope = false
+                            melox.ui.navigation.MeloXSearchLaunchBus.postSourceId(query, kind, selected)
+                        }
                     }
                 },
                 onScope = { libraryScope = it && effectiveSource.builtIn == MusicSource.Netease; skipSearchDebounce = true; searchTrigger += 1 },
