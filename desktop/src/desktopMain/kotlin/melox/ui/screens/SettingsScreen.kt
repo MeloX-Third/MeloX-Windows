@@ -99,7 +99,7 @@ private enum class SettingsRoute(val resourceKey: String, val symbol: String) {
     ListenTogether("listen_together", "◎"),
     KugouLiteVip("kugou_lite_vip", "✦"),
     Storage("storage", "▰"),
-    PlaylistMigration("playlist_migration", "⇄"),
+    PlaylistMigration("playlist_migration", "⇥"),
     Features("features", "☷"),
     Messages("messages", "✉"),
     RemoteConfig("remote_config", "⌁"),
