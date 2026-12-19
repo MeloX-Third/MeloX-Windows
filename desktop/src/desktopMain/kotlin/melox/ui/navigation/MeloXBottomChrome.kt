@@ -180,8 +180,12 @@ fun MeloXBottomChrome(
                     .coerceAtMost(selectionWidth + 12.dp).coerceAtLeast(1.dp)
                 val selectedIndex = primaryTabs.indexOfFirst { it == selectedTab }
                 val dockExpanded = progress < 0.56f
+                val currentProgress by rememberUpdatedState(progress)
+                val currentSelectedTab by rememberUpdatedState(selectedTab)
+                val currentPrimaryTabs by rememberUpdatedState(primaryTabs)
                 val currentSelectionSegmentPx by rememberUpdatedState(selectionSegmentPx)
                 val currentSelectionEdgeInsetPx by rememberUpdatedState(selectionEdgeInsetPx)
+                val currentOnSelect by rememberUpdatedState(onSelect)
                 val dampedDock = remember(tabCount) {
                     PublicDampedDragAnimation(
                         animationScope = dockScope,
@@ -190,7 +194,23 @@ fun MeloXBottomChrome(
                         visibilityThreshold = 0.001f,
                         initialScale = 1f,
                         pressedScale = 78f / 56f,
-                        onDrag = { _, _ -> },
+                        // Child tabs own taps and keyboard. Only an actual drag commits here.
+                        onDragStopped = {
+                            if (currentProgress < 0.56f) {
+                                val target = targetValue.roundToInt().coerceIn(0, tabCount - 1)
+                                animateToValue(target.toFloat())
+                                currentPrimaryTabs.getOrNull(target)?.let(currentOnSelect)
+                            }
+                        },
+                        onDragCancelled = {
+                            val prior = currentPrimaryTabs.indexOf(currentSelectedTab).coerceAtLeast(0)
+                            animateToValue(prior.toFloat())
+                        },
+                        onDrag = { _, dragAmount ->
+                            updateValue(
+                                targetValue + dragAmount.x / currentSelectionSegmentPx.coerceAtLeast(1f),
+                            )
+                        },
                     )
                 }
                 LaunchedEffect(selectedIndex, dockExpanded) {
@@ -214,7 +234,8 @@ fun MeloXBottomChrome(
 
                 // Backdrop panel and moving optical element are siblings.
                 Box(
-                    Modifier.fillMaxSize(),
+                    Modifier.fillMaxSize()
+                        .then(if (dockExpanded && tabCount > 1) dampedDock.modifier else Modifier),
                 ) {
                     Box(
                         Modifier
@@ -403,14 +424,14 @@ private fun RowScope.RootTabButton(
             .weight(1f)
             .fillMaxHeight()
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .padding(horizontal = 4.dp, vertical = 4.dp)
             .then(
                 if (interactive) Modifier.clickable(
                     interactionSource = null,
                     indication = null,
                     onClick = onClick,
                 ) else Modifier,
-            ),
+            )
+            .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
