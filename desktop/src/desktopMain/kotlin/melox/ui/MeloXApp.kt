@@ -202,11 +202,7 @@ fun MeloXApp(onExit: () -> Unit = { kotlin.system.exitProcess(0) }) {
             catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
             catch (error: Exception) { melox.platform.logWarn("KugouLite", "Automatic check-in failed: ${error::class.simpleName}") }
         }
-        val restored = if (MeloXSettingsRuntime.rememberLastTab) {
-            MeloXSettingsPreferences.string("general_last_tab", MeloXSettingsRuntime.defaultTab)
-        } else {
-            MeloXSettingsRuntime.defaultTab
-        }
+        val restored = melox.settings.MeloXContentLayout.startupTab()
         selectedTab = runCatching { AppTab.valueOf(restored) }.getOrDefault(AppTab.Home)
         tabRestored = true
     }
@@ -525,6 +521,7 @@ fun MeloXApp(onExit: () -> Unit = { kotlin.system.exitProcess(0) }) {
                 melox.ui.desktop.MeloXInterfaceLayout(
                     hasMedia = hasMedia, selectedTab = selectedTab, source = selectedSource,
                     libraryPage = desktopLibraryPage,
+                    rootTabs = visibleTabs,
                     onSelect = { tab, page -> melox.ui.navigation.MeloXCollectionLaunchBus.clear(); desktopLibraryPage = page; selectedTab = tab },
                     onAccount = { selectedTab = AppTab.Settings },
                     onManageSources = { selectedTab = AppTab.Settings; settingsRouteRequest = "ProviderServices" },

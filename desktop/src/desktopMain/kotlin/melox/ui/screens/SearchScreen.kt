@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -201,7 +202,7 @@ fun SearchScreen(
     var actionAnchor by remember(source) { mutableStateOf<androidx.compose.ui.unit.IntOffset?>(null) }
     // DesktopSearchView scope: catalog vs the signed-in user's library.
     var libraryScope by remember { mutableStateOf(false) }
-    var searchSuggestions by remember { mutableStateOf<List<String>>(emptyList()) }
+    var submittedSuggestionText by remember(effectiveSource, sessionRevision) { mutableStateOf<String?>(null) }
     var librarySongsLoaded by remember(sessionRevision) { mutableStateOf(false) }
     var libraryLiked by remember(sessionRevision) { mutableStateOf<List<SearchSong>>(emptyList()) }
     var libraryRecent by remember(sessionRevision) { mutableStateOf<List<SearchSong>>(emptyList()) }
@@ -257,14 +258,24 @@ fun SearchScreen(
         catch (failure: Exception) { categoryError = failure.message ?: pinnedString("search_category_failed") }
         finally { categoryLoading = false }
     }
-    // Suggestions are optional traffic: wait for input to settle and skip one-character prefixes.
-    LaunchedEffect(query, libraryScope, sessionRevision, effectiveSource, MeloXSettingsRuntime.desktopLayoutEnabled) {
-        searchSuggestions = emptyList()
-        if (!MeloXSettingsRuntime.desktopLayoutEnabled || effectiveSource.builtIn != MusicSource.Netease || query.trim().length < 2 || libraryScope) return@LaunchedEffect
+    // Optional traffic: do not turn an aggregate, library or linked-track search into a NetEase query.
+    val wantedSuggestion = desktopSuggestionPrefix(query, effectiveSource.builtIn, desktop,
+        privateLibrary = libraryScope, unifiedSongs = unifiedEnabled && requestedSource == null && kind == MeloXSearchKind.Songs)
+        ?.takeUnless { it == submittedSuggestionText }
+    val currentSuggestion = rememberUpdatedState(wantedSuggestion)
+    var searchSuggestions by remember(wantedSuggestion, effectiveSource, sessionRevision) { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(wantedSuggestion, effectiveSource, sessionRevision) {
+        val text = wantedSuggestion ?: return@LaunchedEffect
         delay(600)
-        try { searchSuggestions = universal.searchSuggestions(query) }
-        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-        catch (_: Exception) { searchSuggestions = emptyList() }
+        try {
+            val results = universal.searchSuggestions(text)
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if (currentSuggestion.value == text) searchSuggestions = results.distinct()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Suggestions are optional; do not replace the search results with a network error.
+        }
     }
 
     LaunchedEffect(query, kind, effectiveSource, searchTrigger, unifiedEnabled, unifiedSources, sessionRevision, libraryScope, providerGeneration) {
@@ -480,17 +491,21 @@ fun SearchScreen(
             )
             MeloXSettingsRuntime.desktopLayoutEnabled -> melox.ui.desktop.MeloXDesktopSearchScaffold(
                 query = query,
-                onQuery = { query = it; skipSearchDebounce = false },
+                onQuery = { query = it; submittedSuggestionText = null; skipSearchDebounce = false },
                 onSubmit = {
+                    submittedSuggestionText = query.trim()
                     skipSearchDebounce = true
                     searchTrigger += 1
                     rememberSearchQuery(query)
                     history = searchHistory()
                 },
-                suggestions = if(localDirect) emptyList() else searchSuggestions,
+                suggestions = searchSuggestions,
                 onSuggestion = { picked ->
-                    query = picked; searchSuggestions = emptyList()
-                    skipSearchDebounce = true; searchTrigger += 1
+                    if (wantedSuggestion != null && wantedSuggestion == currentSuggestion.value && picked in searchSuggestions) {
+                        submittedSuggestionText = picked.trim()
+                        query = picked
+                        skipSearchDebounce = true; searchTrigger += 1
+                    }
                 },
                 searchCopy = melox.search.desktopSearchCopy(effectiveSource.builtIn?.storageValue, effectiveSource.displayName,
                     !localDirect && unifiedEnabled && requestedSource == null && kind == MeloXSearchKind.Songs, !localDirect && libraryScope, { melox.ui.desktop.desktopString(it) }),
