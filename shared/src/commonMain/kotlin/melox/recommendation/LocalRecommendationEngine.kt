@@ -27,11 +27,22 @@ object LocalRecommendationEngine {
         running.invokeOnCompletion { synchronized(runningJobs) { runningJobs -= running } }
     }
 
+    private fun canQuickUpdate(consentedAt: Long): Boolean =
+        LocalRecommendationStore.isAlgorithmEnabled() &&
+            LocalRecommendationStore.hasPersonalizationConsent() &&
+            LocalRecommendationStore.consentAt() == consentedAt
+
     fun start() {
-        if (!LocalRecommendationStore.isAlgorithmEnabled()) return
+        val consentedAt = LocalRecommendationStore.consentAt()
+        if (!canQuickUpdate(consentedAt)) return
         job?.cancel()
         job = scope.launch {
-            val features = withContext(Dispatchers.IO) { LocalRecommendationStore.readFeatures() }
+            if (!canQuickUpdate(consentedAt)) return@launch
+            val features = withContext(Dispatchers.IO) {
+                if (canQuickUpdate(consentedAt)) LocalRecommendationStore.readFeatures() else null
+            } ?: return@launch
+            currentCoroutineContext().ensureActive()
+            if (!canQuickUpdate(consentedAt)) return@launch
             LocalRecommendationStore.progress.value = LocalAnalysisProgress(LocalAnalysisStage.QuickScoring, 0, features.size, message = "快速记录行为；不重建推荐歌单")
             if (features.isEmpty()) {
                 LocalRecommendationStore.progress.value = LocalAnalysisProgress(LocalAnalysisStage.QuickScoring, 0, 0, message = "已记录行为，等待后台全量分析")
