@@ -25,6 +25,7 @@ data class SearchSong(
     val bestQuality: melox.music.model.AudioQualityTier? = null,
     val bestBitrate: Int? = null,
     val playlistMemberId: String? = null,
+    val isrc: String? = null,
 ) {
     /** Only provider-native NetEase IDs may reach its write/comment endpoints. */
     val neteaseSongId: Long?
