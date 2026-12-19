@@ -11,6 +11,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -24,6 +27,7 @@ import melox.player.AudioPlayer
 import melox.settings.MeloXSecondaryLyricMode
 import melox.settings.MeloXSettingsPreferences
 import melox.settings.MeloXSettingsRuntime
+import melox.ui.desktop.desktopString
 import melox.ui.legal.pinnedString
 
 internal data class FloatingLyricLines(val primary: String, val secondary: String)
@@ -53,7 +57,8 @@ internal fun floatingLyricLines(document: LyricsDocument?, position: Long, mode:
 @Composable
 internal fun FloatingLyricsWindow() {
     val state = rememberWindowState(width = 500.dp, height = 116.dp, position = WindowPosition.PlatformDefault)
-    Window(onCloseRequest = { MeloXSettingsPreferences.setBoolean("floating_lyrics_enabled", false) },
+    val close = { MeloXSettingsPreferences.setBoolean("floating_lyrics_enabled", false) }
+    Window(onCloseRequest = close,
         state = state, title = "MeloX Lyrics", undecorated = true, transparent = true,
         alwaysOnTop = true, resizable = false, focusable = false) {
         val track by AudioPlayer.currentTrack.collectAsState()
@@ -71,13 +76,17 @@ internal fun FloatingLyricsWindow() {
                     verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(lines?.primary ?: track?.title ?: pinnedString("settings_floating_show"), color = Color.White,
                         fontSize = font.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (!lines?.secondary.isNullOrBlank()) Text(lines!!.secondary, color = Color.White.copy(alpha = .65f),
+                    if (lines != null && lines.secondary.isNotBlank()) Text(lines.secondary, color = Color.White.copy(alpha = .65f),
                         fontSize = (font * .68f).coerceAtLeast(10f).sp, textAlign = TextAlign.Center,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Text("×", Modifier.clickable { MeloXSettingsPreferences.setBoolean("floating_lyrics_enabled", false) }
-                .padding(horizontal = 14.dp, vertical = 12.dp), color = Color.White.copy(alpha = .8f), fontSize = 20.sp)
+            val closeLabel = desktopString("ui.common.close")
+            Box(Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = closeLabel, onClick = close),
+                contentAlignment = Alignment.Center) {
+                Text("×", Modifier.clearAndSetSemantics { contentDescription = closeLabel },
+                    color = Color.White.copy(alpha = .8f), fontSize = 20.sp)
+            }
         }
     }
 }
