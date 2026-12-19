@@ -267,7 +267,8 @@ private fun DesktopBottomPlayer(inspector: DesktopInspector?, onInspector: (Desk
     val volume by melox.playback.MeloXPlaybackOutput.volumeLevel.collectAsState()
     val positionMs by melox.playback.MeloXPlaybackOutput.positionMs.collectAsState()
     val durationMs by melox.playback.MeloXPlaybackOutput.durationMs.collectAsState()
-    var volumeExpanded by remember { mutableStateOf(false) }
+    val showVolumeSlider = melox.settings.MeloXSettingsRuntime.showVolumeSlider
+    var volumeExpanded by remember(showVolumeSlider) { mutableStateOf(false) }
     var lanOpen by remember { mutableStateOf(false) }
     var progressExpanded by remember { mutableStateOf(false) }
     val playerHoverInteraction = remember { MutableInteractionSource() }
@@ -332,7 +333,7 @@ private fun DesktopBottomPlayer(inspector: DesktopInspector?, onInspector: (Desk
             }
         }
         Spacer(Modifier.width(9.dp))
-        if (volumeExpanded && melox.settings.MeloXSettingsRuntime.showVolumeSlider) {
+        if (showVolumeSlider && volumeExpanded) {
             MeloXLiquidSlider(volume, { player?.setVolume(it) }, valueRange = 0f..1f,
                 enabled = melox.dlna.DlnaSession.state.collectAsState().value.device?.let { it.rendering != null } ?: true,
                 modifier = Modifier.width(100.dp).height(36.dp).testTag("desktop-volume-slider"), contentDescription = desktopString("ui.player.volume"))
@@ -342,7 +343,9 @@ private fun DesktopBottomPlayer(inspector: DesktopInspector?, onInspector: (Desk
             DesktopIconButton(MeloXSymbol.ListBullet, "desktop-show-queue", desktopString("ui.desktop.commands.show_queue"),
                 if (inspector == DesktopInspector.Queue) Color.Red else color) { onInspector(DesktopInspector.Queue) }
         }
-        DesktopIconButton(MeloXSymbol.Volume, "desktop-volume", desktopString("ui.player.volume"), color) { volumeExpanded = !volumeExpanded }
+        if (showVolumeSlider) {
+            DesktopIconButton(MeloXSymbol.Volume, "desktop-volume", desktopString("ui.player.volume"), color) { volumeExpanded = !volumeExpanded }
+        }
         DesktopIconButton(MeloXSymbol.Cloud, "desktop-lan", "局域网播放", color) { lanOpen = true }
     }
     if (lanOpen) MeloXLanDialog(true) { lanOpen = false }
