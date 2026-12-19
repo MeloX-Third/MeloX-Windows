@@ -74,6 +74,7 @@ data class MeloXDownloadedSong(
     val artworkFileName: String? = null,
     val lyricsFileName: String? = null,
     val sourcePlaylists: List<MeloXDownloadPlaylistRef> = emptyList(),
+    internal val attachmentAudioBytes: Long = byteCount,
 )
 
 data class MeloXDownloadedPlaylist(
@@ -140,6 +141,9 @@ class MeloXDownloadStore internal constructor(
     var localIndexState by androidx.compose.runtime.mutableStateOf(MeloXLocalDownloadIndexState())
         private set
     private var readingLocalIndex = false
+    private val firstIndexReady = kotlinx.coroutines.CompletableDeferred<Unit>()
+
+    internal suspend fun awaitLocalPresentationIndex() = firstIndexReady.await()
 
     init {
         storageScope.launch {
@@ -162,6 +166,7 @@ class MeloXDownloadStore internal constructor(
                 localIndexState = restored.state
             } finally {
                 readingLocalIndex = false
+                firstIndexReady.complete(Unit)
             }
         }
     }
@@ -244,12 +249,23 @@ class MeloXDownloadStore internal constructor(
         return file.takeIf(File::isFile)?.let(::contentStringFor)
     }
 
-    fun localLyrics(songId: Long): LyricsDocument? {
-        val record = recordFor(songId) ?: return null
-        val fileName = record.lyricsFileName ?: return null
-        val file = File(directory, fileName)
-        if (!file.isFile) return null
-        return DownloadedLyrics.read(file)
+    /** Bounded presentation bytes only; never hand an app-private filename to the player/queue model. */
+    fun readPlaybackArtwork(songId: Long): ByteArray? =
+        readPlaybackAttachment(songId, cover = true)
+
+    fun localLyrics(songId: Long): LyricsDocument? =
+        readPlaybackAttachment(songId, cover = false)?.let { bytes ->
+            runCatching { decodeLyrics(JSONObject(bytes.toString(Charsets.UTF_8))) }.getOrNull()
+        }
+
+    private fun readPlaybackAttachment(songId: Long, cover: Boolean): ByteArray? {
+        val record = recordFor(songId)?.takeIf { it.song.neteaseSongId == songId } ?: return null
+        val expected = if (cover) "$songId.jpg" else "$songId.lyrics.json"
+        if ((if (cover) record.artworkFileName else record.lyricsFileName) != expected) return null
+        val audio = matchingDownloadedMedia(directory, record.fileName, songId.toString(),
+            record.attachmentAudioBytes, record.downloadedAt) ?: return null
+        return readManagedDownloadBytes(directory, expected, if (cover) DownloadArtworkLimit else DownloadLyricsLimit,
+            audio, record.downloadedAt)?.takeIf { recordFor(songId) === record }
     }
 
     fun localPlaybackString(songId: Long): String? {
@@ -628,7 +644,10 @@ class MeloXDownloadStore internal constructor(
             }
             return if (possibleMedia) unavailable(MeloXLocalDownloadIndexIssue.MissingIndex) else NativeIndexRead()
         }
-        val array = runCatching { JSONArray(indexFile.readText()) }.getOrNull()
+        val array = runCatching {
+            val bytes = readManagedDownloadBytes(directory, indexFile.name, 64 * 1024 * 1024) ?: return@runCatching null
+            JSONArray(bytes.toString(Charsets.UTF_8))
+        }.getOrNull()
             ?: return unavailable(MeloXLocalDownloadIndexIssue.UnreadableIndex)
         val restored = ArrayList<MeloXDownloadedSong>(array.length())
         var missingFiles = 0
@@ -687,6 +706,8 @@ class MeloXDownloadStore internal constructor(
                 artworkFileName = value.optString("artworkFileName").takeIf(String::isNotBlank),
                 lyricsFileName = value.optString("lyricsFileName").takeIf(String::isNotBlank),
                 sourcePlaylists = refs,
+                attachmentAudioBytes = value.optLong("attachmentAudioBytes",
+                    value.optLong("byteCount", file.length())),
             )
         }
         return NativeIndexRead(restored,
@@ -725,6 +746,7 @@ class MeloXDownloadStore internal constructor(
                     .put("bitrate", record.bitrate ?: JSONObject.NULL)
                     .put("format", record.format ?: "")
                     .put("downloadedAt", record.downloadedAt)
+                    .put("attachmentAudioBytes", record.attachmentAudioBytes)
                     .put("artworkFileName", record.artworkFileName ?: "")
                     .put("lyricsFileName", record.lyricsFileName ?: "")
                     .put(

@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
@@ -77,6 +78,11 @@ class MeloXLyricsLoad(
     /** Collection belongs to the screen's media/language identity; cancellation suppresses stale upgrades. */
     fun observe(track: MusicTrack, registry: MusicProviderRegistry? = null,
         preference: MeloXLyricPreference = requestedLyricPreference()): Flow<LyricsDocument> = flow {
+        // The saved attachment is not an online cache entry: check it first every time.
+        downloadedPresentationLyrics(track)?.let {
+            emit(process(it, preference))
+            return@flow
+        }
         val key = key(track, registry, preference)
         val initial = load(key)
         requireCurrent(key)
@@ -105,7 +111,8 @@ class MeloXLyricsLoad(
 
     suspend fun load(track: MusicTrack, registry: MusicProviderRegistry? = null,
         preference: MeloXLyricPreference = requestedLyricPreference()): LyricsDocument {
-        return load(key(track, registry, preference))
+        return downloadedPresentationLyrics(track)?.let { process(it, preference) }
+            ?: load(key(track, registry, preference))
     }
 
     private suspend fun load(key: Key): LyricsDocument {
@@ -139,7 +146,6 @@ class MeloXLyricsLoad(
                 else registry[MusicSource.Local] as? melox.provider.local.LocalProvider
             local?.localSidecar(track)?.let { return it }
         }
-        downloadedLyrics(track)?.takeIf { it.lines.isNotEmpty() }?.let { return it }
         if (!automatic) return safe { sources.provider(track, registry, preference) }
         if (track.id.sourceId.builtIn == MusicSource.Bilibili) {
             return sources.bilibili(track, registry, key.bilibiliAlignment, preference)
@@ -210,16 +216,19 @@ class MeloXLyricsLoad(
         LyricsDocument(emptyList())
     }
 
-    private fun downloadedLyrics(track: MusicTrack): LyricsDocument? = runCatching {
-        if (track.id.sourceId.builtIn == MusicSource.Netease) {
-            track.id.value.toLongOrNull()
-                ?.let { melox.download.MeloXDownloadStore.instance().localLyrics(it) }
-        } else {
-            null
+    private suspend fun downloadedPresentationLyrics(track: MusicTrack): LyricsDocument? {
+        val source = track.id.sourceId.builtIn
+        if (source == MusicSource.Local) return null
+        if (source == MusicSource.Netease) {
+            val songId = track.id.value.toLongOrNull()?.takeIf { it > 0 && it.toString() == track.id.value }
+                ?: return null
+            val store = melox.download.MeloXDownloadStore.instance()
+            store.awaitLocalPresentationIndex()
+            withContext(Dispatchers.IO) { store.localLyrics(songId) }?.takeIf { it.lines.isNotEmpty() }
+                ?.let { return it }
         }
-    }.getOrNull() ?: runCatching {
-        melox.download.MeloXProviderDownloadStore.get().localLyrics(track.id)
-    }.getOrNull()
+        return melox.download.MeloXProviderDownloadStore.get().presentationLyrics(track)
+    }
 
     companion object {
         const val AmllUpgradeWindowMs = 30_000L

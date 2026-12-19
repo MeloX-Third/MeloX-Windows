@@ -50,6 +50,7 @@ data class MeloXProviderDownloadedSong(
     val format: String? = null,
     val bitrate: Int? = null,
     val downloadedAt: Long,
+    internal val attachmentAudioBytes: Long = byteCount,
 )
 
 data class MeloXProviderActiveDownload(
@@ -212,8 +213,36 @@ class MeloXProviderDownloadStore internal constructor(
         ?.takeIf(File::isFile)
         ?.let { it.toURI().toString() }
 
+    // Internal storage UI/testing read using the saved identity. Playback passes its current track,
+    // keeping current Jellyfin server identity distinct from the saved record.
     fun localLyrics(id: MusicResourceId): LyricsDocument? =
-        if (isDownloaded(id)) DownloadedLyrics.read(lyricsFile(id)) else null
+        recordsByKey[key(id)]?.track?.let(::readBoundPresentationLyrics)
+
+    internal suspend fun presentationLyrics(track: MusicTrack): LyricsDocument? {
+        restoreReady.await()
+        return withContext(Dispatchers.IO) { readBoundPresentationLyrics(track) }
+    }
+
+    private fun readBoundPresentationLyrics(track: MusicTrack): LyricsDocument? {
+        // Jellyfin items are server-local. Old records without a server identity
+        // are deliberately ineligible. Plugin resource IDs are account-scoped.
+        val source = track.id.sourceId.builtIn ?: return null
+        if (source == MusicSource.Local) return null
+        val series = key(track.id)
+        val record = recordsByKey[series]?.takeIf { it.track.id == track.id } ?: return null
+        if (source == MusicSource.Jellyfin) {
+            val expectedServer = (track.providerMetadata as? ProviderTrackMetadata.Jellyfin)?.serverIdentity
+                ?.takeUnless(String::isBlank) ?: return null
+            val savedServer = (record.track.providerMetadata as? ProviderTrackMetadata.Jellyfin)?.serverIdentity
+            if (expectedServer != savedServer) return null
+        }
+        val committedMedia = matchingDownloadedMedia(directory, record.fileName, digest(series),
+            record.attachmentAudioBytes, record.downloadedAt) ?: return null
+        val bytes = readManagedDownloadBytes(directory, lyricsFile(track.id).name, DownloadLyricsLimit,
+            committedMedia, record.downloadedAt) ?: return null
+        return runCatching { DownloadedLyrics.decode(JSONObject(bytes.toString(Charsets.UTF_8))) }.getOrNull()
+            ?.takeIf { recordsByKey[series] === record && it.lines.isNotEmpty() }
+    }
 
     private fun lyricsFile(id: MusicResourceId) = File(directory, "${digest(key(id))}.lyrics.json")
 
@@ -546,7 +575,8 @@ class MeloXProviderDownloadStore internal constructor(
 
     private fun readIndex(): List<MeloXProviderDownloadedSong> = runCatching {
         if (!indexFile.isFile) return emptyList()
-        val array = JSONArray(indexFile.readText())
+        val bytes = readManagedDownloadBytes(directory, indexFile.name, 64 * 1024 * 1024) ?: return emptyList()
+        val array = JSONArray(bytes.toString(Charsets.UTF_8))
         buildList {
             for (index in 0 until array.length()) {
                 val json = array.optJSONObject(index) ?: continue
@@ -579,6 +609,8 @@ class MeloXProviderDownloadStore internal constructor(
                         format = json.optString("format").takeIf(String::isNotBlank),
                         bitrate = json.optInt("bitrate").takeIf { it > 0 },
                         downloadedAt = json.optLong("downloadedAt"),
+                        attachmentAudioBytes = json.optLong("attachmentAudioBytes",
+                            json.optLong("byteCount", file.length())),
                     ),
                 )
             }
@@ -605,6 +637,7 @@ class MeloXProviderDownloadStore internal constructor(
                 put("format", record.format.orEmpty())
                 put("bitrate", record.bitrate ?: 0)
                 put("downloadedAt", record.downloadedAt)
+                put("attachmentAudioBytes", record.attachmentAudioBytes)
             })
         }
             // Reading failure must leave the previous index intact, rather than
