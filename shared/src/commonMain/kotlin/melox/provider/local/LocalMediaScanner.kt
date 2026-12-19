@@ -22,19 +22,20 @@ class LocalMediaScanner(
         } + listOf(defaultMusicDirectory())
         val importedRootUris = savedRoots.filter { it.persistedFlags and LOCAL_EXPLICIT_DIRECTORY != 0 }
             .mapTo(hashSetOf()) { File(it.uri).toPath().toUri().toString() }
-        val previous = repository.tracks()
-        val imported = previous.filter { it.sourceRootUri in importedRootUris }
-        val existing = previous.associateBy(LocalTrackRecord::fileKey)
-        val records = (imported + roots.flatMap { scanDirectory(it) }).distinctBy(LocalTrackRecord::fileKey).map { scanned ->
-            existing[scanned.fileKey]?.let { old -> scanned.copy(
-                isFavorite = old.isFavorite, artworkUri = scanned.artworkUri ?: old.artworkUri,
-                recognizedNeteaseId = old.recognizedNeteaseId, recognizedTitle = old.recognizedTitle,
-                recognizedArtist = old.recognizedArtist, recognizedAlbum = old.recognizedAlbum,
-                recognizedArtworkUrl = old.recognizedArtworkUrl, cachedLyrics = old.cachedLyrics,
-            ) } ?: scanned
+        val previous = repository.tracks().associateBy(LocalTrackRecord::contentUri)
+        val scanned = roots.flatMap { scanDirectory(it) }.distinctBy(LocalTrackRecord::contentUri).map { record ->
+            record.prepareRescanEvidence(previous[record.contentUri])
         }
-        repository.replaceTracks(records)
-        records
+        repository.transaction {
+            val latest = repository.tracks()
+            val imported = latest.filter { it.sourceRootUri in importedRootUris }
+            val byUri = latest.associateBy(LocalTrackRecord::contentUri)
+            val retained = imported.mapTo(hashSetOf(), LocalTrackRecord::contentUri)
+            val result = imported + scanned.filterNot { it.contentUri in retained }
+                .map { it.mergeScannedMetadata(byUri[it.contentUri]) }
+            repository.replaceScannedTracks(result)
+            result
+        }
     }
 
     private fun defaultMusicDirectory(): File =
@@ -55,8 +56,9 @@ class LocalMediaScanner(
     private fun scanFile(file: File): LocalTrackRecord {
         val baseName = file.nameWithoutExtension
         val (artist, title) = splitFileName(baseName)
+        val disk = localDiskStamp(file.toPath())
         return LocalTrackRecord(
-            fileKey = fileKey(file),
+            fileKey = fileKey(file, disk),
             contentUri = file.toURI().toString(),
             displayName = file.name,
             title = title,
@@ -64,8 +66,10 @@ class LocalMediaScanner(
             album = file.parentFile?.name.orEmpty(),
             durationMs = 0L,
             mimeType = "audio/${file.extension.lowercase()}",
-            sizeBytes = file.length(),
-            lastModifiedMs = file.lastModified(),
+            sizeBytes = disk.size,
+            lastModifiedMs = disk.modifiedMs,
+            fileObjectKey = disk.objectKey,
+            fileModifiedStamp = disk.modifiedStamp,
             sourceRootUri = file.toURI().toString(),
         )
     }
@@ -79,8 +83,10 @@ class LocalMediaScanner(
         }
     }
 
-    private fun fileKey(file: File): String = MessageDigest.getInstance("SHA-256")
-        .digest("${file.absolutePath}:${file.length()}".toByteArray())
+    private fun fileKey(file: File, disk: LocalDiskStamp): String = MessageDigest.getInstance("SHA-256")
+        // New objects must not re-use the old path+length key once its former row has gone.
+        // A matching existing row still keeps the user's established key in mergeScannedMetadata.
+        .digest("indexed-local-v2:\n${file.absolutePath}\n${disk.size}\n${disk.objectKey.orEmpty()}\n${disk.modifiedStamp}".toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it) }
         .take(24)
 }
