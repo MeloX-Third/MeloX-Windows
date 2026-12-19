@@ -9,11 +9,13 @@ import java.security.MessageDigest
 class LocalMediaScanner(
     private val repository: LocalMusicRepository = LocalMusicRepository(),
 ) {
+    private val audioProbe = LocalAudioMetadataProbe()
     private val audioExtensions = setOf("mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "wma")
 
     /** Called only after the user accepts the picker in Local Library → Songs. */
     suspend fun importSelectedDirectory(directory: File): List<LocalTrackRecord> =
-        importSelectedLocalDirectory(directory, repository, { it.extension.lowercase() in audioExtensions }, ::scanFile)
+        importSelectedLocalDirectory(directory, repository, { it.extension.lowercase() in audioExtensions },
+            metadata = { file -> scanFile(file, probe = true) })
 
     suspend fun scanAll(): List<LocalTrackRecord> = withContext(Dispatchers.IO) {
         val savedRoots = repository.scanRoots()
@@ -53,19 +55,21 @@ class LocalMediaScanner(
         }
     }
 
-    private fun scanFile(file: File): LocalTrackRecord {
+    private fun scanFile(file: File, probe: Boolean = false): LocalTrackRecord {
         val baseName = file.nameWithoutExtension
         val (artist, title) = splitFileName(baseName)
         val disk = localDiskStamp(file.toPath())
+        val audio = if (probe) audioProbe.read(file.toPath(), disk) else null
+        if (localDiskStamp(file.toPath()) != disk) throw java.io.IOException("Local file changed during scan")
         return LocalTrackRecord(
             fileKey = fileKey(file, disk),
             contentUri = file.toURI().toString(),
             displayName = file.name,
-            title = title,
-            artist = artist,
-            album = file.parentFile?.name.orEmpty(),
-            durationMs = 0L,
-            mimeType = "audio/${file.extension.lowercase()}",
+            title = audio?.title ?: title,
+            artist = audio?.artist ?: artist,
+            album = audio?.album ?: file.parentFile?.name.orEmpty(),
+            durationMs = audio?.durationMs ?: 0L,
+            mimeType = audio?.mimeType ?: "audio/${file.extension.lowercase()}",
             sizeBytes = disk.size,
             lastModifiedMs = disk.modifiedMs,
             fileObjectKey = disk.objectKey,
