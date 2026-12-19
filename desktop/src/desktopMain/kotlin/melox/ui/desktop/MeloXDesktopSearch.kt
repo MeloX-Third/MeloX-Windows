@@ -67,7 +67,7 @@ internal fun MeloXDesktopSearchScaffold(
     onRetry: () -> Unit,
     sourceFailures: List<String> = emptyList(),
     providerMedia: List<DesktopSearchProviderMedia> = emptyList(),
-    onOpenProviderMedia: (Int) -> Unit = {},
+    onOpenProviderMedia: (melox.music.model.MusicResourceId) -> Unit = {},
     localSearchPager: (@Composable () -> Unit)? = null,
     sourcePicker: (@Composable () -> Unit)? = null,
     extensions: (@Composable () -> Unit)? = null,
@@ -225,7 +225,7 @@ private fun DesktopSearchProviderSongs(tracks: List<MusicTrack>, onPlay: (MusicT
 }
 
 @Composable
-private fun DesktopSearchProviderMediaGrid(items: List<DesktopSearchProviderMedia>, kind: MeloXSearchKind, onOpen: (Int) -> Unit) {
+private fun DesktopSearchProviderMediaGrid(items: List<DesktopSearchProviderMedia>, kind: MeloXSearchKind, onOpen: (melox.music.model.MusicResourceId) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 34.dp, vertical = 24.dp)) {
         val count = floor((maxWidth.value + 20) / 150).toInt().coerceAtLeast(1)
         val width = ((maxWidth.value - (count - 1) * 20) / count).coerceAtMost(210f).dp
@@ -237,7 +237,7 @@ private fun DesktopSearchProviderMediaGrid(items: List<DesktopSearchProviderMedi
                     row.forEach { (index, item) ->
                         DesktopHomeMediaCard(item.title, item.subtitle, item.artworkUrl, width,
                             "desktop-search-provider-result:${item.id}", item.trackCount,
-                            onOpen = { onOpen(index) }, isCircular = kind == MeloXSearchKind.Artists)
+                            onOpen = { onOpen(item.id) }, isCircular = kind == MeloXSearchKind.Artists)
                     }
                 }
             }

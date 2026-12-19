@@ -575,14 +575,14 @@ fun SearchScreen(
                 media = media,
                 providerMedia = when (kind) {
                     MeloXSearchKind.Playlists -> providerPlaylists.map { melox.ui.desktop.DesktopSearchProviderMedia(it.id, it.title, it.creatorName.orEmpty(), it.artworkUrl) }
-                    MeloXSearchKind.Albums -> providerAlbums.map { melox.ui.desktop.DesktopSearchProviderMedia(it.id, it.title, it.artists.joinToString(" / ") { artist -> artist.name }, it.artworkUrl, it.trackCount ?: 0) }
-                    MeloXSearchKind.Artists -> providerArtists.map { melox.ui.desktop.DesktopSearchProviderMedia(it.id, it.name, "", it.artworkUrl, it.songCount ?: 0) }
+                    MeloXSearchKind.Albums -> providerAlbums.map { melox.ui.desktop.DesktopSearchProviderMedia(it.id, it.title, it.artists.joinToString(" / ") { artist -> artist.name }, it.artworkUrl, (it.trackCount ?: 0).toLong()) }
+                    MeloXSearchKind.Artists -> providerArtists.map { melox.ui.desktop.DesktopSearchProviderMedia(it.id, it.name, "", it.artworkUrl, (it.songCount ?: 0).toLong()) }
                     else -> emptyList()
                 },
-                onOpenProviderMedia = { index -> when (kind) {
-                    MeloXSearchKind.Playlists -> selectedProviderPlaylist = providerPlaylists.getOrNull(index)
-                    MeloXSearchKind.Albums -> selectedProviderAlbum = providerAlbums.getOrNull(index)
-                    MeloXSearchKind.Artists -> selectedProviderArtist = providerArtists.getOrNull(index)
+                onOpenProviderMedia = { id -> when (kind) {
+                    MeloXSearchKind.Playlists -> selectedProviderPlaylist = providerPlaylists.singleOrNull { it.id == id }
+                    MeloXSearchKind.Albums -> selectedProviderAlbum = providerAlbums.singleOrNull { it.id == id }
+                    MeloXSearchKind.Artists -> selectedProviderArtist = providerArtists.singleOrNull { it.id == id }
                     else -> Unit
                 } },
                 onPlaySong = { song -> PlaybackCommands.playQueue(songs, song.id) },
