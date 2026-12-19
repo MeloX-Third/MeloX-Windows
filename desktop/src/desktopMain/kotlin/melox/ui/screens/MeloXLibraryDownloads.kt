@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,6 +74,8 @@ internal fun MeloXLibraryDownloadsPage() {
 
     val active = downloads.activeDownloads.values.toList()
     val paused = downloads.pausedDownloads.values.toList()
+    val remaining = melox.ui.desktop.desktopPlatformString("download-queue-remaining")
+        .format(active.size + paused.size)
     val providerActive = providerDownloads.attempts.values
         .filter { providerDownloads.isDownloading(it.track.id) }
     val completed = downloads.downloads.toList()
@@ -101,11 +104,12 @@ internal fun MeloXLibraryDownloadsPage() {
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = MeloXBottomContentClearanceDp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (active.isNotEmpty()) {
+            if (active.isNotEmpty() || paused.isNotEmpty()) {
                 item {
                     DownloadNavigationCard(
-                        title = "正在下载",
-                        subtitle = "${meloXFormatDownloadSpeed(downloads.aggregateDownloadBytesPerSecond)} · 剩余 ${active.size} 首未完成",
+                        title = melox.ui.desktop.desktopPlatformString("download-queue-title"),
+                        subtitle = if (active.isEmpty()) remaining
+                            else "${meloXFormatDownloadSpeed(downloads.aggregateDownloadBytesPerSecond)} · $remaining",
                         onClick = { page = MeloXDownloadsPage.Active },
                     )
                 }
@@ -331,7 +335,7 @@ internal fun MeloXLibraryDownloadsPage() {
                 }
             }
 
-            if (active.isEmpty() && completed.isEmpty() && providerCompleted.isEmpty()) {
+            if (active.isEmpty() && paused.isEmpty() && completed.isEmpty() && providerCompleted.isEmpty()) {
                 item {
                     Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -353,10 +357,10 @@ internal fun MeloXLibraryDownloadsPage() {
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = MeloXBottomContentClearanceDp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            item { DownloadsSubpageHeader("正在下载") { page = MeloXDownloadsPage.Root } }
+            item { DownloadsSubpageHeader(melox.ui.desktop.desktopPlatformString("download-queue-title")) { page = MeloXDownloadsPage.Root } }
             item {
                 Text(
-                    "${meloXFormatDownloadSpeed(downloads.aggregateDownloadBytesPerSecond)} · 剩余 ${active.size} 首未完成",
+                    "${meloXFormatDownloadSpeed(downloads.aggregateDownloadBytesPerSecond)} · $remaining",
                     color = MeloXColors.OnBackground.copy(alpha = .52f),
                     fontSize = 13.sp,
                     modifier = Modifier.padding(bottom = 10.dp),
@@ -379,6 +383,12 @@ internal fun MeloXLibraryDownloadsPage() {
                                 fontSize = 12.sp,
                             )
                         }
+                        Text(
+                            melox.ui.desktop.desktopPlatformString("download-pause"),
+                            color = MeloXColors.Primary,
+                            modifier = Modifier.testTag("compact-download-pause:${item.song.id}")
+                                .clickable { downloads.pause(item.song.id) }.padding(10.dp),
+                        )
                         Text(
                             "取消",
                             color = MeloXColors.Error,
@@ -417,17 +427,17 @@ internal fun MeloXLibraryDownloadsPage() {
                         )
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(item.song.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                            val progress = item.fractionCompleted?.let { "${(it * 100).toInt()}%" } ?: "已暂停"
                             Text(
-                                "$progress · ${formatDownloadProgressDetail(item.receivedByteCount, item.expectedByteCount, 0L, "准备中")}",
+                                melox.ui.desktop.desktopPlatformString("download-paused-note"),
                                 color = MeloXColors.OnBackground.copy(alpha = .48f),
                                 fontSize = 12.sp,
                             )
                         }
                         Text(
-                            "恢复",
+                            melox.ui.desktop.desktopPlatformString("download-resume"),
                             color = MeloXColors.Primary,
-                            modifier = Modifier.clickable { downloads.resume(item.song.id) }.padding(10.dp),
+                            modifier = Modifier.testTag("compact-download-resume:${item.song.id}")
+                                .clickable { downloads.resume(item.song.id) }.padding(10.dp),
                         )
                         Text(
                             "取消",

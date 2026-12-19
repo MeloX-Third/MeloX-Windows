@@ -150,19 +150,12 @@ internal fun MeloXDesktopDownloads(providerOverride: MeloXProviderDownloadStore?
             } }
         }
         store.pausedDownloads.values.toList().forEach { download -> item("paused:${download.song.id}") {
-            val preparing = desktopPlatformString("download-preparing")
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(download.song.name)
-                    val percent = download.fractionCompleted?.let { "${(it * 100).toInt()}%" }
-                        ?: desktopPlatformString("download-paused")
-                    Text("$percent · ${formatDownloadProgressDetail(download.receivedByteCount, download.expectedByteCount, 0L, preparing)}",
+                    Text(desktopPlatformString("download-paused-note"),
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f))
-                    if (download.fractionCompleted != null) {
-                        LinearProgressIndicator(progress = { download.fractionCompleted!! },
-                            Modifier.fillMaxWidth().height(2.dp).padding(top = 4.dp))
-                    }
                 }
                 DesktopSettingsButton(desktopPlatformString("download-resume"), Modifier.testTag("desktop-download-resume:${download.song.id}")) { store.resume(download.song.id) }
                 DesktopDialogButton("ui.common.cancel", tag = "desktop-download-cancel:${download.song.id}") { store.cancel(download.song.id) }
