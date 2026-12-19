@@ -204,9 +204,11 @@ fun SearchScreen(
     var libraryScope by remember { mutableStateOf(false) }
     var providerPage by remember(effectiveSource, providerGeneration, query.trim(), kind, unifiedEnabled, unifiedSources, sessionRevision, libraryScope) { mutableIntStateOf(1) }
     var providerHasMore by remember(effectiveSource, providerGeneration, query.trim(), kind, unifiedEnabled, unifiedSources, sessionRevision, libraryScope, providerPage) { mutableStateOf(false) }
-    val canPageProvider = !localDirect && !libraryScope && (effectiveSource.builtIn != null && effectiveSource.builtIn != MusicSource.Netease) && query.isNotBlank() && when(kind) {
-        MeloXSearchKind.Songs -> (!unifiedEnabled || requestedSource != null) && providerSongSearch != null
-        MeloXSearchKind.Playlists, MeloXSearchKind.Albums, MeloXSearchKind.Artists -> providerCatalog != null
+    val aggregatePager = kind == MeloXSearchKind.Songs && ((unifiedEnabled && requestedSource == null) || effectiveSource.builtIn == null)
+    val directCatalog = effectiveSource.builtIn != null && effectiveSource.builtIn != MusicSource.Netease
+    val canPageProvider = !localDirect && !libraryScope && query.isNotBlank() && when(kind) {
+        MeloXSearchKind.Songs -> aggregatePager || (directCatalog && providerSongSearch != null)
+        MeloXSearchKind.Playlists, MeloXSearchKind.Albums, MeloXSearchKind.Artists -> directCatalog && providerCatalog != null
         else -> false
     }
     val pager: (@Composable () -> Unit)? = localPager ?: if (canPageProvider && (providerPage > 1 || providerHasMore)) ({
@@ -393,11 +395,13 @@ fun SearchScreen(
                     songs = emptyList()
                     providerSongs = emptyList()
                     runCatching { unifiedService.searchSourceIds(keyword,
-                        if (requestedSource != null) setOf(effectiveSource) else unifiedSources, pageSizePerProvider = 25) }
+                        if (requestedSource != null) setOf(effectiveSource) else unifiedSources, page = providerPage, pageSizePerProvider = 25) }
                         .onSuccess { result ->
                             kotlinx.coroutines.currentCoroutineContext().ensureActive()
                             providerSongs = result.aggregated.mapNotNull { it.recommendation?.track }.ifEmpty { result.tracks }
                             unifiedFailures = result.failures
+                            providerHasMore = result.hasMore
+                            if (providerPage > 1 && result.tracks.isEmpty() && result.failures.isNotEmpty()) error = result.failures.joinToString(" · ") { it.message }
                         }.onFailure { failure ->
                             if (failure is kotlinx.coroutines.CancellationException) throw failure
                             error = failure.message ?: "聚合搜索失败"

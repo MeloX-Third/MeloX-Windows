@@ -36,6 +36,8 @@ class UnifiedMusicService(
         val tracks: List<MusicTrack>,
         val failures: List<SearchFailure> = emptyList(),
         val aggregated: List<AggregatedTrack> = emptyList(),
+        /** Explicit page information from at least one responding, correctly identified provider. */
+        val hasMore: Boolean = false,
     )
 
     suspend fun searchSongs(
@@ -73,15 +75,21 @@ class UnifiedMusicService(
                             query = normalized,
                             page = page.coerceAtLeast(1),
                             pageSize = pageSizePerProvider.coerceIn(1, 50),
-                        ).items }
+                        ) }
                     }.fold(
-                        onSuccess = { tracks ->
+                        onSuccess = { response ->
+                            currentCoroutineContext().ensureActive()
+                            if (response.page != page.coerceAtLeast(1)) {
+                                return@fold ProviderResult(source, emptyList(), SearchFailure(source, "来源返回了错误的页码"))
+                            }
+                            val tracks = response.items
                             if (registry.generation != generation || registry[source] !== provider) {
                                 return@fold ProviderResult(source, emptyList(), SearchFailure(source, "音源状态已变化"))
                             }
                             val valid = tracks.filter { it.id.sourceId == source }.distinctBy { it.id }
                             ProviderResult(source, valid, if (valid.size < tracks.distinctBy { it.id }.size)
-                                SearchFailure(source, "来源返回的歌曲身份不匹配") else null)
+                                SearchFailure(source, "来源返回的歌曲身份不匹配") else null,
+                                hasMore = response.hasMore && valid.size == tracks.distinctBy { it.id }.size)
                         },
                         onFailure = { error ->
                             if (error is CancellationException && error !is TimeoutCancellationException) throw error
@@ -107,6 +115,7 @@ class UnifiedMusicService(
             tracks = tracks,
             failures = requests.mapNotNull(ProviderResult::failure),
             aggregated = TrackAggregation.aggregate(tracks),
+            hasMore = requests.any(ProviderResult::hasMore),
         )
     }
 
@@ -178,6 +187,7 @@ class UnifiedMusicService(
         val source: SourceId,
         val tracks: List<MusicTrack>,
         val failure: SearchFailure?,
+        val hasMore: Boolean = false,
     ) {
         constructor(source: MusicSource, tracks: List<MusicTrack>, failure: SearchFailure?) :
             this(SourceId.fromBuiltIn(source), tracks, failure)
