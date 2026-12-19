@@ -54,6 +54,7 @@ import melox.ui.foundation.MeloXSymbolIcon
 import melox.ui.navigation.MeloXCollectionLaunchBus
 import melox.ui.navigation.MeloXCollectionTarget
 import melox.ui.navigation.MeloXSearchLaunchBus
+import melox.ui.navigation.localSongDetailsCopyText
 import melox.ui.navigation.songShareUrl
 import melox.network.MeloXSearchKind
 import melox.ui.theme.MeloXDesktopTextFontFamily
@@ -398,10 +399,21 @@ internal fun MeloXDesktopSongMenu(
                     track?.id?.sourceId ?: melox.music.model.SourceId.fromBuiltIn(MusicSource.Netease))
                 onDismiss()
             }
-            DesktopSongMenuItem("ui.common.share", MeloXSymbol.Share, "share", songShareUrl(song) != null) {
-                operation {
-                    java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(requireNotNull(songShareUrl(song))), null)
-                    onDismiss()
+            if (track?.id?.sourceId?.builtIn == MusicSource.Local) {
+                val text = localSongDetailsCopyText(song)
+                DesktopSongMenuItem("ui.song.copy_local_details", MeloXSymbol.Share, "copy-local-details", text != null) {
+                    operation {
+                        java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(
+                            java.awt.datatransfer.StringSelection(requireNotNull(text)), null)
+                        onDismiss()
+                    }
+                }
+            } else {
+                DesktopSongMenuItem("ui.common.share", MeloXSymbol.Share, "share", songShareUrl(song) != null) {
+                    operation {
+                        java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(requireNotNull(songShareUrl(song))), null)
+                        onDismiss()
+                    }
                 }
             }
         }
