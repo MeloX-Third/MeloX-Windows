@@ -90,6 +90,7 @@ internal fun MeloXDesktopSongMenu(
         provider?.sourceId?.builtIn != null || MusicCapability.PlaylistWrite in capabilities
     }
     val sync = provider as? PlaylistSyncCapability
+    val local = (provider as? melox.provider.local.LocalProvider)?.takeIf { track?.id?.source == MusicSource.Local }
     val creator = (provider as? PlaylistCreateCapability)?.takeIf {
         sync != null || MusicCapability.PlaylistCreate in capabilities
     }
@@ -379,10 +380,15 @@ internal fun MeloXDesktopSongMenu(
     if (creating) DesktopPlaylistCreation(
         privateSupported = id != null, busy = busy, error = error,
         onDismiss = { if (!busy) onDismiss() },
+        confirmKey = if (local != null) "ui.playlists.create.add_selected" else "ui.playlists.create.action",
     ) { name, private ->
         operation {
-            // Mac's create action creates a playlist; adding to it is a separate menu action.
-            if (id != null) operations.createPlaylist(name, private) else requireNotNull(creator).createPlaylist(name)
+            when {
+                // Offline local media can be committed in a single write. External creation is unchanged.
+                local != null -> local.createPlaylistWithTrack(name, requireNotNull(track))
+                id != null -> operations.createPlaylist(name, private)
+                else -> requireNotNull(creator).createPlaylist(name)
+            }
             onSourcePlaylistChanged?.invoke(); onDismiss()
         }
     }
@@ -467,6 +473,14 @@ private fun DesktopSongMenuItem(key: String?, symbol: MeloXSymbol?, tag: String,
 
 @Composable
 internal fun DesktopPlaylistCreation(privateSupported: Boolean, busy: Boolean, error: String?, onDismiss: () -> Unit, onCreate: (String, Boolean) -> Unit) {
+    DesktopPlaylistCreation(privateSupported, busy, error, onDismiss, "ui.playlists.create.action", onCreate)
+}
+
+@Composable
+private fun DesktopPlaylistCreation(
+    privateSupported: Boolean, busy: Boolean, error: String?, onDismiss: () -> Unit,
+    confirmKey: String, onCreate: (String, Boolean) -> Unit,
+) {
     var name by remember { mutableStateOf("") }
     var private by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -478,7 +492,7 @@ internal fun DesktopPlaylistCreation(privateSupported: Boolean, busy: Boolean, e
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         DesktopDialogButton("ui.common.cancel", !busy, onClick = onDismiss)
                         Text(desktopString("ui.playlists.create.title"), Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontWeight = FontWeight.SemiBold)
-                        DesktopDialogButton("ui.playlists.create.action", !busy && name.isNotBlank(), "desktop-playlist-create-confirm", prominent = true) { onCreate(name.trim(), private) }
+                        DesktopDialogButton(confirmKey, !busy && name.isNotBlank(), "desktop-playlist-create-confirm", prominent = true) { onCreate(name.trim(), private) }
                     }
                     HorizontalDivider(thickness = .5.dp)
                     Column(Modifier.padding(20.dp).clip(RoundedCornerShape(7.dp))
