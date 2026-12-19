@@ -14,6 +14,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -125,6 +126,9 @@ internal fun MeloXDesktopSongMenu(
     var feedbackRequest by remember { mutableStateOf<PendingRecommendationFeedback?>(null) }
     var addOpen by remember { mutableStateOf(false) }
     var sleepOpen by remember { mutableStateOf(false) }
+    val offsetTrack = song.providerTrack?.id?.takeIf { it.source == melox.music.model.MusicSource.Bilibili }
+    // Closing the editor on track/source change prevents editing the previous selection.
+    var lyricOffsetOpen by remember(offsetTrack) { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
     var wikiOpen by remember { mutableStateOf(false) }
@@ -156,8 +160,8 @@ internal fun MeloXDesktopSongMenu(
     }
     val menuFocus = remember { FocusRequester() }
     val submenuFocus = remember { FocusRequester() }
-    LaunchedEffect(menuOpen, addOpen) {
-        if (menuOpen) {
+    LaunchedEffect(menuOpen, addOpen, lyricOffsetOpen) {
+        if (menuOpen && !lyricOffsetOpen) {
             // A Popup/DropdownMenu may attach its focus node after its parent's first frame.
             // Retry on subsequent frames instead of crashing the owning composition.
             repeat(10) {
@@ -225,10 +229,37 @@ internal fun MeloXDesktopSongMenu(
         DesktopMenuSurface(Modifier.width(266.dp).testTag("desktop-song-menu")
             .focusRequester(menuFocus).onPreviewKeyEvent {
                 if (it.key == Key.Escape) {
-                    if (it.type == KeyEventType.KeyUp) { if (sleepOpen) sleepOpen = false else onDismiss() }
+                    if (it.type == KeyEventType.KeyUp) { if (lyricOffsetOpen) lyricOffsetOpen = false else if (sleepOpen) sleepOpen = false else onDismiss() }
                     true
                 } else false
             }.focusable()) content@{
+            if (lyricOffsetOpen && offsetTrack != null) {
+                val offsetFocus = remember(offsetTrack) { FocusRequester() }
+                val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == LayoutDirection.Rtl
+                var positioned by remember(offsetTrack) { mutableStateOf(false) }
+                LaunchedEffect(positioned) { if (positioned) offsetFocus.requestFocus() }
+                // Popup and page are separate owners: do not sample the host window or any private text.
+                CompositionLocalProvider(melox.ui.glass.LocalMeloXLayerBackdrop provides null) {
+                    melox.ui.screens.BilibiliOffset(song, Modifier.focusRequester(offsetFocus)
+                        .onPreviewKeyEvent { event ->
+                            // The wide popup owns arrow navigation; commit exactly one 100ms step in either renderer.
+                            val store = melox.provider.bilibili.BilibiliLyricOffsetStore
+                            val current = store.read(offsetTrack.value)
+                            val step = if (rtl) -100 else 100
+                            val next = when (event.key) {
+                                Key.DirectionRight -> current + step
+                                Key.DirectionLeft -> current - step
+                                Key.MoveHome -> -5_000
+                                Key.MoveEnd -> 5_000
+                                else -> return@onPreviewKeyEvent false
+                            }
+                            if (event.type == KeyEventType.KeyDown) store.write(offsetTrack.value, next.coerceIn(-5_000, 5_000))
+                            true
+                        }.focusable().onGloballyPositioned { positioned = true })
+                }
+                DesktopSongMenuItem("ui.common.back", MeloXSymbol.ChevronLeft, "lyric-offset-back") { lyricOffsetOpen = false }
+                return@content
+            }
             if (sleepOpen) {
                 MeloXSleepTimerRows(onDismiss) { label, id, action ->
                     DesktopSongMenuItem(null, MeloXSymbol.Clock, "sleep-$id", label = label, onClick = action)
@@ -333,6 +364,8 @@ internal fun MeloXDesktopSongMenu(
                     pluginEntry = target
                 }
             }
+            if (offsetTrack != null) DesktopSongMenuItem(null, MeloXSymbol.Clock, "lyric-offset", !busy,
+                label = melox.ui.legal.pinnedString("player_lyric_offset"), submenu = true) { lyricOffsetOpen = true }
             DesktopSongMenuItem("ui.sleep.title", MeloXSymbol.Moon, "sleep", !busy, submenu = true) {
                 addOpen = false; sleepOpen = true
             }
