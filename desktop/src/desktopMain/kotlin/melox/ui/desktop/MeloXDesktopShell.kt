@@ -192,33 +192,36 @@ private fun DesktopSidebar(selectedTab: AppTab, source: MusicSource, libraryPage
                 DesktopNavigationRow(entry.rowId, entry.labelKey, symbol, picked) { onSelect(entry.tab, null) }
             }
             DesktopPluginEntries(melox.plugin.PluginUiSlot.Navigation, Modifier.padding(start = 4.dp, top = 6.dp))
-            Text(desktopString("ui.navigation.library"), Modifier.padding(top = 22.dp, start = 4.dp, bottom = 6.dp),
-                color = colors.onSurface.copy(alpha = .4f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            val pages = if (selectedId.builtIn != null) MeloXContentLayout.libraryPages(source) else buildList {
-                if (dynamicProvider is melox.music.provider.UserLibraryCapability && dynamicProvider.supports(melox.music.provider.MusicCapability.Library)) add("Playlists")
-                if (dynamicProvider is melox.music.provider.LibraryCollectionCapability) {
-                    if (dynamicProvider.supports(melox.music.provider.MusicCapability.Albums)) add("Albums")
-                    if (dynamicProvider.supports(melox.music.provider.MusicCapability.Artists)) add("Artists")
+            // A hidden Library root cannot accept subsidiary navigation; do not show dead links.
+            if (AppTab.Library in rootTabs) {
+                Text(desktopString("ui.navigation.library"), Modifier.padding(top = 22.dp, start = 4.dp, bottom = 6.dp),
+                    color = colors.onSurface.copy(alpha = .4f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                val pages = if (selectedId.builtIn != null) MeloXContentLayout.libraryPages(source) else buildList {
+                    if (dynamicProvider is melox.music.provider.UserLibraryCapability && dynamicProvider.supports(melox.music.provider.MusicCapability.Library)) add("Playlists")
+                    if (dynamicProvider is melox.music.provider.LibraryCollectionCapability) {
+                        if (dynamicProvider.supports(melox.music.provider.MusicCapability.Albums)) add("Albums")
+                        if (dynamicProvider.supports(melox.music.provider.MusicCapability.Artists)) add("Artists")
+                    }
                 }
-            }
-            if (pages.isEmpty() && selectedId.builtIn == null) {
-                DesktopPluginEntries(melox.plugin.PluginUiSlot.Library, Modifier.padding(start = 4.dp), owner = selectedId)
-            }
-            for ((page, label, symbol) in listOf(
-                Triple("Songs", "ui.navigation.library.liked_songs", MeloXSymbol.Heart),
-                Triple("Playlists", "ui.navigation.library.liked_playlists", MeloXSymbol.Library),
-                Triple("Albums", "ui.navigation.library.liked_albums", MeloXSymbol.SquareStack),
-                Triple("Artists", "ui.library.artists.title", MeloXSymbol.MusicMic),
-                Triple("Podcasts", "ui.navigation.library.podcasts", MeloXSymbol.Mic),
-                Triple("Downloads", "ui.navigation.downloads", MeloXSymbol.Download),
-                Triple("Cloud", "ui.navigation.cloud", MeloXSymbol.ICloud),
-                Triple("History", "ui.navigation.library.history", MeloXSymbol.Clock),
-            )) {
-                val enabled = page in pages || (selectedId.builtIn == MusicSource.Netease && page in setOf("Albums", "Artists"))
-                // NetEase collections have native Desktop consumers; other sources
-                // remain capability-gated until their collection routes are connected.
-                if (enabled || page in setOf("Albums", "Artists"))
-                    DesktopNavigationRow(page, label, symbol, selected(AppTab.Library, page), enabled) { onSelect(AppTab.Library, page) }
+                if (pages.isEmpty() && selectedId.builtIn == null) {
+                    DesktopPluginEntries(melox.plugin.PluginUiSlot.Library, Modifier.padding(start = 4.dp), owner = selectedId)
+                }
+                for ((page, label, symbol) in listOf(
+                    Triple("Songs", "ui.navigation.library.liked_songs", MeloXSymbol.Heart),
+                    Triple("Playlists", "ui.navigation.library.liked_playlists", MeloXSymbol.Library),
+                    Triple("Albums", "ui.navigation.library.liked_albums", MeloXSymbol.SquareStack),
+                    Triple("Artists", "ui.library.artists.title", MeloXSymbol.MusicMic),
+                    Triple("Podcasts", "ui.navigation.library.podcasts", MeloXSymbol.Mic),
+                    Triple("Downloads", "ui.navigation.downloads", MeloXSymbol.Download),
+                    Triple("Cloud", "ui.navigation.cloud", MeloXSymbol.ICloud),
+                    Triple("History", "ui.navigation.library.history", MeloXSymbol.Clock),
+                )) {
+                    val enabled = page in pages || (selectedId.builtIn == MusicSource.Netease && page in setOf("Albums", "Artists"))
+                    // NetEase collections have native Desktop consumers; other sources
+                    // remain capability-gated until their collection routes are connected.
+                    if (enabled || page in setOf("Albums", "Artists"))
+                        DesktopNavigationRow(page, label, symbol, selected(AppTab.Library, page), enabled) { onSelect(AppTab.Library, page) }
+                }
             }
         }
         Box(Modifier.fillMaxWidth().height(.5.dp).background(colors.outlineVariant))
