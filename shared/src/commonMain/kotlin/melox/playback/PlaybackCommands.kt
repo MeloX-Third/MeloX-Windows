@@ -247,7 +247,7 @@ object PlaybackCommands {
             startIndex = startIndex,
             startPositionMs = startPositionMs,
         )
-        player.prepare(resolveAudio = false)
+        player.preparePausedSavedQueue()
         player.pause()
         publishQueue(player)
     }
@@ -501,6 +501,7 @@ class MeloXDesktopPlayer internal constructor(
         origins: List<String>,
         originalIndexes: List<Int>,
     ) {
+        maySkipOnSavedOfflinePlay = false
         generation += 1
         resolveJob?.cancel()
         cancelMix(); smartJob?.cancel(); smartQueue.reset()
@@ -560,6 +561,7 @@ class MeloXDesktopPlayer internal constructor(
     }
 
     internal fun restore(items: List<QueueEntry>, startIndex: Int, startPositionMs: Long) {
+        maySkipOnSavedOfflinePlay = false
         generation += 1
         resolveJob?.cancel()
         cancelMix(); smartJob?.cancel(); smartQueue.reset()
@@ -586,8 +588,17 @@ class MeloXDesktopPlayer internal constructor(
     }
 
     private var deferredRestore = false
+    // Deferred decoding is also used for a fresh collaborative queue. Only the
+    // explicitly restored on-disk queue may skip unavailable entries on Play.
+    private var maySkipOnSavedOfflinePlay = false
+
+    internal fun preparePausedSavedQueue() {
+        prepare(resolveAudio = false)
+        maySkipOnSavedOfflinePlay = deferredRestore && currentMediaItemIndex in items.indices
+    }
 
     fun prepare(resolveAudio: Boolean = true) {
+        maySkipOnSavedOfflinePlay = false
         val entry = items.getOrNull(currentMediaItemIndex) ?: return
         val token = ++generation
         resolveJob?.cancel()
@@ -805,7 +816,7 @@ class MeloXDesktopPlayer internal constructor(
         // Opening a saved queue never advances it. An explicit offline Play can
         // continue at the next usable local occurrence, in existing queue order.
         // That candidate still uses normal playback resolution and authorization.
-        val restoredEntry = items.getOrNull(currentMediaItemIndex)?.takeIf { deferredRestore && !isOnline() }
+        val restoredEntry = items.getOrNull(currentMediaItemIndex)?.takeIf { maySkipOnSavedOfflinePlay && deferredRestore && !isOnline() }
         val offlineTarget = if (restoredEntry != null && !isDownloaded(restoredEntry.song)) {
             nextDownloadedIndex() ?: run {
                 val failure = IOException("离线状态下没有可播放的已下载歌曲")
