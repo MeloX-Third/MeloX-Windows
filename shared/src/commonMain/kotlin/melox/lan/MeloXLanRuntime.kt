@@ -160,7 +160,8 @@ object MeloXLanRuntime : LanHost {
         val id = message.optString("sessionId"); val gen = message.optLong("generation", -1)
         require(id.isNotBlank() && gen >= 0 && (id != guestSessionId || gen > guestGeneration)) { "stale_or_invalid_round" }
         val tracks = LanTrack.list(message.optJSONArray("queue")); val index = message.optInt("index")
-        require(index in tracks.indices); tracks.forEach(::song)
+        require(index in tracks.indices)
+        val songs = tracks.map(::song)
         melox.dlna.DlnaSession.disconnect(false)
         // A new song/round replaces playback, never its authenticated control sockets.
         resetPlaybackSession(); guestSessionId = id; guestGeneration = gen; guest = true
@@ -170,7 +171,21 @@ object MeloXLanRuntime : LanHost {
         val resolved = withContext(Dispatchers.IO) { requests[key(tracks[index])] ?: resolve(tracks[index]) }
         if (!current()) return@withContext JSONObject().put("ok", false).put("error", "stale_round")
         overrides.putAll(requests)
-        applyQueue(tracks, index, message.optLong("positionMs"), false, resolved)
+        overrides[key(tracks[index])] = resolved
+        onPlayer {
+            val player = PlaybackCommands.playerController() ?: melox.playback.MeloXDesktopPlayer().also {
+                PlaybackCommands.adoptController(it)
+            }
+            player.onFailure = null
+            // This source has already resolved for this authenticated LAN round. The ordinary
+            // queue path filters catalog items when there is no external network; a working relay
+            // must not be discarded (leaving the previous decoder's READY state behind).
+            // Prepare the advertised queue directly, with playWhenReady=false, until COMMIT.
+            player.installSynchronizedQueue(songs, index, message.optLong("positionMs").coerceAtLeast(0))
+            player.prepare()
+            PlaybackCommands.publishQueue(player)
+        }
+        lastGuestSeekNanos = System.nanoTime()
         guestQueue = tracks; guestIndex = index; guestRelay = message.optJSONObject("relay")
         val deadline = System.nanoTime() + 30_000_000_000L
         while (current() && !AudioPlayer.isReady() && AudioPlayer.state.value.error == null && System.nanoTime() < deadline) delay(10)
