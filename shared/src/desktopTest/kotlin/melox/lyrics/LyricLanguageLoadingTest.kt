@@ -66,7 +66,7 @@ class LyricLanguageLoadingTest {
                     delay(5_000)
                     return TtmlLyricsParser.parse(LyricLanguageTest.InlineTtml, preference)
                 }
-            }, backgroundScope)
+            }, backgroundScope, isOnline = { true })
             val oldResults = mutableListOf<LyricsDocument>()
             val old = backgroundScope.async { loader.observe(track).toList(oldResults) }
             advanceTimeBy(2_001)
