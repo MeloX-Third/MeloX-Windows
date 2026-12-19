@@ -67,6 +67,7 @@ internal fun MeloXLibraryDownloadsPage() {
         return
     }
     val downloads = remember { MeloXDownloadStore.instance() }
+    val localIndex = downloads.localIndexState
     val providerDownloads = remember { MeloXProviderDownloadStore.get() }
     var page by rememberSaveable { mutableStateOf(MeloXDownloadsPage.Root) }
     var selectedPlaylistId by remember { mutableStateOf<Long?>(null) }
@@ -117,6 +118,7 @@ internal fun MeloXLibraryDownloadsPage() {
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = MeloXBottomContentClearanceDp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            if (!localIndex.complete) item("native-index-feedback") { NativeDownloadIndexFeedback(downloads) }
             if (hasVisibleTasks) {
                 item("compact-download-queue") {
                     DownloadNavigationCard(
@@ -348,7 +350,7 @@ internal fun MeloXLibraryDownloadsPage() {
                 }
             }
 
-            if (!hasVisibleTasks && completed.isEmpty() && providerCompleted.isEmpty()) {
+            if (localIndex.complete && !hasVisibleTasks && completed.isEmpty() && providerCompleted.isEmpty()) {
                 item {
                     Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
