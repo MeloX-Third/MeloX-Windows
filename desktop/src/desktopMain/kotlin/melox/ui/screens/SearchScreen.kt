@@ -174,7 +174,7 @@ fun SearchScreen(
     var localFailure by remember(effectiveSource, providerGeneration,query,searchTrigger,kind) { mutableStateOf(false) }
     val visibleProviderSongs = if(localDirect) localSnapshot?.visiblePages(localPages).orEmpty() else providerSongs
     val localCount = localSnapshot?.count ?: 0
-    val pager: (@Composable () -> Unit)? = if(localDirect && localCount>0) ({
+    val localPager: (@Composable () -> Unit)? = if(localDirect && localCount>0) ({
         melox.ui.desktop.DesktopLocalCatalogPager(visibleProviderSongs.size,localCount) { localPages++ }
     }) else null
     var providerPlaylists by remember(effectiveSource, providerGeneration) { mutableStateOf<List<MusicPlaylistSummary>>(emptyList()) }
@@ -202,6 +202,22 @@ fun SearchScreen(
     var actionAnchor by remember(source) { mutableStateOf<androidx.compose.ui.unit.IntOffset?>(null) }
     // DesktopSearchView scope: catalog vs the signed-in user's library.
     var libraryScope by remember { mutableStateOf(false) }
+    var providerPage by remember(effectiveSource, providerGeneration, query.trim(), kind, unifiedEnabled, unifiedSources, sessionRevision, libraryScope) { mutableIntStateOf(1) }
+    var providerHasMore by remember(effectiveSource, providerGeneration, query.trim(), kind, unifiedEnabled, unifiedSources, sessionRevision, libraryScope, providerPage) { mutableStateOf(false) }
+    val canPageProvider = !localDirect && !libraryScope && (effectiveSource.builtIn != null && effectiveSource.builtIn != MusicSource.Netease) && query.isNotBlank() && when(kind) {
+        MeloXSearchKind.Songs -> (!unifiedEnabled || requestedSource != null) && providerSongSearch != null
+        MeloXSearchKind.Playlists, MeloXSearchKind.Albums, MeloXSearchKind.Artists -> providerCatalog != null
+        else -> false
+    }
+    val pager: (@Composable () -> Unit)? = localPager ?: if (canPageProvider && (providerPage > 1 || providerHasMore)) ({
+        melox.ui.desktop.DesktopProviderCatalogPager(providerPage, providerHasMore, loading,
+            retry = error != null && !MeloXSettingsRuntime.desktopLayoutEnabled,
+            onRetry = { skipSearchDebounce = true; loading = true; searchTrigger++ }) { next ->
+                if (!loading && (next == providerPage - 1 && next > 0 || next == providerPage + 1 && providerHasMore)) {
+                    loading = true; skipSearchDebounce = true; providerPage = next
+                }
+            }
+    }) else null
     var submittedSuggestionText by remember(effectiveSource, sessionRevision) { mutableStateOf<String?>(null) }
     var librarySongsLoaded by remember(sessionRevision) { mutableStateOf(false) }
     var libraryLiked by remember(sessionRevision) { mutableStateOf<List<SearchSong>>(emptyList()) }
@@ -278,7 +294,7 @@ fun SearchScreen(
         }
     }
 
-    LaunchedEffect(query, kind, effectiveSource, searchTrigger, unifiedEnabled, unifiedSources, sessionRevision, libraryScope, providerGeneration) {
+    LaunchedEffect(query, kind, effectiveSource, searchTrigger, unifiedEnabled, unifiedSources, sessionRevision, libraryScope, providerGeneration, providerPage) {
         unifiedFailures = emptyList()
         songLinkResult = false
         songs = emptyList(); providerSongs = emptyList(); media = emptyList()
@@ -398,10 +414,12 @@ fun SearchScreen(
                         providerSongs = emptyList()
                         error = "${effectiveSource.displayName} 当前没有歌曲搜索能力"
                     } else {
-                        runCatching { providerResult { capability.searchSongs(keyword, page = 1, pageSize = 50).items }.also {
-                            require(it.all { item -> item.id.sourceId == effectiveSource })
-                        } }
-                            .onSuccess { providerSongs = it }
+                        runCatching {
+                            val result = providerResult { capability.searchSongs(keyword, page = providerPage, pageSize = 50) }
+                            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                            require(result.page == providerPage && result.items.all { item -> item.id.sourceId == effectiveSource }) { "Unexpected catalog page" }
+                            result
+                        }.onSuccess { result -> providerSongs = result.items; providerHasMore = result.hasMore }
                             .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error = it.message ?: "搜索失败" }
                     }
                 }
@@ -418,12 +436,27 @@ fun SearchScreen(
                     val capability = providerCatalog
                     if (capability == null) error = "${effectiveSource.displayName} 当前没有${kind.title}搜索"
                     else when (kind) {
-                        MeloXSearchKind.Playlists -> runCatching { providerResult { capability.searchPlaylists(keyword, page = 1, pageSize = 40).items }.also { require(it.all { item -> item.id.sourceId == effectiveSource }) } }
-                            .onSuccess { providerPlaylists = it }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error = it.message ?: "搜索失败" }
-                        MeloXSearchKind.Albums -> runCatching { providerResult { capability.searchAlbums(keyword, page = 1, pageSize = 40).items }.also { require(it.all { item -> item.id.sourceId == effectiveSource }) } }
-                            .onSuccess { providerAlbums = it }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error = it.message ?: "搜索失败" }
-                        MeloXSearchKind.Artists -> runCatching { providerResult { capability.searchArtists(keyword, page = 1, pageSize = 40).items }.also { require(it.all { item -> item.id.sourceId == effectiveSource }) } }
-                            .onSuccess { providerArtists = it }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error = it.message ?: "搜索失败" }
+                        MeloXSearchKind.Playlists -> runCatching {
+                            val result = providerResult { capability.searchPlaylists(keyword, page = providerPage, pageSize = 40) }
+                            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                            require(result.page == providerPage && result.items.all { item -> item.id.sourceId == effectiveSource }) { "Unexpected catalog page" }
+                            result
+                        }.onSuccess { result -> providerPlaylists = result.items; providerHasMore = result.hasMore }
+                            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error = it.message ?: "搜索失败" }
+                        MeloXSearchKind.Albums -> runCatching {
+                            val result = providerResult { capability.searchAlbums(keyword, page = providerPage, pageSize = 40) }
+                            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                            require(result.page == providerPage && result.items.all { item -> item.id.sourceId == effectiveSource }) { "Unexpected catalog page" }
+                            result
+                        }.onSuccess { result -> providerAlbums = result.items; providerHasMore = result.hasMore }
+                            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error = it.message ?: "搜索失败" }
+                        MeloXSearchKind.Artists -> runCatching {
+                            val result = providerResult { capability.searchArtists(keyword, page = providerPage, pageSize = 40) }
+                            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                            require(result.page == providerPage && result.items.all { item -> item.id.sourceId == effectiveSource }) { "Unexpected catalog page" }
+                            result
+                        }.onSuccess { result -> providerArtists = result.items; providerHasMore = result.hasMore }
+                            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error = it.message ?: "搜索失败" }
                         else -> Unit
                     }
                 }
