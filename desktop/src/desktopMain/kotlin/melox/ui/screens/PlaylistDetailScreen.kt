@@ -75,7 +75,8 @@ fun PlaylistDetailScreen(
         val mobileClient = remember { NeteaseLibraryClient(cookieProvider = { NeteaseSessionStore.readCookie() }) }
         androidx.compose.animation.SharedTransitionLayout(Modifier.fillMaxSize().testTag("playlist-detail")) {
             androidx.compose.animation.AnimatedVisibility(visible = true) {
-                MeloXLibraryPlaylistDetailScreen(playlist, mobileClient, onBack, this@SharedTransitionLayout, this)
+                MeloXLibraryPlaylistDetailScreen(playlist, mobileClient, onBack, this@SharedTransitionLayout, this,
+                    onProviderPlaylistChanged = onProviderPlaylistChanged)
             }
         }
         return
@@ -110,8 +111,8 @@ fun PlaylistDetailScreen(
         }
     } }
 
-    LaunchedEffect(Unit) {
-        if (NeteaseSessionStore.containsMusicU(NeteaseSessionStore.readCookie())) {
+    LaunchedEffect(playlist.providerPlaylist?.id) {
+        if (playlist.providerPlaylist == null && NeteaseSessionStore.containsMusicU(NeteaseSessionStore.readCookie())) {
             runCatching { melox.network.NeteaseSearchClient(cookieProvider = { NeteaseSessionStore.readCookie() }).accountProfile().userId }
                 .onSuccess { accountUserId = it }
         }
@@ -154,6 +155,9 @@ fun PlaylistDetailScreen(
 
     if (MeloXSettingsRuntime.desktopLayoutEnabled) {
         var menuAnchor by remember { mutableStateOf<androidx.compose.ui.unit.IntOffset?>(null) }
+        val editableLocal = localPlaylistEditTarget(playlist.providerPlaylist,
+            detail?.summary?.providerPlaylist.takeIf { !loading && error == null })
+        val localEditor = rememberLocalPlaylistEditor(playlist.providerPlaylist)
         val writable = detail?.summary?.providerPlaylist?.takeIf { !loading && error == null && it.isEditable == true && it.id.sourceId.builtIn == null }
         val provider = writable?.let { providerRegistry[it.id.sourceId] }
         val capabilities = provider?.capabilities.orEmpty()
@@ -235,7 +239,8 @@ fun PlaylistDetailScreen(
             toolbarAccessory = {
                 melox.ui.desktop.DesktopPluginEntries(melox.plugin.PluginUiSlot.Playlist, resource = playlist.providerPlaylist?.id)
             },
-            collectionActions = if (renamer == null && deleter == null) null else { close ->
+            collectionActions = if (editableLocal == null && renamer == null && deleter == null) null else { close ->
+                if (editableLocal != null) LocalPlaylistEditMenu(localEditor, editableLocal, true, close)
                 if (renamer != null) DropdownMenuItem(text = { Text("重命名") }, enabled = !busy,
                     modifier = Modifier.testTag("desktop-plugin-playlist-rename"),
                     onClick = { close(); name = shown.name; renaming = true })
@@ -263,8 +268,11 @@ fun PlaylistDetailScreen(
             onDismiss = { if (!busy) deleting = false }, confirmKey = "ui.playlists.delete.action", enabled = !busy,
             onConfirm = { mutate({ deleter.deletePlaylist(writable) }) { deleting = false; onBack() } },
         )
+        LocalPlaylistEditDialog(localEditor, editableLocal,
+            onRenamed = { refreshRevision++; onProviderPlaylistChanged() },
+            onDeleted = { onProviderPlaylistChanged(); onBack() })
         actionSong?.let { song ->
-            val localPlaylist = shown.providerPlaylist?.takeIf { it.id.source == melox.music.model.MusicSource.Local }
+            val localPlaylist = editableLocal
             val moves = if (!loading && error == null) desktopLocalPlaylistMoves(localPlaylist, songs, song, filter) else emptyList()
             val handleLocalMove: (suspend (DesktopLocalPlaylistMove) -> Unit)? =
                 if (moves.isEmpty() || localPlaylist == null) null else { move ->

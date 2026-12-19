@@ -122,6 +122,7 @@ internal fun MeloXLibraryPlaylistDetailScreen(
     animatedVisibilityScope: AnimatedVisibilityScope,
     onSongLikeChanged: (SearchSong, Boolean) -> Unit = { _, _ -> },
     providedSongs: List<SearchSong>? = null,
+    onProviderPlaylistChanged: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val cache = remember { NeteaseLibraryCache() }
@@ -560,6 +561,9 @@ internal fun MeloXLibraryPlaylistDetailScreen(
                 .testTag("playlist-operation-error").clickable { errorMessage = null }.padding(12.dp), color = Color.White)
         }
     }
+    val editableLocal = localPlaylistEditTarget(providerPlaylist,
+        detail?.summary?.providerPlaylist.takeIf { !loading && errorMessage == null && providedSongs == null })
+    val localEditor = rememberLocalPlaylistEditor(providerPlaylist)
     melox.ui.glass.MeloXGlassDialog(actionPage != null, onDismiss = { actionPage = null },
         modifier = Modifier.testTag("playlist-actions-dialog")) {
         Text(displayed.name, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
@@ -583,6 +587,7 @@ internal fun MeloXLibraryPlaylistDetailScreen(
                     Text(description, Modifier.heightIn(max = 120.dp).verticalScroll(rememberScrollState()), fontSize = 13.sp)
                 }
             }
+            if (editableLocal != null) LocalPlaylistEditMenu(localEditor, editableLocal, false) { actionPage = null }
             MeloXPlaylistSortMode.entries.forEach { mode ->
                 val label = when (mode) {
                     MeloXPlaylistSortMode.Original -> "原始顺序"
@@ -605,6 +610,9 @@ internal fun MeloXLibraryPlaylistDetailScreen(
         androidx.compose.material3.TextButton(modifier = Modifier.testTag("playlist-actions-close"),
             onClick = { actionPage = null }) { Text("关闭") }
     }
+    LocalPlaylistEditDialog(localEditor, editableLocal,
+        onRenamed = { scope.launch { refreshPlaylist() }; onProviderPlaylistChanged() },
+        onDeleted = { onProviderPlaylistChanged(); onBack() })
 }
 
 @Composable

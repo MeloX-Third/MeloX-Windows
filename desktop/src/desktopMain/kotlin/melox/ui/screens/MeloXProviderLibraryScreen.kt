@@ -147,6 +147,14 @@ private fun ProviderLibraryContent(source: SourceId, requestedPage: String?, onL
     var createName by remember(source) { mutableStateOf("") }
     var createBusy by remember(source) { mutableStateOf(false) }
     var createError by remember(source) { mutableStateOf<String?>(null) }
+    val localPlaylist = source.builtIn == MusicSource.Local
+    val openCreate = {
+        if (localPlaylist) createName = ""
+        createError = null
+        creating = true
+    }
+    fun createLabel(key: String, fallback: String) =
+        if (localPlaylist) melox.ui.desktop.desktopString(key) else fallback
     val writer = (provider as? PlaylistCreateCapability)?.takeIf {
         provider is PlaylistSyncCapability || (desktop && provider?.supports(MusicCapability.PlaylistCreate) == true)
     }
@@ -160,7 +168,7 @@ private fun ProviderLibraryContent(source: SourceId, requestedPage: String?, onL
             MeloXIosTopBar("音乐库", actions = {
                 if (localSongs) MeloXLocalDirectoryImportAction { reload++ }
                 if (section == "Playlists" && writer != null && loggedIn) TextButton(
-                    { createError = null; creating = true }, Modifier.testTag("provider-library-create")) { Text("新建歌单") }
+                    openCreate, Modifier.testTag("provider-library-create")) { Text(createLabel("ui.playlists.create.title", "新建歌单")) }
             })
             MeloXProviderLibraryPicker(section, { section = it }, pages.map { value ->
                 value to when (value) { "Albums" -> "专辑"; "Artists" -> "歌手"; "Songs" -> "歌曲"; else -> "歌单" }
@@ -177,7 +185,7 @@ private fun ProviderLibraryContent(source: SourceId, requestedPage: String?, onL
                     }
                     melox.ui.desktop.DesktopPluginEntries(melox.plugin.PluginUiSlot.Library, owner = source)
                     if (localSongs) MeloXLocalDirectoryImportAction { reload++ }
-                    if (section == "Playlists" && writer != null && loggedIn) TextButton({ createError = null; creating = true }, Modifier.testTag("provider-library-create")) { Text("新建歌单") }
+                    if (section == "Playlists" && writer != null && loggedIn) TextButton(openCreate, Modifier.testTag("provider-library-create")) { Text(createLabel("ui.playlists.create.title", "新建歌单")) }
                 }
                 if (source.builtIn == null && pages.size > 1) {
                     Spacer(Modifier.height(14.dp))
@@ -261,8 +269,9 @@ private fun ProviderLibraryContent(source: SourceId, requestedPage: String?, onL
     menuSong?.let { MeloXSongActionsOverlay(it, tracks.map(MeloXLegacyUiBridge::track), true, { menuSong = null }, desktopAnchor = menuAnchor) }
     if (creating && writer != null) AlertDialog(onDismissRequest = { if (!createBusy) creating = false },
         shape = RoundedCornerShape(if (desktop) 10.dp else 28.dp),
-        title = { Text("新建歌单") }, text = { Column {
-            OutlinedTextField(createName, { createName = it }, label = { Text("名称") }, modifier = Modifier.testTag("provider-playlist-name"))
+        title = { Text(createLabel("ui.playlists.create.title", "新建歌单")) }, text = { Column {
+            OutlinedTextField(createName, { createName = it }, label = { Text(createLabel("ui.playlists.create.name", "名称")) }, enabled = !createBusy,
+                modifier = Modifier.testTag("provider-playlist-name"))
             createError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         } },
         confirmButton = { TextButton({
@@ -274,6 +283,6 @@ private fun ProviderLibraryContent(source: SourceId, requestedPage: String?, onL
                 catch (failure: Exception) { createError = failure.message ?: "歌单创建失败" }
                 finally { createBusy = false }
             }
-        }, enabled = !createBusy && createName.isNotBlank(), modifier = Modifier.testTag("provider-playlist-create-confirm")) { Text("创建") } },
-        dismissButton = { TextButton({ creating = false }, enabled = !createBusy) { Text("取消") } })
+        }, enabled = !createBusy && createName.isNotBlank(), modifier = Modifier.testTag("provider-playlist-create-confirm")) { Text(createLabel("ui.playlists.create.action", "创建")) } },
+        dismissButton = { TextButton({ creating = false }, enabled = !createBusy) { Text(createLabel("ui.common.cancel", "取消")) } })
 }
