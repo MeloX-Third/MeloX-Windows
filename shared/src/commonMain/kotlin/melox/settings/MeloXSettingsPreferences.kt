@@ -209,6 +209,11 @@ object MeloXSettingsPreferences {
             MeloXSettingsRuntime.systemFontEnabled = MeloXFontPolicy.usesSystemUiFont(scope)
             return
         }
+        if (key == DesktopPageAppearancePreference.storageKey) {
+            prefs().putString(key, value)
+            DesktopPageAppearancePreference.reload()
+            return
+        }
         if (key == "player_custom_background_path") MeloXSettingsRuntime.customBackgroundPath = value
         if (key == "player_background_mode") {
             val mode = runCatching { MeloXPlayerBackgroundMode.valueOf(value) }.getOrDefault(MeloXPlayerBackgroundMode.FlowingLight)
@@ -292,6 +297,7 @@ object MeloXSettingsPreferences {
 
     fun reset() {
         prefs().clear()
+        DesktopPageAppearancePreference.reload()
         melox.playback.MeloXEqualizerSettings.resetLegacyOverrides()
         MeloXSettingsRuntime.initialize(force = true)
     }
