@@ -1,0 +1,24 @@
+[package]
+name = "melox_smtc"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.62.2", features = [
+  "Media",
+  "Foundation",
+  "Win32_Foundation",
+  "Win32_System_Threading",
+  "Win32_System_WinRT",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+panic = "abort"
+strip = true
+lto = true
+codegen-units = 1

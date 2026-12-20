@@ -37,6 +37,7 @@ internal fun PinnedPlaybackSettings() {
             MeloXSettingsPreferences.setString("playback_volume_mode", it.name)
         }
         SettingsToggleRow("settings_allow_other_apps", "playback_allow_other_apps", false, enabled = false)
+        WindowsSystemMediaSetting()
         SettingsToggleRow("settings_show_volume_slider", "playback_show_volume_slider", true,
             subtitle = pinnedString("settings_show_volume_slider_note"))
         SettingsToggleRow("settings_remember_player_page", "playback_remember_page", true)
@@ -67,6 +68,24 @@ internal fun PinnedPlaybackSettings() {
         clear = false
     }
     SettingsPlatformNote(pinnedString("settings_volume_slider"), pinnedString("settings_allow_other_apps"), pinnedString("settings_remember_last_song"))
+}
+
+@Composable
+private fun WindowsSystemMediaSetting() {
+    val smtc = melox.platform.MeloXWindowsMediaSession
+    val optedIn by smtc.enabled.collectAsState()
+    val state by smtc.state.collectAsState()
+    val hint = when {
+        !smtc.packagedSupported -> "ui.settings.windows_system_media.unavailable"
+        optedIn && state == melox.platform.MeloXWindowsMediaSession.State.Unavailable -> "ui.settings.windows_system_media.failed"
+        else -> "ui.settings.windows_system_media.privacy"
+    }
+    SettingsExternalToggleRow(
+        melox.ui.desktop.desktopString("ui.settings.windows_system_media"), optedIn,
+        "setting-windows_system_media_controls", enabled = smtc.packagedSupported || optedIn,
+        subtitle = melox.ui.desktop.desktopString(hint),
+        onChange = smtc::setEnabled,
+    )
 }
 
 @Composable

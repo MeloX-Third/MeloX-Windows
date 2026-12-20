@@ -1,6 +1,9 @@
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.security.MessageDigest
+import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -302,4 +305,31 @@ tasks.register<JavaExec>("auditDesktopGlass") {
     systemProperty("java.awt.headless", "true")
     systemProperty("user.home", layout.buildDirectory.dir("verification/desktop-glass-home").get().asFile.absolutePath)
     args(layout.buildDirectory.dir("verification/desktop-glass").get().asFile.absolutePath)
+}
+
+// No SMTC DLL is fetched or bundled by default. A locally built, hash-pinned candidate
+// can be embedded for isolated Windows QA only. The ordinary build is unchanged.
+val smtcQaFile = providers.gradleProperty("meloxWindowsSmtcQaDll").orNull
+val smtcQaSha256 = providers.gradleProperty("meloxWindowsSmtcQaSha256").orNull
+if (smtcQaFile != null || smtcQaSha256 != null) {
+    require(smtcQaFile != null && smtcQaSha256?.matches(Regex("[0-9a-f]{64}")) == true) {
+        "An explicit local SMTC QA payload and its lowercase 64-character SHA-256 are both required."
+    }
+    val payload = file(smtcQaFile)
+    tasks.named<ProcessResources>("desktopProcessResources") {
+        inputs.file(payload)
+        inputs.property("smtcQaSha256", smtcQaSha256)
+        doFirst {
+            val path = payload.toPath()
+            require(Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) &&
+                payload.length() in 1L..(4L * 1024 * 1024)) { "Invalid local SMTC QA payload." }
+            val actual = MessageDigest.getInstance("SHA-256").digest(payload.readBytes())
+                .joinToString("") { "%02x".format(it) }
+            require(actual == smtcQaSha256) { "SMTC QA payload SHA-256 does not match." }
+        }
+        from(payload) {
+            into("desktop-native/windows-x64")
+            rename { "melox_smtc.dll" }
+        }
+    }
 }

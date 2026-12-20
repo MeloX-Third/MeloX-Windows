@@ -117,6 +117,23 @@ fun main() {
                 LaunchedEffect(windowVisible, restoreRequest) {
                     if (windowVisible && restoreRequest > 0) { window.toFront(); window.requestFocus() }
                 }
+                val smtc = melox.platform.MeloXWindowsMediaSession
+                val useWindowsMedia by smtc.enabled.collectAsState()
+                var mediaPeerEpoch by remember(window) { mutableIntStateOf(0) }
+                if (useWindowsMedia) {
+                    DisposableEffect(window) {
+                        val interest = java.awt.event.HierarchyEvent.DISPLAYABILITY_CHANGED.toLong() or
+                            java.awt.event.HierarchyEvent.SHOWING_CHANGED.toLong()
+                        val peer = java.awt.event.HierarchyListener { event ->
+                            if (event.changeFlags and interest != 0L) mediaPeerEpoch++
+                        }
+                        window.addHierarchyListener(peer)
+                        onDispose { window.removeHierarchyListener(peer) }
+                    }
+                    LaunchedEffect(window, windowVisible, mediaPeerEpoch) {
+                        if (windowVisible) smtc.bind(window) { windowVisible && window.isShowing }
+                    }
+                }
                 val desktopLayout = melox.settings.MeloXSettingsRuntime.desktopLayoutEnabled
                 androidx.compose.runtime.DisposableEffect(window, desktopLayout) {
                     val previousMinimum = window.minimumSize
