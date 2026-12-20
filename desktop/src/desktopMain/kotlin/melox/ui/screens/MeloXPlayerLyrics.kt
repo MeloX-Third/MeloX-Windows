@@ -227,7 +227,7 @@ private fun LyricsPageContent(
     val displayDocument = LocalSharedLyricDocument.current ?: state.document
     val unsynchronized = displayDocument?.takeIf { it.isUnsynchronized }
     if (unsynchronized != null) {
-        MeloXUnsynchronizedLyrics(unsynchronized, surface.foreground, interactive, modifier)
+        key(track.id) { MeloXUnsynchronizedLyrics(unsynchronized, surface.foreground, interactive, modifier) }
         return
     }
     if (MeloXSettingsRuntime.lyricsStyle != melox.settings.MeloXLyricsStyle.AppleMusic) {
