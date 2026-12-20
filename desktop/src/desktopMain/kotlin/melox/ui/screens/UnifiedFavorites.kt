@@ -115,7 +115,7 @@ internal fun UnifiedFavoritesLibraryHost(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun UnifiedFavoritesDetail(onBack: () -> Unit) {
+internal fun UnifiedFavoritesDetail(onBack: () -> Unit) {
     val revision by MeloXUnifiedFavorites.revision.collectAsState()
     val tracks = remember(revision) { runCatching { MeloXUnifiedFavorites.tracks() } }
     val desktop = MeloXSettingsRuntime.desktopLayoutEnabled
