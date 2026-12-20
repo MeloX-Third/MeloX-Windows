@@ -229,8 +229,9 @@ internal fun ListenTogetherSettings() {
 @Composable
 internal fun DeveloperSettings() {
     SettingsGlassGroup {
-        SettingsExternalToggleRow("性能浮层", MeloXSettingsRuntime.performanceOverlayEnabled, "setting-developer_performance_overlay",
-            subtitle = "显示应用帧时与 JVM 堆占用") {
+        SettingsExternalToggleRow(melox.ui.desktop.desktopString("ui.desktop.perf.title"),
+            MeloXSettingsRuntime.performanceOverlayEnabled, "setting-developer_performance_overlay",
+            subtitle = melox.ui.desktop.desktopString("ui.desktop.perf.description")) {
             MeloXSettingsPreferences.setBoolean("developer_performance_overlay", it)
         }
     }
