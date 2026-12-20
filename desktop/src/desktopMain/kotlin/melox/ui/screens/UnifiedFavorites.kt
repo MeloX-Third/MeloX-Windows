@@ -3,6 +3,7 @@ package melox.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -12,6 +13,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -26,7 +30,13 @@ import melox.music.model.MusicSource
 import melox.music.model.MusicTrack
 import melox.music.provider.*
 import melox.settings.MeloXSettingsRuntime
+import melox.ui.desktop.favoritesText
 import melox.ui.navigation.MeloXDetailOverlay
+
+private data class FavoritesSetupNotice(val count: Int?, val unreadableSources: List<MusicSource> = emptyList())
+
+private fun favoritesSourceLabel(source: MusicSource): String =
+    if (source == MusicSource.Local) favoritesText("source_local") else source.displayName
 
 @Composable
 internal fun UnifiedFavoritesSettings() {
@@ -35,32 +45,42 @@ internal fun UnifiedFavoritesSettings() {
     var setup by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(emptySet<MusicSource>()) }
     var busy by remember { mutableStateOf(false) }
-    var notice by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<FavoritesSetupNotice?>(null) }
     val scope = rememberCoroutineScope()
     val candidates = remember { MeloXMusicProviders.create().providers.filter {
         it.source == MusicSource.Local || it.source == MusicSource.Netease || it is UserLibraryCapability && it is PlaylistCapability
-    }.map { it.source } }
-    SettingsExternalToggleRow("弥乐「我喜欢」", enabled, "unified-favorites-enabled", enabled = !busy,
-        subtitle = "仅在弥乐内保存；可收藏任意音源，不写入音源账号。") { desired ->
+    }.map { it.source }.sortedBy { if (it == MusicSource.Local) 0 else 1 } }
+    SettingsExternalToggleRow(favoritesText("name"), enabled, "unified-favorites-enabled", enabled = !busy,
+        subtitle = favoritesText("toggle_sources")) { desired ->
         try {
             if (!desired || MeloXUnifiedFavorites.initialized()) MeloXUnifiedFavorites.setEnabled(desired)
             else { selected = emptySet(); notice = null; setup = true }
-        } catch (failure: Exception) { notice = failure.message }
+        } catch (_: Exception) { notice = FavoritesSetupNotice(null) }
     }
-    if (enabled) Text("已启用 · ${runCatching { MeloXUnifiedFavorites.tracks().size }.getOrNull()?.let { "$it 首" } ?: "读取失败"}",
-        Modifier.padding(12.dp).testTag("unified-favorites-status"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    notice?.let { Text(it, Modifier.padding(12.dp).testTag("unified-favorites-notice")) }
+    if (enabled) {
+        val count = remember(revision) { runCatching { MeloXUnifiedFavorites.tracks().size }.getOrNull() }
+        Text(count?.let { favoritesText("status_enabled", it) } ?: favoritesText("status_read_failed"),
+            Modifier.padding(12.dp).testTag("unified-favorites-status"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    notice?.let { result ->
+        val caption = result.count?.let { favoritesText("created", it) } ?: favoritesText("create_failed")
+        Text((listOf(caption) + result.unreadableSources.map {
+            favoritesText("source_failed", favoritesSourceLabel(it))
+        }).joinToString("\n"), Modifier.padding(12.dp).testTag("unified-favorites-notice"))
+    }
     if (setup) AlertDialog(
         onDismissRequest = { if (!busy) setup = false },
-        title = { Text("创建弥乐「我喜欢」") },
+        title = { Text(favoritesText("create_title"), Modifier.testTag("unified-favorites-create-title").semantics { heading() }) },
         text = { Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
-            Text("可选：从已登录音源读取原有收藏。不会修改原音源收藏；不选来源可创建空歌单。读取失败会按来源报告。")
+            Text(favoritesText("create_sources"))
             candidates.forEach { source ->
-                Row(Modifier.fillMaxWidth().testTag("unified-favorites-import:${source.name}")
-                    .clickable(enabled = !busy) { selected = if (source in selected) selected - source else selected + source },
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(source in selected, onCheckedChange = null)
-                    Text(source.displayName, Modifier.padding(8.dp))
+                val checked = source in selected
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("unified-favorites-import:${source.name}")
+                    .toggleable(value = checked, enabled = !busy, role = Role.Checkbox, onValueChange = {
+                        selected = if (it) selected + source else selected - source
+                    }), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked, onCheckedChange = null, enabled = !busy)
+                    Text(favoritesSourceLabel(source), Modifier.padding(8.dp))
                 }
             }
             if (busy) CircularProgressIndicator(Modifier.size(24.dp))
@@ -70,16 +90,15 @@ internal fun UnifiedFavoritesSettings() {
             scope.launch {
                 try {
                     val report = MeloXUnifiedFavorites.initialize(selected)
-                    notice = "已创建 · ${report.total} 首" + report.failures.joinToString("", prefix = if (report.failures.isEmpty()) "" else "\n") {
-                        "${it.source.displayName}：${it.message}\n"
-                    }
+                    notice = FavoritesSetupNotice(report.total, report.failures.map { it.source })
                     setup = false
                 } catch (cancelled: CancellationException) { throw cancelled }
-                catch (failure: Exception) { notice = failure.message ?: "本地收藏创建失败"; setup = false }
+                catch (_: Exception) { notice = FavoritesSetupNotice(null); setup = false }
                 finally { busy = false }
             }
-        }) { Text(if (busy) "正在读取…" else "创建") } },
-        dismissButton = { TextButton({ setup = false }, enabled = !busy) { Text("取消") } },
+        }) { Text(favoritesText(if (busy) "creating" else "create")) } },
+        dismissButton = { TextButton({ setup = false }, Modifier.testTag("unified-favorites-cancel"),
+            enabled = !busy) { Text(favoritesText("cancel")) } },
     )
 }
 
@@ -95,14 +114,14 @@ internal fun UnifiedFavoritesLibraryHost(content: @Composable () -> Unit) {
             if (enabled) {
                 val count = remember(revision) { runCatching { MeloXUnifiedFavorites.tracks().size }.getOrNull() }
                 Row(Modifier.fillMaxWidth().testTag("unified-favorites-library")
-                    .clickable { open = true }.padding(horizontal = if (MeloXSettingsRuntime.desktopLayoutEnabled) 34.dp else 18.dp, vertical = 14.dp),
+                    .clickable(role = Role.Button) { open = true }.padding(horizontal = if (MeloXSettingsRuntime.desktopLayoutEnabled) 34.dp else 18.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text("♥", color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 14.dp))
+                    Text("♥", color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 14.dp).clearAndSetSemantics {})
                     Column(Modifier.weight(1f)) {
-                        Text("弥乐「我喜欢」", fontWeight = FontWeight.SemiBold)
-                        Text("本地收藏 · ${count?.let { "$it 首" } ?: "读取失败"}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(favoritesText("name"), fontWeight = FontWeight.SemiBold)
+                        Text(count?.let { favoritesText("list_count", it) } ?: favoritesText("read_failed"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text("›")
+                    Text("›", Modifier.clearAndSetSemantics {})
                 }
                 HorizontalDivider()
             }
@@ -133,27 +152,27 @@ internal fun UnifiedFavoritesDetail(onBack: () -> Unit) {
         busy = true
         scope.launch {
             try { withContext(Dispatchers.IO) { action() } }
-            catch (failure: Exception) { if (failure is CancellationException) throw failure; error = failure.message }
+            catch (failure: Exception) { if (failure is CancellationException) throw failure; error = favoritesText("change_failed") }
             finally { busy = false }
         }
     }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("unified-favorites-detail")
-        .semantics { stateDescription = "count=${tracks.getOrNull()?.size ?: 0}" }) {
+        .semantics { stateDescription = tracks.getOrNull()?.let { favoritesText("list_count", it.size) } ?: favoritesText("read_failed") }) {
         Row(Modifier.fillMaxWidth().padding(horizontal = if (desktop) 34.dp else 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onBack, Modifier.testTag("unified-favorites-back")) { Text("返回") }
-            Text("我喜欢", Modifier.weight(1f), fontSize = if (desktop) 28.sp else 22.sp, fontWeight = FontWeight.Bold)
+            TextButton(onBack, Modifier.testTag("unified-favorites-back")) { Text(favoritesText("back")) }
+            Text(favoritesText("name"), Modifier.weight(1f).semantics { heading() }, fontSize = if (desktop) 28.sp else 22.sp, fontWeight = FontWeight.Bold)
             val values = tracks.getOrDefault(emptyList())
             TextButton({ values.firstOrNull()?.let { melox.playback.ProviderPlaybackCommands.playQueue(values, it.id) } }, enabled = values.isNotEmpty(),
-                modifier = Modifier.testTag("unified-favorites-play")) { Text("播放全部") }
+                modifier = Modifier.testTag("unified-favorites-play")) { Text(favoritesText("play_all")) }
         }
-        Text("弥乐本地收藏，不依赖任何音源账号", Modifier.padding(horizontal = if (desktop) 34.dp else 18.dp), fontSize = 12.sp)
-        tracks.exceptionOrNull()?.let { Text(it.message ?: "收藏读取失败", color = MaterialTheme.colorScheme.error) }
+        Text(favoritesText("detail_sources"), Modifier.padding(horizontal = if (desktop) 34.dp else 18.dp), fontSize = 12.sp)
+        if (tracks.isFailure) Text(favoritesText("read_failed"), color = MaterialTheme.colorScheme.error)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("unified-favorites-error")) }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 156.dp, top = 12.dp)) {
-            if (tracks.getOrDefault(emptyList()).isEmpty() && tracks.isSuccess) item { Text("暂无收藏，可在歌曲菜单中添加", Modifier.padding(18.dp)) }
+            if (tracks.getOrDefault(emptyList()).isEmpty() && tracks.isSuccess) item { Text(favoritesText("empty"), Modifier.padding(18.dp)) }
             itemsIndexed(tracks.getOrDefault(emptyList()), key = { _, track -> "${track.id.sourceId.value}:${track.id.value}" }) { index, track ->
                 val song = MeloXLegacyUiBridge.track(track)
-                Column(Modifier.testTag("unified-favorites-track:$index").semantics { stateDescription = "${track.id.sourceId.value}|${track.id.value}" }) {
+                Column(Modifier.testTag("unified-favorites-track:$index")) {
                     if (desktop) Box(Modifier.padding(horizontal = 34.dp)) {
                         melox.ui.desktop.DesktopCollectionTrackRow(index + 1, song, false, false, true,
                             { melox.playback.ProviderPlaybackCommands.playQueue(tracks.getOrThrow(), track.id) }, { anchor = it; menu = track }, showsArtwork = true)
@@ -167,12 +186,12 @@ internal fun UnifiedFavoritesDetail(onBack: () -> Unit) {
                     }
                     Row(Modifier.padding(horizontal = if (desktop) 34.dp else 18.dp)) {
                         TextButton({ mutate { MeloXUnifiedFavorites.reorder(track, index - 1) } }, enabled = !busy && index > 0,
-                            modifier = Modifier.testTag("unified-favorites-up:$index")) { Text("上移") }
+                            modifier = Modifier.testTag("unified-favorites-up:$index")) { Text(favoritesText("move_up")) }
                         TextButton({ mutate { MeloXUnifiedFavorites.reorder(track, index + 1) } }, enabled = !busy && index < tracks.getOrThrow().lastIndex,
-                            modifier = Modifier.testTag("unified-favorites-down:$index")) { Text("下移") }
+                            modifier = Modifier.testTag("unified-favorites-down:$index")) { Text(favoritesText("move_down")) }
                         Spacer(Modifier.weight(1f))
                         TextButton({ mutate { MeloXUnifiedFavorites.set(track, false) } }, enabled = !busy,
-                            modifier = Modifier.testTag("unified-favorites-remove:$index")) { Text("移除收藏") }
+                            modifier = Modifier.testTag("unified-favorites-remove:$index")) { Text(favoritesText("remove")) }
                     }
                 }
             }
