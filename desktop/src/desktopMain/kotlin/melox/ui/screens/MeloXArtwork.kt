@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
@@ -52,6 +53,7 @@ internal fun melox.model.SearchSong.nativeCoverId(): Long? =
 private fun MeloXArtworkImageInternal(
     url: String?, fallbackColor: Color, modifier: Modifier, contentDescription: String?,
     browseThumbnail: Boolean, nativeCoverId: Long?,
+    decodedContent: (@Composable (ImageBitmap?, Modifier) -> Unit)? = null,
 ) {
     var measured by remember { mutableStateOf(IntSize.Zero) }
     val viewport = remember(measured) {
@@ -126,7 +128,9 @@ private fun MeloXArtworkImageInternal(
         }
     }
 
-    if (bitmap != null) {
+    if (decodedContent != null) {
+        decodedContent(bitmap, sizedModifier)
+    } else if (bitmap != null) {
         Image(
             painter = BitmapPainter(bitmap),
             contentDescription = contentDescription,
@@ -157,3 +161,10 @@ fun MeloXBrowseArtworkImage(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
 ) = MeloXArtworkImage(url, fallbackColor, modifier, contentDescription, browseThumbnail = true)
+
+/** Uses the existing single browse decode/lease; the caller must not retain its borrowed pixels. */
+@Composable
+internal fun MeloXSonifyDecodedArtwork(
+    url: String?, fallback: Color, modifier: Modifier,
+    content: @Composable (ImageBitmap?, Modifier) -> Unit,
+) = MeloXArtworkImageInternal(url, fallback, modifier, null, true, null, content)
