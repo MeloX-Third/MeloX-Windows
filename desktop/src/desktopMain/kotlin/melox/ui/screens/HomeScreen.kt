@@ -127,14 +127,17 @@ private fun NeteaseHome(
     onOpenPlaylist: (melox.library.NeteasePlaylistSummary) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val session = remember { melox.account.NeteaseSessionStore() }
+    val sourceAccountEpoch by melox.account.NeteaseSessionStore.revision.collectAsState()
+    val liveSourceAccountEpoch by rememberUpdatedState(sourceAccountEpoch)
+    val session = remember(sourceAccountEpoch) { melox.account.NeteaseSessionStore() }
     val client = remember { melox.library.NeteaseLibraryClient(cookieProvider = { melox.account.NeteaseSessionStore.readCookie() }) }
     val cache = remember { melox.library.NeteaseLibraryCache() }
     val pageAppearance by DesktopPageAppearancePreference.current.collectAsState()
+    var contentAccountEpoch by remember { mutableStateOf<Long?>(null) }
     var contentOwner by remember { mutableStateOf<String?>(null) }
     var content by remember { mutableStateOf<melox.library.NeteaseHomeContent?>(null) }
-    var refreshing by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var refreshing by remember(sourceAccountEpoch) { mutableStateOf(false) }
+    var error by remember(sourceAccountEpoch) { mutableStateOf<String?>(null) }
     var activeAction by remember { mutableStateOf<String?>(null) }
     var dailySongs by remember { mutableStateOf<List<melox.model.SearchSong>>(emptyList()) }
     var desktopActionKey by remember { mutableStateOf("daily_songs") }
@@ -195,18 +198,20 @@ private fun NeteaseHome(
                 )
             }
         }.onSuccess {
-            if (activeContentKey != cacheKey) return@onSuccess
+            if (activeContentKey != cacheKey || liveSourceAccountEpoch != sourceAccountEpoch) return@onSuccess
             content = it
             contentOwner = cacheKey
+            contentAccountEpoch = sourceAccountEpoch
             cache.saveHomeContent(cacheKey, it)
             error = null
         }.onFailure { error = it.message ?: "首页加载失败" }
         refreshing = false
     }
 
-    LaunchedEffect(cacheKey) {
+    LaunchedEffect(cacheKey, sourceAccountEpoch) {
         content = cache.loadHomeContent(cacheKey)
         contentOwner = cacheKey
+        contentAccountEpoch = sourceAccountEpoch
         if (session.isLoggedIn && session.profile == null) session.refreshProfile()
         session.profile?.userId?.let { userId -> recentSongs = cache.loadSnapshot(userId)?.recentSongs.orEmpty() }
         if (session.isLoggedIn && melox.settings.MeloXSettingsRuntime.listeningHistoryEnabled) {
@@ -245,7 +250,7 @@ private fun NeteaseHome(
         melox.settings.MeloXSettingsRuntime.podcastsHomePlacement) content?.podcasts.orEmpty() else emptyList()
 
     if (pageAppearance == DesktopPageAppearance.Sonify) {
-        val displayContent = content.takeIf { contentOwner == cacheKey }
+        val displayContent = content.takeIf { contentOwner == cacheKey && contentAccountEpoch == sourceAccountEpoch }
         val displayBlocks = blocks.takeIf { displayContent != null }.orEmpty()
         val podcasts = displayContent?.podcasts.orEmpty().takeIf {
             melox.settings.MeloXSettingsRuntime.podcastsEnabled && melox.settings.MeloXSettingsRuntime.podcastsHomePlacement
@@ -274,7 +279,10 @@ private fun NeteaseHome(
         Box(Modifier.fillMaxSize()) {
             DesktopSonifyHome("netease:$cacheKey", MusicSource.Netease.displayName,
                 displayBlocks.flatMap { it.songs }.mapNotNull(::sonifyNeteaseTrack), shelves,
-                refreshing || contentOwner != cacheKey, error != null, onRetry = { scope.launch { refresh(true) } })
+                refreshing || contentOwner != cacheKey || contentAccountEpoch != sourceAccountEpoch, error != null,
+                poolScope = if (session.isLoggedIn || melox.account.NeteaseSessionStore.containsMusicU(session.cookie)) null
+                    else SonifyPoolScope(MusicSource.Netease, sourceAccountEpoch),
+                onRetry = { scope.launch { refresh(true) } })
             melox.ui.navigation.MeloXDetailOverlay(homeEpisode, { homeEpisode = null }) { episode ->
                 PodcastEpisodeDetail(podcastClient, episode, onBack = { homeEpisode = null }, onPodcast = ::openHomePodcast)
             }
@@ -700,7 +708,8 @@ private fun ProviderHome(source: melox.music.model.SourceId, onOpenPlaylist: (Mu
             }),
         )
         Box(Modifier.fillMaxSize()) {
-            DesktopSonifyHome(source.toString(), sourceLabel, songs, shelves, loading, error != null) { retry++ }
+            DesktopSonifyHome(source.toString(), sourceLabel, songs, shelves, loading, error != null,
+                poolScope = SonifyPoolScope(MusicSource.Local, 0).takeIf { source.builtIn == MusicSource.Local }) { retry++ }
             melox.ui.navigation.MeloXDetailOverlay(rankingSongs, { rankingSongs = null }) {
                 MeloXProviderSongListDetail(it, rankingTitle) { rankingSongs = null }
             }
