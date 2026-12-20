@@ -607,11 +607,7 @@ private fun GeneralSettings() {
             MeloXSettingsDropdown(melox.ui.desktop.desktopPlatformString("language_title"), melox.settings.MeloXAppLanguage.selectedTag,
                 languages, onSelected = melox.settings.MeloXAppLanguage::select, grouped = true)
         }
-        SettingsExternalToggleRow(melox.ui.desktop.desktopPlatformString("layout_title"),
-            MeloXSettingsRuntime.desktopLayoutEnabled, "setting-general_desktop_layout",
-            subtitle = melox.ui.desktop.desktopPlatformString("layout_hint")) {
-            MeloXSettingsPreferences.setBoolean("general_desktop_layout", it)
-        }
+        melox.ui.desktop.DesktopShellLayoutControl()
         SettingsExternalToggleRow(melox.ui.desktop.desktopPlatformString("tray_title"),
             MeloXSettingsRuntime.closeToTrayEnabled, "setting-windows_close_to_tray",
             subtitle = melox.ui.desktop.desktopPlatformString("tray_hint")) {
