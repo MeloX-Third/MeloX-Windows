@@ -108,6 +108,11 @@ fun HomeScreen(
         melox.music.provider.MusicProviderSelectionStore.selectedSourceId().takeIf { it.builtIn == null }
             ?: melox.music.model.SourceId.fromBuiltIn(source)
     }
+    if (selectedId.builtIn == MusicSource.Local) {
+        DesktopSonifyHome(MusicSource.Local.storageValue, MusicSource.Local.displayName, emptyList(), emptyList(),
+            loading = false, failed = false, poolScope = SonifyPoolScope(MusicSource.Local, 0), onRetry = {})
+        return
+    }
     if (selectedId.builtIn == MusicSource.Netease) {
         NeteaseHome(onOpenTool, onOpenPlaylist)
     } else {
@@ -152,13 +157,18 @@ private fun NeteaseHome(
     var homePodcast by remember { mutableStateOf<melox.network.MeloXPodcast?>(null) }
     var homeEpisode by remember { mutableStateOf<Long?>(null) }
     var accountId by remember { mutableStateOf<Long?>(null) }
-    // Android reads the saved local-algorithm result off the main thread, then shows it before NetEase sections.
-    var localRecommendations by remember { mutableStateOf<List<melox.music.model.MusicTrack>>(emptyList()) }
-    LaunchedEffect(content) {
-        localRecommendations = withContext(Dispatchers.IO) {
-            if (melox.recommendation.LocalRecommendationStore.isAlgorithmEnabled())
-                runCatching { melox.recommendation.LocalRecommendationStore.readRecommendedTracks() }.getOrDefault(emptyList())
-            else emptyList()
+    val recommendationStore = melox.recommendation.LocalRecommendationStore
+    val recommendationRevision by recommendationStore.personalizationRevision.collectAsState()
+    val recommendationConsent = remember(recommendationRevision, sourceAccountEpoch) { recommendationStore.playbackConsent() }
+    var localRecommendations by remember(recommendationConsent, recommendationRevision, sourceAccountEpoch) {
+        mutableStateOf<List<melox.music.model.MusicTrack>>(emptyList())
+    }
+    LaunchedEffect(recommendationConsent, recommendationRevision, sourceAccountEpoch) {
+        if (recommendationConsent != null) {
+            val items = withContext(Dispatchers.IO) { recommendationStore.personalizationTracks(recommendationConsent) }
+            if (liveSourceAccountEpoch == sourceAccountEpoch && recommendationStore.isCurrentPersonalization(recommendationConsent)) {
+                localRecommendations = items
+            }
         }
     }
     val collectionClient = remember { melox.network.NeteaseCollectionDetailsClient(cookieProvider = { melox.account.NeteaseSessionStore.readCookie() }) }
@@ -354,11 +364,13 @@ private fun NeteaseHome(
                 catch (failure: Exception) { error = failure.message }
              } }, onPodcast = ::openHomePodcastItem, onTool = onOpenTool, onDailyHistory = { dailyHistoryOpen = true },
             localRecommendations = localRecommendations,
-            onOpenLocalRecommendation = { track ->
+            onOpenLocalRecommendation = open@{ track ->
+                if (!(recommendationConsent != null && liveSourceAccountEpoch == sourceAccountEpoch && recommendationStore.isCurrentPersonalization(recommendationConsent))) return@open
                 melox.ui.navigation.MeloXCollectionLaunchBus.open(
                     melox.ui.navigation.MeloXCollectionTarget.Song(-1, melox.music.provider.MeloXLegacyUiBridge.track(track)))
             },
-            onPlayLocalRecommendation = { track ->
+            onPlayLocalRecommendation = play@{ track ->
+                if (!(recommendationConsent != null && liveSourceAccountEpoch == sourceAccountEpoch && recommendationStore.isCurrentPersonalization(recommendationConsent))) return@play
                 melox.playback.ProviderPlaybackCommands.playQueue(localRecommendations, track.id)
             })
         melox.ui.navigation.MeloXDetailOverlay(dailyHistoryOpen.takeIf { it }, { dailyHistoryOpen = false }) {
@@ -419,7 +431,7 @@ private fun NeteaseHome(
                     val tracks = localRecommendations
                     NeteaseSongCarousel(tracks.map(melox.music.provider.MeloXLegacyUiBridge::track)) { song ->
                         song.providerTrack?.let { track ->
-                            if (track in tracks) melox.playback.ProviderPlaybackCommands.playQueue(tracks, track.id)
+                            if (track in tracks && recommendationConsent != null && liveSourceAccountEpoch == sourceAccountEpoch && recommendationStore.isCurrentPersonalization(recommendationConsent)) melox.playback.ProviderPlaybackCommands.playQueue(tracks, track.id)
                         }
                     }
                 }
