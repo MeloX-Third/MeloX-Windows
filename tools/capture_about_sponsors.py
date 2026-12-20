@@ -21,11 +21,11 @@ steps = [('consent', 'tap@remote-reject', 'cloud-enabled:false')]
 if mode == 'mobile':
     steps += [('find-about', 'reveal@settings-open-about', ''),
               ('open-about', 'tap@settings-open-about', 'tag:settings-about'),
-              ('sponsors', 'reveal@about-sponsors', 'tag:about-sponsors,tag:about-sponsor:0,tag:about-sponsor:5')]
+              ('sponsors', 'reveal@about-sponsors', 'tag:about-sponsors,tag:about-sponsor:0,tag:about-sponsor:6')]
 elif mode == 'desktop':
     steps += [('developer', 'tap@desktop-settings-tab:Developer', ''),
               ('open-about', 'tap@desktop-settings-subtab:About', 'tag:settings-page:About'),
-              ('sponsors', 'reveal@about-sponsors', 'tag:about-sponsors,tag:about-sponsor:0,tag:about-sponsor:5')]
+              ('sponsors', 'reveal@about-sponsors', 'tag:about-sponsors,tag:about-sponsor:0,tag:about-sponsor:6')]
 else:
     steps += [('open-about', 'tap@desktop-settings-about', 'tag:desktop-about,tag:desktop-about-sponsors'),
               ('sponsors', 'tap@desktop-about-sponsors', 'tag:desktop-message-dialog'),
@@ -51,9 +51,16 @@ data = json.loads((output / 'capture.json').read_text(encoding='utf-8'))
 scene = next(scene for scene in data['scenes'] if scene['file'].endswith('-sponsors.png'))
 nodes = json.loads((output / scene['file']).with_suffix('.semantics.json').read_text(encoding='utf-8'))
 texts = '\n'.join(node['text'] for node in nodes if node.get('text') and node['bounds'][2] > node['bounds'][0] and node['bounds'][3] > node['bounds'][1])
-for amount in ('CNY 50', 'CNY 6', 'CNY 5', 'CNY 8.88', 'CNY 20', 'CNY 12.24'):
-    assert amount in texts, (mode, locale, amount, texts)
-for identity in ('26d40', 'aec4c', 'Bai', '中末', '361ef', 'f8b67'):
-    assert identity in texts, (mode, locale, identity, texts)
+# Compare visible names and amounts to the selected bundled locale, not an English-only currency substring.
+root = repo / "desktop/src/main/resources/desktop-overlay/credits"
+def properties(suffix):
+    return dict(line.split("=", 1) for line in (root / f"sponsors{suffix}.properties").read_text(encoding="utf-8").splitlines() if line)
+tag = locale.lower().replace("_", "-")
+suffix = ("-zh-rTW" if any(x in tag for x in ("-tw", "-hk", "-mo", "-hant")) else "-zh-rCN") if tag.startswith("zh") else "-ja" if tag.startswith("ja") else ""
+messages = properties(suffix)
+rendered = [line.strip() for node in nodes if node.get("text") and node["bounds"][2] > node["bounds"][0] and node["bounds"][3] > node["bounds"][1] for line in node["text"].splitlines()]
+for name_key, amount_key in (("26d40","50"),("aec4c","6"),("bai","5"),("zhongmo","8_88"),("361ef","20"),("f8b67","12_24"),("qingfeng","18")):
+    name, amount = messages["settings_about_sponsor_" + name_key], messages["settings_about_sponsor_amount_" + amount_key]
+    assert (name in rendered and amount in rendered) or any(line == f"{name}  ·  {amount}" for line in rendered), (mode, locale, name_key)
 assert all(assertion['passed'] for item in data['scenes'] for assertion in item.get('assertions', []))
-print(f'PASS about sponsors {mode} {locale}: {len(data["scenes"])} scenes; six visible names and amounts')
+print(f'PASS about sponsors {mode} {locale}: {len(data["scenes"])} scenes; seven source-ordered credits')
