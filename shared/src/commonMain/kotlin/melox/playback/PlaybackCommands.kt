@@ -101,6 +101,19 @@ object PlaybackCommands {
         MeloXPlaybackEvents.publish(player, MeloXPlaybackEvents.Kind.Queue)
     }
 
+    /** Explicit queue-row activation, not the generic resume/seek-to-index action. */
+    fun activateQueueEntry(entryId: String) {
+        val player = playerController() ?: return
+        val index = player.entries().indexOfFirst { it.entryId == entryId }
+        if (index < 0) return
+        if (index == player.currentMediaItemIndex && !melox.lan.MeloXLanRuntime.isGuest) {
+            player.seekTo(0L)
+        } else {
+            player.seekToIndex(index)
+        }
+        player.play()
+    }
+
     fun currentSongId(): Long? = (activeController as? MeloXDesktopPlayer)?.currentMediaItem?.toLongOrNull()
 
     fun playQueue(
