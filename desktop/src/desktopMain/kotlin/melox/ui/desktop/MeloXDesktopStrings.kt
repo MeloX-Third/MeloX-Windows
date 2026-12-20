@@ -65,7 +65,7 @@ internal fun desktopQualityTitle(quality: melox.audio.MusicQuality): String = de
     melox.audio.MusicQuality.Dolby -> "dolby"
 })
 
-/** Windows-only integration labels: no corresponding toggle exists in the macOS source. */
+/** Desktop integration labels. OS identifiers reflect this distribution, not the host running a test. */
 internal fun desktopPlatformString(key: String): String {
     val chinese = melox.settings.MeloXAppLanguage.locale.language == "zh"
     return when (key) {
@@ -95,7 +95,9 @@ internal fun desktopPlatformString(key: String): String {
         "download-queue-remaining" -> if (chinese) "剩余 %d 首未完成" else "%d unfinished"
         "download-queue-title" -> if (chinese) "下载队列" else "Download queue"
         "download-paused-note" -> if (chinese) "已暂停，继续时从头下载" else "Paused · resumes from the start"
-        "about_developer" -> if (chinese) "开发者：lladlam（MeloX Windows）" else "Developer: lladlam (MeloX Windows)"
+        "about_developer" -> melox.MeloXBuildConfig.DESKTOP_PLATFORM.projectName.let { project ->
+            if (chinese) "开发者：lladlam（$project）" else "Developer: lladlam ($project)"
+        }
         "about_copyright" -> if (chinese) "© %d lladlam。MeloX 是非官方第三方网易云音乐客户端。" else "© %d lladlam. MeloX is an unofficial third-party NetEase Cloud Music client."
         "avatar_initial" -> "M"
         "layout_title" -> if (chinese) "电脑端布局" else "Desktop layout"
@@ -107,7 +109,9 @@ internal fun desktopPlatformString(key: String): String {
         "window_maximize" -> if (chinese) "最大化" else "Maximize"
         "window_restore" -> if (chinese) "还原" else "Restore"
         "window_close" -> if (chinese) "关闭" else "Close"
-        "unavailable" -> if (chinese) "此音乐源或当前 Windows 后端尚不支持" else "Not available for this source or Windows backend"
+        "unavailable" -> melox.MeloXBuildConfig.DESKTOP_PLATFORM.name.let { system ->
+            if (chinese) "此音乐源或当前 $system 后端尚不支持" else "Not available for this source or $system backend"
+        }
         "song_wiki" -> if (chinese) "歌曲百科" else "Song Wiki"
         "song_wiki_empty" -> if (chinese) "暂无百科资料" else "No song wiki information available"
         "account_title" -> if (chinese) "账户" else "Account"
