@@ -99,22 +99,7 @@ class NeteaseLibraryCache(private val directory: File = File(meloXDataDir(), "ne
         pruneCache()
     }
 
-    internal fun pruneCache() {
-        val files = directory.listFiles()?.filter { it.isFile && !it.name.endsWith(".tmp") }.orEmpty()
-        var playlistBytes = 0L
-        files.filter { it.name.startsWith("playlist_") }.sortedByDescending(File::lastModified)
-            .forEachIndexed { index, cached ->
-                playlistBytes += cached.length()
-                if (index >= MAX_PLAYLIST_CACHE_FILES || playlistBytes > MAX_PLAYLIST_CACHE_BYTES) cached.delete()
-            }
-        val transient = files.filterNot { it.name.startsWith("library_") || it.name.startsWith("playlist_") }
-            .sortedByDescending(File::lastModified)
-        var retainedBytes = 0L
-        transient.forEachIndexed { index, cached ->
-            retainedBytes += cached.length()
-            if (index >= MAX_CACHE_FILES || retainedBytes > MAX_CACHE_BYTES) cached.delete()
-        }
-    }
+    internal fun pruneCache() = DesktopLibraryCacheBudget.applyTo(directory)
 
     companion object {
         private val refreshedLibraries = mutableSetOf<Long>()
@@ -153,10 +138,6 @@ class NeteaseLibraryCache(private val directory: File = File(meloXDataDir(), "ne
             return true
         }
 
-        private const val MAX_CACHE_FILES = 128
-        private const val MAX_CACHE_BYTES = 32L * 1024L * 1024L
-        private const val MAX_PLAYLIST_CACHE_FILES = 48
-        private const val MAX_PLAYLIST_CACHE_BYTES = 64L * 1024L * 1024L
         private const val MAX_CACHE_AGE_MS = 30L * 24L * 60L * 60L * 1_000L
         private const val MAX_REFRESH_KEYS = 256
     }
