@@ -131,9 +131,9 @@ fun main() {
                     if (windowVisible && restoreRequest > 0) { window.toFront(); window.requestFocus() }
                 }
                 val smtc = melox.platform.MeloXWindowsMediaSession
-                val useWindowsMedia by smtc.enabled.collectAsState()
+                val windowsMediaConsent by smtc.consent.collectAsState()
                 var mediaPeerEpoch by remember(window) { mutableIntStateOf(0) }
-                if (useWindowsMedia) {
+                if (windowsMediaConsent.allowed) {
                     DisposableEffect(window) {
                         val interest = java.awt.event.HierarchyEvent.DISPLAYABILITY_CHANGED.toLong() or
                             java.awt.event.HierarchyEvent.SHOWING_CHANGED.toLong()
@@ -143,8 +143,8 @@ fun main() {
                         window.addHierarchyListener(peer)
                         onDispose { window.removeHierarchyListener(peer) }
                     }
-                    LaunchedEffect(window, windowVisible, mediaPeerEpoch) {
-                        if (windowVisible) smtc.bind(window) { windowVisible && window.isShowing }
+                    LaunchedEffect(window, windowVisible, mediaPeerEpoch, windowsMediaConsent) {
+                        if (windowVisible) smtc.bind(window, windowsMediaConsent) { windowVisible && window.isShowing }
                     }
                 }
                 val shellMode = DesktopShellLayoutPreference.mode

@@ -1,4 +1,4 @@
-use crate::mailbox::{BUTTONS, Mailbox, NEXT, PAUSE, PLAY, PREVIOUS};
+use crate::mailbox::{BUTTONS, MAX_TIMELINE_US, Mailbox, NEXT, PAUSE, PLAY, PREVIOUS, SEEK_POSITION};
 use std::{
     cell::RefCell,
     slice,
@@ -8,9 +8,10 @@ use std::{
     },
 };
 use windows::{
-    Foundation::TypedEventHandler,
+    Foundation::{TimeSpan, TypedEventHandler},
     Media::{
-        MediaPlaybackStatus, MediaPlaybackType, SystemMediaTransportControls,
+        MediaPlaybackStatus, MediaPlaybackType, PlaybackPositionChangeRequestedEventArgs, SystemMediaTransportControls,
+        SystemMediaTransportControlsTimelineProperties,
         SystemMediaTransportControlsButton, SystemMediaTransportControlsButtonPressedEventArgs,
     },
     Win32::{
@@ -55,6 +56,7 @@ struct Session {
     hwnd: HWND,
     controls: SystemMediaTransportControls,
     token: Option<i64>,
+    position_token: Option<i64>,
     lease: u64,
     mailbox: Arc<Mutex<Mailbox>>,
     _apartment: Apartment,
@@ -79,21 +81,23 @@ impl Session {
         let controls: SystemMediaTransportControls = unsafe { factory.GetForWindow(hwnd)? };
         clear(&controls)?;
         Ok(Self {
-            hwnd, controls, token: None, lease: 0,
+            hwnd, controls, token: None, position_token: None, lease: 0,
             mailbox: Arc::new(Mutex::new(Mailbox::default())),
             _apartment: apartment, _claim: claim,
         })
     }
 
     fn unsubscribe(&mut self) -> Result<()> {
-        if let Some(token) = self.token {
-            self.controls.RemoveButtonPressed(token)?;
-            self.token = None;
-        }
-        Ok(())
+        let buttons = if let Some(token) = self.token {
+            self.controls.RemoveButtonPressed(token).map(|_| { self.token = None; })
+        } else { Ok(()) };
+        let position = if let Some(token) = self.position_token {
+            self.controls.RemovePlaybackPositionChangeRequested(token).map(|_| { self.position_token = None; })
+        } else { Ok(()) };
+        buttons.and(position)
     }
 
-    fn subscribe(&mut self) -> Result<u64> {
+    fn subscribe(&mut self, seek: bool) -> Result<u64> {
         let lease = self.lease.checked_add(1).ok_or_else(|| Error::from_hresult(E_FAIL))?;
         self.lease = lease;
         let inbox = self.mailbox.clone();
@@ -115,15 +119,28 @@ impl Session {
             Ok(())
         });
         self.token = Some(self.controls.ButtonPressed(&callback)?);
+        if seek {
+            let inbox = self.mailbox.clone();
+            let seek = TypedEventHandler::<
+                SystemMediaTransportControls,
+                PlaybackPositionChangeRequestedEventArgs,
+            >::new(move |_, arg| {
+                let Ok(arg) = arg.ok() else { return Ok(()); };
+                let ticks = arg.RequestedPlaybackPosition()?.Duration;
+                if let Ok(mut queue) = inbox.lock() { queue.push_seek(lease, ticks); }
+                Ok(())
+            });
+            self.position_token = Some(self.controls.PlaybackPositionChangeRequested(&seek)?);
+        }
         Ok(lease)
     }
 
     fn disarm(&self) -> Result<()> {
-        self.mailbox.lock().map_err(|_| Error::from_hresult(E_FAIL))?.arm(0, 0, 0);
+        self.mailbox.lock().map_err(|_| Error::from_hresult(E_FAIL))?.arm(0, 0, 0, 0);
         Ok(())
     }
 
-    fn publish(&mut self, revision: i64, status: i32, buttons: i32, title: &HSTRING, artist: &HSTRING) -> Result<()> {
+    fn publish(&mut self, revision: i64, status: i32, buttons: i32, duration_us: i64, position_us: i64, title: &HSTRING, artist: &HSTRING) -> Result<()> {
         if !owns_window(self.hwnd) {
             return Err(Error::from_hresult(E_INVALIDARG));
         }
@@ -134,10 +151,15 @@ impl Session {
             let _ = clear(&self.controls);
             return Err(error);
         }
-        if status == 0 && revision == 0 && buttons == 0 {
+        if status == 0 && revision == 0 && buttons == 0 && duration_us == 0 && position_us == 0 {
             return clear(&self.controls);
         }
-        if revision <= 0 || !matches!(status, 1 | 2) || buttons & !BUTTONS != 0 {
+        let seek = buttons & SEEK_POSITION != 0;
+        if revision <= 0 || !matches!(status, 1 | 2) || buttons & !BUTTONS != 0
+            || (seek && !(1..=MAX_TIMELINE_US).contains(&duration_us))
+            || (!seek && duration_us != 0) || !(0..=duration_us).contains(&position_us)
+        {
+            let _ = clear(&self.controls);
             return Err(Error::from_hresult(E_INVALIDARG));
         }
         // Call WinRT without a mailbox lock. Event publication is armed only after
@@ -156,9 +178,10 @@ impl Session {
             } else {
                 MediaPlaybackStatus::Paused
             })?;
-            let lease = self.subscribe()?;
+            set_timeline(&self.controls, duration_us, position_us)?;
+            let lease = self.subscribe(seek)?;
             self.controls.SetIsEnabled(true)?;
-            self.mailbox.lock().map_err(|_| Error::from_hresult(E_FAIL))?.arm(revision, lease, buttons);
+            self.mailbox.lock().map_err(|_| Error::from_hresult(E_FAIL))?.arm(revision, lease, buttons, duration_us);
             Ok(())
         })();
         if result.is_err() {
@@ -168,7 +191,18 @@ impl Session {
         result
     }
 
-    fn poll(&self) -> Result<Option<(i64, i32)>> {
+    fn timeline(&self, revision: i64, duration_us: i64, position_us: i64) -> Result<()> {
+        if !owns_window(self.hwnd)
+            || !self.mailbox.lock().map_err(|_| Error::from_hresult(E_FAIL))?.allows_timeline(revision, duration_us)
+            || !(0..=duration_us).contains(&position_us)
+        {
+            return Err(Error::from_hresult(E_INVALIDARG));
+        }
+        // WinRT calls run on the owner thread without a mailbox lock.
+        set_timeline(&self.controls, duration_us, position_us)
+    }
+
+    fn poll(&self) -> Result<Option<(i64, i32, i64)>> {
         if !owns_window(self.hwnd) {
             return Err(Error::from_hresult(E_INVALIDARG));
         }
@@ -215,11 +249,25 @@ fn set_buttons(value: &SystemMediaTransportControls, buttons: i32) -> Result<()>
     ].into_iter().collect()
 }
 
+fn set_timeline(value: &SystemMediaTransportControls, duration_us: i64, position_us: i64) -> Result<()> {
+    let end = TimeSpan { Duration: duration_us.checked_mul(10).ok_or_else(|| Error::from_hresult(E_INVALIDARG))? };
+    let position = TimeSpan { Duration: position_us.checked_mul(10).ok_or_else(|| Error::from_hresult(E_INVALIDARG))? };
+    let zero = TimeSpan { Duration: 0 };
+    let timeline = SystemMediaTransportControlsTimelineProperties::new()?;
+    timeline.SetStartTime(zero)?;
+    timeline.SetMinSeekTime(zero)?;
+    timeline.SetPosition(position)?;
+    timeline.SetMaxSeekTime(end)?;
+    timeline.SetEndTime(end)?;
+    value.UpdateTimelineProperties(&timeline)
+}
+
 fn clear(value: &SystemMediaTransportControls) -> Result<()> {
     [
         value.SetIsEnabled(false),
         set_buttons(value, 0),
         value.SetPlaybackStatus(MediaPlaybackStatus::Closed),
+        set_timeline(value, 0, 0),
         value.DisplayUpdater().and_then(|updater| {
             let removed = updater.ClearAll();
             let committed = updater.Update();
@@ -255,7 +303,7 @@ unsafe fn text(ptr: *const u16, length: u32) -> Result<HSTRING> {
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn MeloXSmtcAbiVersion() -> u32 { 2 }
+pub extern "system" fn MeloXSmtcAbiVersion() -> u32 { 3 }
 
 #[unsafe(no_mangle)]
 pub extern "system" fn MeloXSmtcOpen(hwnd: HWND) -> i32 {
@@ -270,24 +318,32 @@ pub extern "system" fn MeloXSmtcOpen(hwnd: HWND) -> i32 {
 /// Each pointer, when its length is nonzero, covers that many UTF-16 units for this call.
 #[unsafe(no_mangle)]
 pub unsafe extern "system" fn MeloXSmtcPublish(
-    revision: i64, status: i32, buttons: i32, title: *const u16, title_len: u32,
+    revision: i64, status: i32, buttons: i32, duration_us: i64, position_us: i64, title: *const u16, title_len: u32,
     artist: *const u16, artist_len: u32,
 ) -> i32 {
     reply(with_session(|session| {
         let title = unsafe { text(title, title_len)? };
         let artist = unsafe { text(artist, artist_len)? };
-        session.publish(revision, status, buttons, &title, &artist)
+        session.publish(revision, status, buttons, duration_us, position_us, &title, &artist)
     }))
 }
 
-/// revision_out must designate one writable, aligned, caller-owned i64.
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn MeloXSmtcPoll(revision_out: *mut i64) -> i32 {
-    if revision_out.is_null() || !revision_out.is_aligned() { return E_INVALIDARG.0; }
-    unsafe { revision_out.write(0) };
+pub extern "system" fn MeloXSmtcSetTimeline(revision: i64, duration_us: i64, position_us: i64) -> i32 {
+    reply(with_session(|session| session.timeline(revision, duration_us, position_us)))
+}
+
+/// Both output pointers must designate distinct, aligned, writable caller-owned i64 values.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn MeloXSmtcPoll(revision_out: *mut i64, position_out: *mut i64) -> i32 {
+    if revision_out.is_null() || position_out.is_null() || !revision_out.is_aligned()
+        || !position_out.is_aligned() || revision_out == position_out {
+        return E_INVALIDARG.0;
+    }
+    unsafe { revision_out.write(0); position_out.write(0); }
     match with_session(|session| session.poll()) {
-        Ok(Some((revision, button))) => {
-            unsafe { revision_out.write(revision) };
+        Ok(Some((revision, button, position))) => {
+            unsafe { revision_out.write(revision); position_out.write(position); }
             button
         }
         Ok(None) => 0,

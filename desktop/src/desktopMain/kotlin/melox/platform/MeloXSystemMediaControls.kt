@@ -150,7 +150,7 @@ internal class MeloXSystemMediaControls {
         if (song == null || occurrence == null || queue.index != index) return model.snapshot(SystemMediaInput())
         val selected = AudioPlayer.currentTrack.value
         val expected = song.providerTrack?.id ?: MusicResourceId(MusicSource.Netease, song.id.toString())
-        val ownsMedia = selected?.id == expected
+        val ownsMedia = selected?.id == expected && player.ownsSystemMediaClock(occurrence)
         val wrap = player.repeatMode.value == PlaybackCommands.REPEAT_ALL && queue.songs.size > 1
         val audio = AudioPlayer.state.value
         return model.snapshot(SystemMediaInput(occurrence, song.name,

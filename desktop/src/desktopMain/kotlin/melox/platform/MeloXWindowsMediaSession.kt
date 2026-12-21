@@ -16,17 +16,19 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-internal interface MeloXSmtcNativeV2 : StdCallLibrary {
+internal interface MeloXSmtcNativeV3 : StdCallLibrary {
     fun MeloXSmtcAbiVersion(): Int
     fun MeloXSmtcOpen(hwnd: Pointer): Int
-    fun MeloXSmtcPublish(revision: Long, status: Int, buttons: Int,
+    fun MeloXSmtcPublish(revision: Long, status: Int, buttons: Int, seekDurationUs: Long, positionUs: Long,
         title: WString, titleLength: Int, artist: WString, artistLength: Int): Int
-    fun MeloXSmtcPoll(revision: LongByReference): Int
+    fun MeloXSmtcSetTimeline(revision: Long, durationUs: Long, positionUs: Long): Int
+    fun MeloXSmtcPoll(revision: LongByReference, positionUs: LongByReference): Int
     fun MeloXSmtcClose(): Int
 }
 
@@ -38,8 +40,8 @@ internal object MeloXWindowsMediaSession {
 
     // This experimental permission is deliberately session-only and is never restored
     // from another profile or an earlier app instance.
-    private val wanted = MutableStateFlow(false)
-    val enabled = wanted.asStateFlow()
+    private val wanted = MutableStateFlow(WindowsSmtcConsent())
+    val consent = wanted.asStateFlow()
     private val current = MutableStateFlow(State.Off)
     val state = current.asStateFlow()
 
@@ -60,7 +62,8 @@ internal object MeloXWindowsMediaSession {
 
     fun setEnabled(value: Boolean) {
         if (value && !packagedSupported) return
-        wanted.value = value
+        val epoch = if (value) contextEpoch() else null
+        wanted.update { if (it.allowed == value) it else WindowsSmtcConsent(value, it.generation + 1L, epoch) }
         if (!value) current.value = State.Off
     }
 
@@ -74,16 +77,34 @@ internal object MeloXWindowsMediaSession {
                     resource.takeIf { name == Resource.removePrefix("/") }
             }
             val dll = Native.extractFromResourcePath(Resource, pinnedLoader)
-            Native.load(dll.absolutePath, MeloXSmtcNativeV2::class.java).takeIf { it.MeloXSmtcAbiVersion() == 2 }
+            Native.load(dll.absolutePath, MeloXSmtcNativeV3::class.java).takeIf { it.MeloXSmtcAbiVersion() == 3 }
         }.getOrNull()
     }
 
-    suspend fun bind(owner: Window, visible: () -> Boolean) = mutex.withLock {
-        if (!wanted.value || !visible()) return@withLock
+    private fun contextEpoch() = WindowsSmtcContextEpoch(
+        melox.music.provider.MusicProviderSelectionStore.revision.value,
+        melox.music.provider.ProviderAccountManager.sessionRevision.value,
+        melox.account.NeteaseSessionStore.revision.value,
+        melox.provider.jellyfin.JellyfinSessionStore.revision.value,
+        melox.provider.spotify.SpotifySessionStore.revision.value,
+        melox.provider.youtubemusic.YouTubeSessionStore.revision.value,
+    )
+
+    suspend fun bind(owner: Window, permission: WindowsSmtcConsent, visible: () -> Boolean) = mutex.withLock {
+        val ticket = WindowsSmtcTicket(permission, permission.grantedContext ?: return@withLock)
+        fun allowedContext() = ticket.permits(wanted.value, contextEpoch(), visible())
+        fun eligibleNow() = allowedContext() && owner.isDisplayable
+        fun revokeChangedContext() {
+            if (ticket.epoch != contextEpoch() && wanted.compareAndSet(permission, WindowsSmtcConsent(false, permission.generation + 1L))) {
+                current.value = State.Off
+            }
+        }
+        revokeChangedContext()
+        if (!allowedContext()) return@withLock
         if (!packagedSupported) { current.value = State.Unavailable; return@withLock }
-        // Called by the actual main Compose Window, not its tray/lyrics/child windows.
-        while (currentCoroutineContext().isActive && visible() && !owner.isDisplayable) delay(80)
-        if (!wanted.value || !visible() || !owner.isDisplayable) return@withLock
+        while (currentCoroutineContext().isActive && allowedContext() && !owner.isDisplayable) delay(80)
+        revokeChangedContext()
+        if (!eligibleNow()) return@withLock
         val hwnd = runCatching { Native.getWindowPointer(owner) }.getOrNull()
         if (hwnd == null || Pointer.nativeValue(hwnd) == 0L) {
             current.value = State.Unavailable
@@ -95,7 +116,6 @@ internal object MeloXWindowsMediaSession {
         try {
             val code = withContext(worker) {
                 val dll = loaded ?: return@withContext -1
-                fun eligibleNow(): Boolean = wanted.value && visible() && owner.isDisplayable
                 driveWindowsSmtc(
                     NativeWindowsSmtcBackend(dll, hwnd),
                     eligible = { withContext(Dispatchers.Main.immediate) { eligibleNow() } },
@@ -105,39 +125,46 @@ internal object MeloXWindowsMediaSession {
                     dispatch = { event -> withContext(Dispatchers.Main.immediate) {
                         // A source/queue occurrence/consent change after polling must not act on a different song.
                         if (eligibleNow()) {
-                            event.allowedBy(control.snapshot().windowsFrame())?.let { control.execute(event.revision, it) }
+                            val request = event.allowedBy(control.snapshot().windowsFrame())
+                            if (request != null && eligibleNow()) control.execute(event.revision, request)
                         }
                     } },
                     pause = { delay(140) },
-                    onOpened = { current.value = State.Connected },
+                    onOpened = { if (wanted.value == permission && contextEpoch() == ticket.epoch) current.value = State.Connected },
                 )
             }
-            current.value = if (wanted.value && code < 0) State.Unavailable else State.Off
+            revokeChangedContext()
+            current.value = if (wanted.value == permission && code < 0) State.Unavailable else State.Off
             if (code < 0) logInfo("MeloXWindowsSMTC", "SMTC not available (HRESULT 0x"+code.toUInt().toString(16)+")")
         } catch (cancelled: CancellationException) {
             current.value = State.Off
             throw cancelled
         } catch (_: Exception) {
-            current.value = if (wanted.value) State.Unavailable else State.Off
+            current.value = if (wanted.value == permission) State.Unavailable else State.Off
         } catch (_: LinkageError) {
-            current.value = if (wanted.value) State.Unavailable else State.Off
+            current.value = if (wanted.value == permission) State.Unavailable else State.Off
         } finally {
             worker.close()
         }
     }
 }
 
-internal class NativeWindowsSmtcBackend(private val api: MeloXSmtcNativeV2, private val hwnd: Pointer) : WindowsSmtcBackend {
+internal class NativeWindowsSmtcBackend(private val api: MeloXSmtcNativeV3, private val hwnd: Pointer) : WindowsSmtcBackend {
     private val revision = LongByReference()
+    private val positionUs = LongByReference()
     override fun open() = api.MeloXSmtcOpen(hwnd)
     override fun publish(frame: WindowsSmtcFrame) = api.MeloXSmtcPublish(
-        frame.revision, frame.status, frame.buttons,
+        frame.revision, frame.status, frame.buttons, frame.seekDurationUs, frame.positionUs,
         WString(frame.title), frame.title.length, WString(frame.artist), frame.artist.length,
     )
-    override fun read(): WindowsSmtcRead = when (val code = api.MeloXSmtcPoll(revision)) {
+    override fun publishTimeline(revision: Long, durationUs: Long, positionUs: Long) =
+        api.MeloXSmtcSetTimeline(revision, durationUs, positionUs)
+    override fun read(): WindowsSmtcRead = when (val code = api.MeloXSmtcPoll(revision, positionUs)) {
         0 -> WindowsSmtcRead.Empty
         WindowsSmtcPlay, WindowsSmtcPause, WindowsSmtcNext, WindowsSmtcPrevious ->
             WindowsSmtcRead.Event(WindowsSmtcEvent(revision.value, code))
+        WindowsSmtcSeekPosition ->
+            WindowsSmtcRead.Event(WindowsSmtcEvent(revision.value, code, positionUs.value))
         else -> WindowsSmtcRead.Failed(if (code < 0) code else -1)
     }
     override fun close() = api.MeloXSmtcClose()

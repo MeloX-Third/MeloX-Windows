@@ -511,6 +511,14 @@ class MeloXDesktopPlayer internal constructor(
         }
     }
 
+    /** Read-only: a repeated resource ID cannot make an outgoing decoder own this occurrence. */
+    fun ownsSystemMediaClock(occurrence: String): Boolean {
+        val entry = items.getOrNull(currentMediaItemIndex) ?: return false
+        val selected = AudioPlayer.currentTrack.value ?: return false
+        return !deferredRestore && playingEntryId == occurrence && entry.entryId == occurrence &&
+            classicQueueIndex(listOf(entry.song), 0, selected) == 0
+    }
+
     private fun sampleOwnedClock(): Boolean {
         val entry=items.getOrNull(currentMediaItemIndex) ?: return false
         val selected=AudioPlayer.currentTrack.value ?: return false

@@ -73,7 +73,8 @@ internal fun PinnedPlaybackSettings() {
 @Composable
 private fun WindowsSystemMediaSetting() {
     val smtc = melox.platform.MeloXWindowsMediaSession
-    val optedIn by smtc.enabled.collectAsState()
+    val permission by smtc.consent.collectAsState()
+    val optedIn = permission.allowed
     val state by smtc.state.collectAsState()
     val hint = when {
         !smtc.packagedSupported -> "ui.settings.windows_system_media.unavailable"

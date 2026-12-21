@@ -1,5 +1,8 @@
 package melox.music.provider
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import melox.account.NeteaseSessionStore
 import melox.music.model.MusicSource
 import melox.provider.applemusic.AppleMusicSessionStore
@@ -15,6 +18,13 @@ import melox.provider.youtubemusic.YouTubeSessionStore
 class ProviderAccountManager(
     private val neteaseSessionStore: NeteaseSessionStore? = null,
 ) {
+    companion object {
+        private val sessionEpoch = MutableStateFlow(0L)
+        /** A process-local transition counter. It deliberately contains no account or provider identifier. */
+        val sessionRevision = sessionEpoch.asStateFlow()
+        fun noteSessionChanged() { sessionEpoch.update { it + 1L } }
+    }
+
     data class AccountState(
         val source: MusicSource,
         val loggedIn: Boolean,
@@ -42,6 +52,7 @@ class ProviderAccountManager(
     fun allStates(): List<AccountState> = MusicSource.entries.map(::state)
 
     fun logout(source: MusicSource) {
+        if (source != MusicSource.Local) noteSessionChanged()
         if (source != MusicSource.Local && source != MusicSource.Netease) {
             melox.recommendation.LocalRecommendationStore.clearPersonalization()
             melox.recommendation.LocalRecommendationEngine.stop()
