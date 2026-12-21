@@ -122,7 +122,11 @@ private fun NetworkQualitySettings() {
 @Composable
 private fun PinnedAutoMixSettings() {
     var settings by remember { mutableStateOf(MeloXAutoMixSettings.read()) }
-    fun refresh() { settings = MeloXAutoMixSettings.read() }
+    var skipQuietOpening by remember { mutableStateOf(MeloXPlaybackModePreferences.skipQuietOpeningExplicitlyEnabled()) }
+    fun refresh() {
+        settings = MeloXAutoMixSettings.read()
+        skipQuietOpening = MeloXPlaybackModePreferences.skipQuietOpeningExplicitlyEnabled()
+    }
     val modes = MeloXPlaybackModeRuntime
     var intro by remember { mutableStateOf(false) }
     SettingsGlassGroup {
@@ -147,7 +151,7 @@ private fun PinnedAutoMixSettings() {
                 MeloXPlaybackModePreferences.setAutoMixString("automix_mode", it.name); refresh()
             }
             if (settings.mode == MeloXAutoMixMode.Smart) {
-                SettingsExternalToggleRow(pinnedString("settings_skip_quiet_opening"), settings.skipQuietOpening, "automix_skip_quiet_opening") {
+                SettingsExternalToggleRow(pinnedString("settings_skip_quiet_opening"), skipQuietOpening, "automix_skip_quiet_opening") {
                     MeloXPlaybackModePreferences.setAutoMixBoolean("automix_skip_quiet_opening", it); refresh()
                 }
                 // v0.6.5 hardcodes these labels in SettingsScreen.kt:1314–1327.
