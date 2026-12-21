@@ -734,6 +734,7 @@ private fun MeloXLibraryPlaylistSearchField(
                 textStyle = TextStyle(
                     color = foreground,
                     fontSize = 17.sp,
+                    fontFamily = melox.ui.theme.MeloXTypography.family,
                 ),
                 modifier = Modifier.fillMaxWidth(),
             )
