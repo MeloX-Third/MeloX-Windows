@@ -250,8 +250,21 @@ fun SearchScreen(
     val linkedKind = (publicLink as? PublicCatalogLink.Reference)?.kind
     val fixedCatalogKind = linkedKind.takeIf { effectiveSource.builtIn == MusicSource.Netease && !libraryScope }
     val resultKind = fixedCatalogKind ?: kind
-    val resultKinds = fixedCatalogKind?.let(::listOf) ?: availableKinds
-    val selectResultKind: (MeloXSearchKind) -> Unit = { if (fixedCatalogKind == null) kind = it }
+    // People search is the existing NetEase catalog capability, not private Library or an aggregate provider lookup.
+    val peopleCatalog = effectiveSource.builtIn == MusicSource.Netease && !libraryScope
+    val scopeKinds = if (peopleCatalog) availableKinds else availableKinds - MeloXSearchKind.Users
+    val resultKinds = fixedCatalogKind?.let(::listOf) ?: scopeKinds
+    var peopleSubmittedQuery by remember(desktop, effectiveSource, sessionRevision, libraryScope) { mutableStateOf<String?>(null) }
+    val widePeopleSearch = desktop && kind == MeloXSearchKind.Users
+    val widePeopleWaitingForSubmit = widePeopleSearch && query.trim() != peopleSubmittedQuery
+    val selectResultKind: (MeloXSearchKind) -> Unit = { selected ->
+        if (fixedCatalogKind == null && selected in scopeKinds) {
+            if (desktop && selected == MeloXSearchKind.Users && peopleCatalog && publicLink == null) {
+                peopleSubmittedQuery = query.trim().takeIf(String::isNotBlank)
+            } else if (selected != MeloXSearchKind.Users) peopleSubmittedQuery = null
+            kind = selected
+        }
+    }
     val launch = melox.ui.navigation.MeloXSearchLaunchBus.request
     LaunchedEffect(launch, source) {
         if (launch == null || launch.source != null && launch.source != source) return@LaunchedEffect
@@ -267,8 +280,8 @@ fun SearchScreen(
         melox.ui.navigation.MeloXSearchLaunchBus.consume(launch)
     }
 
-    LaunchedEffect(effectiveSource, availableKinds) {
-        if (kind !in availableKinds || (MeloXSettingsRuntime.desktopLayoutEnabled && kind == MeloXSearchKind.Users)) {
+    LaunchedEffect(effectiveSource, scopeKinds) {
+        if (kind !in scopeKinds) {
             kind = MeloXSearchKind.Songs
         }
     }
@@ -298,7 +311,7 @@ fun SearchScreen(
         finally { categoryLoading = false }
     }
     // Optional traffic: do not turn an aggregate, library or linked-track search into a NetEase query.
-    val wantedSuggestion = if (publicLink != null) null else desktopSuggestionPrefix(query, effectiveSource.builtIn, desktop,
+    val wantedSuggestion = if (publicLink != null || widePeopleSearch) null else desktopSuggestionPrefix(query, effectiveSource.builtIn, desktop,
         privateLibrary = libraryScope, unifiedSongs = unifiedEnabled && requestedSource == null && kind == MeloXSearchKind.Songs)
         ?.takeUnless { it == submittedSuggestionText }
     val currentSuggestion = rememberUpdatedState(wantedSuggestion)
@@ -318,7 +331,7 @@ fun SearchScreen(
         }
     }
 
-    LaunchedEffect(query, kind, effectiveSource, searchTrigger, unifiedEnabled, unifiedSources, sessionRevision, libraryScope, providerGeneration, providerPage) {
+    LaunchedEffect(query, kind, effectiveSource, searchTrigger, unifiedEnabled, unifiedSources, sessionRevision, libraryScope, providerGeneration, providerPage, desktop, peopleSubmittedQuery) {
         unifiedFailures = emptyList()
         songs = emptyList(); providerSongs = emptyList(); media = emptyList()
         providerPlaylists = emptyList(); providerAlbums = emptyList(); providerArtists = emptyList()
@@ -332,6 +345,13 @@ fun SearchScreen(
             return value
         }
         val keyword = query.trim()
+        if (kind == MeloXSearchKind.Users && (!peopleCatalog ||
+                (desktop && (publicLink != null || peopleSubmittedQuery != keyword)))) {
+            // No suggestions or provider dispatch while typing, restoring a route, or changing scope.
+            error = null
+            loading = false
+            return@LaunchedEffect
+        }
         if (keyword.isBlank()) {
             songs = emptyList()
             providerSongs = emptyList()
@@ -516,7 +536,11 @@ fun SearchScreen(
                     error = "${effectiveSource.displayName} 不提供${kind.title}搜索"
                 } else {
                     runCatching { universal.searchMedia(keyword, kind) }
-                        .onSuccess { media = it; songs = emptyList() }
+                        .onSuccess { found ->
+                            media = if (widePeopleSearch) found.filter { it.kind == MeloXSearchKind.Users && it.id > 0L }
+                                .distinctBy(MeloXSearchMediaItem::id) else found
+                            songs = emptyList()
+                        }
                         .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error = it.message ?: "搜索失败" }
                 }
             }
@@ -573,8 +597,16 @@ fun SearchScreen(
             )
             MeloXSettingsRuntime.desktopLayoutEnabled -> melox.ui.desktop.MeloXDesktopSearchScaffold(
                 query = query,
-                onQuery = { query = it; submittedSuggestionText = null; skipSearchDebounce = false },
+                onQuery = {
+                    query = it
+                    if (widePeopleSearch) peopleSubmittedQuery = null
+                    submittedSuggestionText = null
+                    skipSearchDebounce = false
+                },
                 onSubmit = {
+                    if (widePeopleSearch && peopleCatalog && publicLink == null) {
+                        peopleSubmittedQuery = query.trim().takeIf(String::isNotBlank)
+                    }
                     submittedSuggestionText = query.trim()
                     skipSearchDebounce = true
                     searchTrigger += 1
@@ -590,7 +622,15 @@ fun SearchScreen(
                         rememberSearchQuery(picked); history = searchHistory()
                     }
                 },
-                idleHistory = if (history.isEmpty()) null else ({ SearchHistoryList(history, { pickHistory(it); submittedSuggestionText = it }, clearHistory) }),
+                idleHistory = if (history.isEmpty() || (widePeopleWaitingForSubmit && query.isNotBlank())) null else ({
+                    SearchHistoryList(history, { picked ->
+                        if (widePeopleSearch && peopleCatalog && publicCatalogLink(picked) == null) {
+                            peopleSubmittedQuery = picked.trim().takeIf(String::isNotBlank)
+                        }
+                        pickHistory(picked)
+                        submittedSuggestionText = picked
+                    }, clearHistory)
+                }),
                 searchCopy = melox.search.desktopSearchCopy(effectiveSource.builtIn?.storageValue, effectiveSource.displayName,
                     !localDirect && unifiedEnabled && requestedSource == null && kind == MeloXSearchKind.Songs, !localDirect && libraryScope, { melox.ui.desktop.desktopString(it) }),
                 extensions = { if(!localDirect) melox.ui.desktop.DesktopPluginEntries(melox.plugin.PluginUiSlot.Search, query = query) },
@@ -619,7 +659,7 @@ fun SearchScreen(
                 loading = if(localDirect && publicLink == null) query.isNotBlank() && localSnapshot==null && !localFailure else loading,
                 error = if(localDirect && publicLink == null) { if(localFailure) melox.ui.desktop.desktopString("ui.desktop.search.local.failed") else null } else error,
                 sourceFailures = unifiedFailures.map { "${it.sourceId.displayName}：${it.message}" },
-                searched = query.isNotBlank(),
+                searched = query.isNotBlank() && !widePeopleWaitingForSubmit,
                 songs = songs,
                 providerSongs = visibleProviderSongs,
                 localSearchPager = pager,
