@@ -275,6 +275,8 @@ internal fun MeloXLibraryPlaylistDetailScreen(
     }
     val tokens = remember(local, songs) { local?.let { playlistTrackOccurrences(it, songs) }.orEmpty() }
     val visibleTokens = remember(slots, tokens) { if (tokens.isEmpty()) emptyList() else slots.map(tokens::get) }
+    var pendingLocalRemoval by remember(local) { mutableStateOf<melox.ui.desktop.DesktopLocalPlaylistOccurrenceRemoval?>(null) }
+    var committingLocalRemoval by remember(local) { mutableStateOf(false) }
     fun playVisible(index: Int, shuffle: Boolean = false) {
         if (index !in filteredSongs.indices) return
         val order = if (shuffle) filteredSongs.indices.shuffled() else null
@@ -500,6 +502,10 @@ internal fun MeloXLibraryPlaylistDetailScreen(
                         items = filteredSongs,
                         key = { index, song -> "${song.id}:$index" },
                      ) { index, song ->
+                        val removal = providerPlaylist?.takeIf { it.id == local && !loading && errorMessage == null }
+                            ?.let { target -> visibleTokens.getOrNull(index)?.let { occurrence ->
+                                melox.ui.desktop.DesktopLocalPlaylistOccurrenceRemoval(target, occurrence, song.name)
+                            } }
                         Column {
                         MeloXPlaylistTrackRow(
                             song = song,
@@ -508,6 +514,7 @@ internal fun MeloXLibraryPlaylistDetailScreen(
                             onClick = { playVisible(index) },
                             onPlayNext = { PlaybackCommands.playNext(song) },
                             onPlayLast = { PlaybackCommands.addToQueue(song) },
+                            onRemoveLocalOccurrence = removal?.let { { pendingLocalRemoval = it } },
                             localMoveOptions = if (!loading && !movingLocalTrack && sortMode == MeloXPlaylistSortMode.Original)
                                 desktopLocalPlaylistMoves(providerPlaylist, songs, song, searchQuery) else emptyList(),
                             onLocalMove = { move ->
@@ -580,6 +587,30 @@ internal fun MeloXLibraryPlaylistDetailScreen(
                 .background(Color.Black.copy(alpha = .85f), RoundedCornerShape(12.dp))
                 .testTag("playlist-operation-error").clickable { errorMessage = null }.padding(12.dp), color = Color.White)
         }
+    }
+    pendingLocalRemoval?.let { request ->
+        melox.ui.desktop.DesktopMessageDialog("ui.playlists.remove_song", request.confirmation(),
+            onDismiss = { if (!committingLocalRemoval) pendingLocalRemoval = null },
+            confirmKey = "ui.playlists.remove_song", enabled = !committingLocalRemoval, onConfirm = {
+                if (!committingLocalRemoval) {
+                    committingLocalRemoval = true
+                    scope.launch {
+                        try {
+                            request.commit()
+                            pendingLocalRemoval = null
+                            refreshPlaylist()
+                            onProviderPlaylistChanged()
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            pendingLocalRemoval = null
+                            errorMessage = failure.message ?: "移除歌曲失败"
+                        } finally {
+                            committingLocalRemoval = false
+                        }
+                    }
+                }
+            })
     }
     val editableLocal = localPlaylistEditTarget(providerPlaylist,
         detail?.summary?.providerPlaylist.takeIf { !loading && errorMessage == null && providedSongs == null })
@@ -930,6 +961,7 @@ private fun MeloXPlaylistTrackRow(
     endAction: MeloXSwipeAction?,
     localMoveOptions: List<DesktopLocalPlaylistMove>,
     onLocalMove: (DesktopLocalPlaylistMove) -> Unit,
+    onRemoveLocalOccurrence: (() -> Unit)?,
 ) {
     MeloXSwipeActionRow(
         startActions = listOf(
@@ -970,18 +1002,26 @@ private fun MeloXPlaylistTrackRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (localMoveOptions.isNotEmpty()) {
+            if (localMoveOptions.isNotEmpty() || onRemoveLocalOccurrence != null) {
                 var expanded by remember(song.providerTrack?.id) { mutableStateOf(false) }
+                var removeAtMenuOpen by remember(song.providerTrack?.id) { mutableStateOf<(() -> Unit)?>(null) }
                 Box {
                     IconButton(
-                        onClick = { expanded = true },
-                        modifier = Modifier.testTag("compact-playlist-local-reorder").semantics {
+                        onClick = { removeAtMenuOpen = onRemoveLocalOccurrence; expanded = true },
+                        modifier = Modifier.testTag(if (localMoveOptions.isEmpty()) "compact-playlist-local-membership" else "compact-playlist-local-reorder").semantics {
                             contentDescription = melox.ui.desktop.desktopString("ui.common.more")
                         },
                     ) {
                         melox.ui.foundation.MeloXSymbolIcon(melox.ui.foundation.MeloXSymbol.Ellipsis, color = foreground, size = 18)
                     }
-                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false; removeAtMenuOpen = null }) {
+                        removeAtMenuOpen?.let { remove ->
+                            DropdownMenuItem(
+                                text = { Text(melox.ui.desktop.desktopString("ui.playlists.remove_song")) },
+                                onClick = { expanded = false; removeAtMenuOpen = null; remove() },
+                                modifier = Modifier.testTag("compact-local-remove-entry"),
+                            )
+                        }
                         localMoveOptions.forEach { move ->
                             DropdownMenuItem(
                                 text = { Text(move.label(melox.settings.MeloXAppLanguage.locale)) },
