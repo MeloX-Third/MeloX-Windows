@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -122,6 +123,7 @@ internal fun MeloXDesktopDailyHistory(onBack: () -> Unit) {
             onPlayAll = { songs.firstOrNull()?.let { PlaybackCommands.playQueue(songs, it.id) } },
             onShuffle = { songs.shuffled().let { shuffled -> shuffled.firstOrNull()?.let { PlaybackCommands.playQueue(shuffled, it.id) } } },
             onRetry = ::refreshArchive, onSong = { PlaybackCommands.playQueue(songs, it.id) },
+            onIndexedSong = { song, index -> PlaybackCommands.playQueue(songs, song.id, selectedQueueIndex = index) },
             tag = "desktop-daily-history-detail")
         return
     }
@@ -174,9 +176,9 @@ internal fun MeloXDesktopDailyHistory(onBack: () -> Unit) {
                         Text(desktopPlatformString("daily-history-open-playlist"))
                     }
                 }
-                items(songs, key = { "${it.providerTrack?.id}:${it.id}" }) { song ->
+                itemsIndexed(songs, key = { index, song -> "daily-history-preview:${song.id}:$index" }) { index, song ->
                     Column(Modifier.fillMaxWidth().testTag("daily-history-preview-song:${song.id}")
-                        .clickable { PlaybackCommands.playQueue(songs, song.id) }.padding(12.dp)) {
+                        .clickable { PlaybackCommands.playQueue(songs, song.id, selectedQueueIndex = index) }.padding(12.dp)) {
                         Text(song.name)
                         Text(listOf(song.artists, song.album).filter(String::isNotBlank).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall)
