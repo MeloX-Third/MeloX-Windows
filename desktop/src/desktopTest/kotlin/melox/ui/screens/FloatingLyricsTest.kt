@@ -23,5 +23,9 @@ class FloatingLyricsTest {
         assertEquals(FloatingLyricLines("first", ""), select(1_500, MeloXSecondaryLyricMode.Hidden))
         assertEquals(FloatingLyricLines("first", "second"), select(1_500, MeloXSecondaryLyricMode.NextLine))
         assertEquals(FloatingLyricLines("second", ""), select(2_000, MeloXSecondaryLyricMode.Auto))
+        assertEquals(FloatingLyricLines("first", "translated"), select(1_500, MeloXSecondaryLyricMode.Translation, false))
+        assertEquals(FloatingLyricLines("first", "romanized"), select(1_500, MeloXSecondaryLyricMode.Romanization, false, false))
+        assertEquals(FloatingLyricLines("second", ""), select(2_000, MeloXSecondaryLyricMode.Translation))
+        assertNull(floatingLyricLines(null, 2_000, MeloXSecondaryLyricMode.Auto, true, true))
     }
 }

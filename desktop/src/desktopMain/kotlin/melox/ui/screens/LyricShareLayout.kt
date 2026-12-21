@@ -22,6 +22,9 @@ internal object LyricShareLayout {
 
     fun measure(lines: List<String>, font: Font, context: FontRenderContext): Result {
         require(lines.isNotEmpty()) { "请至少选择一行歌词" }
+        // Bound font shaping before building an attributed string from arbitrary imported lyrics.
+        // The visual row/height budget below remains the authority for readable exports.
+        require(lines.sumOf { it.length.toLong() } <= 65_536L) { "歌词图片过长，请减少选择的歌词行" }
         val rows = mutableListOf<Row>()
         var y = top
         for (line in lines) {

@@ -11,6 +11,10 @@ import melox.lyrics.LyricSource
 import melox.lyrics.LyricSyllable
 import melox.lyrics.LyricTimingKind
 import melox.lyrics.LyricsDocument
+import melox.library.PlaylistTrackOccurrence
+import melox.library.playlistTrackOccurrencesFromIdentities
+import melox.music.model.MusicResourceId
+import melox.music.model.MusicSource
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -25,17 +29,33 @@ class LocalMusicRepository internal constructor(private val preferences: MeloXPr
         .mapNotNull(::decodeTrack)
         .filterNot { it.contentUri.isBlank() }
 
+    /** Search must distinguish genuine no matches from a corrupt or unreadable index. */
+    @Synchronized
+    internal fun tracksForCatalogSearch(): List<LocalTrackRecord> {
+        val raw=preferences.getString("tracks",null) ?: return emptyList()
+        val values=JSONArray(raw)
+        return List(values.length()) { idx ->
+            checkNotNull(decodeTrack(values.optJSONObject(idx) ?: error("Malformed local catalog row")))
+                .also {check(it.contentUri.isNotBlank())}
+        }
+    }
+
     fun replaceTracks(value: List<LocalTrackRecord>) = transaction {
         val oldFavorites = tracks().associate { it.fileKey to it.isFavorite }
         writeTracks(value.map { track -> track.copy(isFavorite = oldFavorites[track.fileKey] ?: track.isFavorite) })
     }
 
-    private fun writeTracks(value: List<LocalTrackRecord>) {
-        val array = JSONArray()
-        value.distinctBy(LocalTrackRecord::fileKey).forEach { track ->
-            array.put(encodeTrack(track))
-        }
-        preferences.putString("tracks", array.toString())
+    private fun writeTracks(value: List<LocalTrackRecord>) =
+        preferences.putString("tracks", encodeTracks(value))
+
+    private fun encodeTracks(value: List<LocalTrackRecord>) = JSONArray().apply {
+        value.distinctBy(LocalTrackRecord::fileKey).forEach { put(encodeTrack(it)) }
+    }.toString()
+
+    /** Moving the selected scan root and its index together avoids a partial preference commit. */
+    internal fun commitSelectedDirectoryScan(records: List<LocalTrackRecord>, root: LocalScanRoot) = transaction {
+        val roots = scanRoots().filterNot { it.uri == root.uri } + root
+        preferences.putValues(mapOf("tracks" to encodeTracks(records), "roots" to encodeRoots(roots)))
     }
 
     @Synchronized
@@ -45,18 +65,43 @@ class LocalMusicRepository internal constructor(private val preferences: MeloXPr
         writeTracks(tracks().map { if (it.fileKey == fileKey) it.copy(isFavorite = favorite) else it })
     }
 
-    fun updateRecognition(fileKey: String, song: melox.model.SearchSong): Boolean = transaction {
-        val current = tracks().firstOrNull { it.fileKey == fileKey } ?: return@transaction false
-        replaceTracks(tracks().map {
-            if (it.fileKey != fileKey) it else it.copy(
+    /** The reconciliation already preserves only the verified file's favorite. */
+    internal fun replaceScannedTracks(records: List<LocalTrackRecord>) = transaction { writeTracks(records) }
+
+    fun updateRecognition(fileKey: String, song: melox.model.SearchSong): Boolean =
+        track(fileKey)?.let { updateRecognition(it, song) != null } == true
+
+    internal fun updateRecognition(expected: LocalTrackRecord, song: melox.model.SearchSong): LocalTrackRecord? {
+        if (song.id <= 0L) return null
+        val (observed, fingerprint) = expected.checkRecognitionDisk() ?: return null
+        return transaction {
+            val rows = tracks()
+            val current = rows.firstOrNull { it.fileKey == expected.fileKey } ?: return@transaction null
+            if (!current.hasSameIndexedSnapshot(expected) || !current.sameRecognition(expected) ||
+                !current.stillHasDiskStamp(observed)) return@transaction null
+            val updated = current.copy(
                 recognizedNeteaseId = song.id,
                 recognizedTitle = song.name,
                 recognizedArtist = song.artists,
                 recognizedAlbum = song.album,
                 recognizedArtworkUrl = song.artworkUrl,
+                cachedLyrics = current.cachedLyrics.takeIf { current.recognizedNeteaseId == null || current.recognizedNeteaseId == song.id },
+                fileObjectKey = observed.objectKey,
+                fileModifiedStamp = observed.modifiedStamp,
+                recognitionFingerprint = fingerprint,
             )
-        })
-        current.fileKey == fileKey
+            writeTracks(rows.map { if (it.fileKey == current.fileKey) updated else it })
+            updated
+        }
+    }
+
+    internal fun updateRecognizedLyrics(expected: LocalTrackRecord, lyrics: LyricsDocument): Boolean = transaction {
+        val rows = tracks()
+        val current = rows.firstOrNull { it.fileKey == expected.fileKey } ?: return@transaction false
+        if (!current.hasSameIndexedSnapshot(expected) || !current.sameRecognition(expected) ||
+            current.cachedLyrics != expected.cachedLyrics) return@transaction false
+        writeTracks(rows.map { if (it.fileKey == current.fileKey) current.copy(cachedLyrics = lyrics) else it })
+        true
     }
 
     fun updateLyrics(fileKey: String, lyrics: LyricsDocument): Boolean = transaction {
@@ -76,9 +121,64 @@ class LocalMusicRepository internal constructor(private val preferences: MeloXPr
     }
 
     fun savePlaylist(playlist: LocalPlaylist) = transaction {
-        val updated = playlists().filterNot { it.id == playlist.id } + playlist
+        writePlaylists(playlists().filterNot { it.id == playlist.id } + playlist)
+    }
+
+    /** Rename by stable local identity without moving the playlist or replacing its latest members. */
+    internal fun renamePlaylistInPlace(id: String, name: String): Boolean = transaction {
+        val all = playlists()
+        val index = all.indexOfFirst { it.id == id }
+        if (index < 0) return@transaction false
+        val current = all[index]
+        if (current.name != name) writePlaylists(all.toMutableList().apply { this[index] = current.copy(name = name) })
+        true
+    }
+
+    /** A stale visible revision cannot remove a different occurrence; raw unindexed slots are untouched. */
+    internal fun removePlaylistOccurrence(expected: PlaylistTrackOccurrence): Boolean = transaction {
+        val all = playlists()
+        val playlistIndex = all.indices.filter { all[it].id == expected.playlist.value }.singleOrNull()
+            ?: return@transaction false
+        val current = all[playlistIndex]
+        val indexed = tracks().mapTo(hashSetOf(), LocalTrackRecord::fileKey)
+        val visibleSlots = current.trackKeys.indices.filter { current.trackKeys[it] in indexed }
+        val identities = visibleSlots.map { MusicResourceId(MusicSource.Local, current.trackKeys[it]) }
+        val tokens = playlistTrackOccurrencesFromIdentities(expected.playlist, identities)
+        val visibleIndex = tokens.indices.filter { tokens[it] == expected }.singleOrNull() ?: return@transaction false
+        val nextKeys = current.trackKeys.toMutableList().apply { removeAt(visibleSlots[visibleIndex]) }
+        writePlaylists(all.toMutableList().apply { this[playlistIndex] = current.copy(trackKeys = nextKeys) })
+        true
+    }
+
+    /** Compare the visible neighbor under the same lock as the write, preserving any hidden slots. */
+    internal fun moveAdjacentPlaylistTrack(id: String, key: String, expectedNeighbor: String, upward: Boolean): Boolean = transaction {
+        if (key == expectedNeighbor) return@transaction false
+        val all = playlists()
+        val index = all.indexOfFirst { it.id == id }
+        if (index < 0) return@transaction false
+        val playlist = all[index]
+        val membership = playlist.trackKeys
+        val indexed = tracks().mapTo(hashSetOf()) { it.fileKey }
+        val visible = membership.filter { it in indexed }
+        val from = visible.indexOf(key)
+        val delta = if (upward) -1 else 1
+        if (from < 0 || visible.lastIndexOf(key) != from ||
+            visible.getOrNull(from + delta) != expectedNeighbor ||
+            visible.indexOf(expectedNeighbor) != visible.lastIndexOf(expectedNeighbor)) return@transaction false
+
+        val realFrom = membership.indexOf(key)
+        val realNeighbor = membership.indexOf(expectedNeighbor)
+        val nextKeys = membership.toMutableList().apply {
+            this[realFrom] = expectedNeighbor
+            this[realNeighbor] = key
+        }
+        writePlaylists(all.toMutableList().apply { this[index] = playlist.copy(trackKeys = nextKeys) })
+        true
+    }
+
+    private fun writePlaylists(playlists: List<LocalPlaylist>) {
         val array = JSONArray()
-        updated.forEach { value ->
+        playlists.forEach { value ->
             array.put(
                 JSONObject()
                     .put("id", value.id)
@@ -112,19 +212,17 @@ class LocalMusicRepository internal constructor(private val preferences: MeloXPr
     @Synchronized
     fun addScanRoot(root: LocalScanRoot) {
         val roots = scanRoots().filterNot { it.uri == root.uri } + root
-        val array = JSONArray()
-        roots.forEach { array.put(JSONObject().put("uri", it.uri).put("flags", it.persistedFlags)) }
-        preferences.putString("roots", array.toString())
+        preferences.putString("roots", encodeRoots(roots))
     }
 
     @Synchronized
     fun removeScanRoot(uri: String) {
-        val array = JSONArray()
-        scanRoots().filterNot { it.uri == uri }.forEach {
-            array.put(JSONObject().put("uri", it.uri).put("flags", it.persistedFlags))
-        }
-        preferences.putString("roots", array.toString())
+        preferences.putString("roots", encodeRoots(scanRoots().filterNot { it.uri == uri }))
     }
+
+    private fun encodeRoots(roots: List<LocalScanRoot>) = JSONArray().apply {
+        roots.forEach { put(JSONObject().put("uri", it.uri).put("flags", it.persistedFlags)) }
+    }.toString()
 
     private fun readArray(key: String): List<Any> {
         val raw = preferences.getString(key, null) ?: return emptyList()
@@ -146,6 +244,9 @@ class LocalMusicRepository internal constructor(private val preferences: MeloXPr
         .put("sourceRootUri", track.sourceRootUri)
         .put("artworkUri", track.artworkUri)
         .put("isFavorite", track.isFavorite)
+        .put("fileObjectKey", track.fileObjectKey)
+        .put("fileModifiedStamp", track.fileModifiedStamp)
+        .put("recognitionFingerprint", track.recognitionFingerprint)
         .put("recognizedNeteaseId", track.recognizedNeteaseId)
         .put("recognizedTitle", track.recognizedTitle)
         .put("recognizedArtist", track.recognizedArtist)
@@ -170,6 +271,9 @@ class LocalMusicRepository internal constructor(private val preferences: MeloXPr
             sourceRootUri = item.optString("sourceRootUri").takeIf(String::isNotBlank),
             artworkUri = item.optString("artworkUri").takeIf(String::isNotBlank),
             isFavorite = item.optBoolean("isFavorite"),
+            fileObjectKey = item.optString("fileObjectKey").takeIf { it.isNotBlank() && it != "null" },
+            fileModifiedStamp = item.optString("fileModifiedStamp").takeIf { it.isNotBlank() && it != "null" },
+            recognitionFingerprint = item.optString("recognitionFingerprint").takeIf { value -> value.length == 64 && value.all { it in '0'..'9' || it in 'a'..'f' } },
             recognizedNeteaseId = item.optLong("recognizedNeteaseId").takeIf { it > 0L },
             recognizedTitle = item.optString("recognizedTitle").takeIf(String::isNotBlank),
             recognizedArtist = item.optString("recognizedArtist").takeIf(String::isNotBlank),

@@ -48,10 +48,12 @@ import melox.model.SearchSong
 import melox.music.model.*
 import melox.music.provider.*
 import melox.network.*
-import melox.playback.MeloXSleepTimer
 import melox.playback.PlaybackCommands
+import melox.ui.desktop.SonifyLocalGroupKind
+import melox.ui.desktop.indexedLocalGroupTarget
 import melox.ui.foundation.*
 import melox.ui.navigation.MeloXBackHandler
+import melox.ui.navigation.localSongDetailsCopyText
 import melox.ui.navigation.songShareUrl
 import melox.ui.legal.pinnedString
 import melox.ui.theme.MeloXColors
@@ -110,6 +112,14 @@ private fun SongActionsContent(
     val downloads = remember { MeloXDownloadStore.instance() }
     val track = song.providerTrack
     val neteaseId = song.neteaseSongId
+    val feedbackGate = melox.ui.desktop.LocalRecommendationFeedbackGate.current
+    val feedbackSessionRevision by NeteaseSessionStore.revision.collectAsState()
+    val feedbackAvailable = remember(feedbackGate, song, feedbackSessionRevision) { feedbackGate.isAvailable(song) }
+    val feedbackCopy = melox.ui.desktop.recommendationFeedbackCopy(melox.settings.MeloXAppLanguage.locale.language == "zh")
+    var feedbackRequest by remember { mutableStateOf<melox.ui.desktop.PendingRecommendationFeedback?>(null) }
+    feedbackRequest?.let { request ->
+        melox.ui.desktop.RecommendationFeedbackDialog(request, feedbackCopy) { feedbackRequest = null }
+    }
     val providerRegistry = remember { MeloXMusicProviders.create() }
     val providerRevision by providerRegistry.changes.collectAsState()
     val provider = remember(track?.id?.sourceId, providerRevision) { track?.let { providerRegistry[it.id.sourceId] } }
@@ -142,7 +152,6 @@ private fun SongActionsContent(
     var wiki by remember { mutableStateOf<List<MeloXWikiSection>>(emptyList()) }
     var invitation by remember { mutableStateOf("") }
     val together by melox.playback.MeloXListenTogetherCoordinator.state.collectAsState()
-    val sleepEnd by MeloXSleepTimer.endEpochMs.collectAsState()
     val sheetFocus = remember { FocusRequester() }
     LaunchedEffect(page) { sheetFocus.requestFocus() }
 
@@ -263,7 +272,7 @@ private fun SongActionsContent(
                     modifier = Modifier.testTag("song-actions-error").padding(bottom = 6.dp)) }
                 when (target) {
                     SongActionPage.Main -> {
-                        BilibiliOffset(song)
+                        key(song.providerTrack?.id) { BilibiliOffset(song) }
                         Text("更多操作", Modifier.padding(bottom = 10.dp), fontSize = 22.sp, fontWeight = FontWeight.Bold)
                         if (fromPlayer) SongActionRow("一起听", MeloXSymbol.Message, neteaseId != null,
                             subtitle = if (neteaseId == null) "一起听仅支持网易云音乐原生曲目" else null) { page = SongActionPage.ListenTogether }
@@ -283,12 +292,24 @@ private fun SongActionsContent(
                             }
                         }
                         if (song.album.isNotBlank()) SongActionRow("前往专辑：${song.album}", MeloXSymbol.ListBullet) {
+                            val indexedTarget = song.indexedLocalGroupTarget(SonifyLocalGroupKind.Album)
+                            if (indexedTarget != null) {
+                                onDismiss()
+                                melox.ui.navigation.MeloXCollectionLaunchBus.open(indexedTarget)
+                                return@SongActionRow
+                            }
                             val id = (song.albumId ?: track?.album?.id?.value?.toLongOrNull())?.takeIf { neteaseId != null && it > 0L }
                             onDismiss()
                             if (id != null) melox.ui.navigation.MeloXCollectionLaunchBus.open(melox.ui.navigation.MeloXCollectionTarget.Album(id, song.album))
                             else melox.ui.navigation.MeloXSearchLaunchBus.post(song.album, MeloXSearchKind.Albums, track?.id?.source ?: MusicSource.Netease)
                         }
                         if (song.artists.isNotBlank()) SongActionRow("前往艺人：${song.artists}", MeloXSymbol.ListBullet) {
+                            val indexedTarget = song.indexedLocalGroupTarget(SonifyLocalGroupKind.Artist)
+                            if (indexedTarget != null) {
+                                onDismiss()
+                                melox.ui.navigation.MeloXCollectionLaunchBus.open(indexedTarget)
+                                return@SongActionRow
+                            }
                             val id = (song.artistId ?: track?.artists?.firstOrNull()?.id?.value?.toLongOrNull())?.takeIf { neteaseId != null && it > 0L }
                             onDismiss()
                             if (id != null) melox.ui.navigation.MeloXCollectionLaunchBus.open(melox.ui.navigation.MeloXCollectionTarget.Artist(id))
@@ -296,7 +317,7 @@ private fun SongActionsContent(
                         }
                         CompositionLocalProvider(LocalSongActionGrouped provides true) {
                         MeloXIosGroupedList(surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                            SongActionRow("定时关闭", MeloXSymbol.Moon) { page = SongActionPage.Sleep }
+                            SongActionRow(melox.ui.desktop.desktopString("ui.sleep.title"), MeloXSymbol.Moon) { page = SongActionPage.Sleep }
                             SongActionRow("下一首播放", MeloXSymbol.NextTrack, separator = true) { PlaybackCommands.playNext(song); onDismiss() }
                             SongActionRow("添加到播放队列", MeloXSymbol.Badge, separator = true) { PlaybackCommands.addToQueue(song); onDismiss() }
                             val downloaded = downloads.downloads.any { it.song.id == neteaseId }
@@ -351,14 +372,28 @@ private fun SongActionsContent(
                                     liked = desired
                                 }
                             }
-                            SongActionRow("系统分享", MeloXSymbol.Share, separator = true) {
-                                // Desktop clipboard is the available OS share transport; never invent a foreign provider URL.
-                                try {
-                                    val url = songShareUrl(song) ?: error("当前来源没有可分享的公开链接")
-                                    java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(
-                                        java.awt.datatransfer.StringSelection("${song.name} - ${song.artists}\n$url"), null)
-                                    message = "歌曲链接已复制，可粘贴到其他应用分享"
-                                } catch (failure: Exception) { message = failure.message ?: "系统分享失败" }
+                            if (track?.id?.sourceId?.builtIn == MusicSource.Local) {
+                                val text = localSongDetailsCopyText(song)
+                                SongActionRow(melox.ui.desktop.desktopString("ui.song.copy_local_details"),
+                                    MeloXSymbol.Share, enabled = text != null, separator = true) {
+                                    try {
+                                        java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(
+                                            java.awt.datatransfer.StringSelection(requireNotNull(text)), null)
+                                        message = melox.ui.desktop.desktopString("ui.song.local_details_copied")
+                                    } catch (_: Exception) {
+                                        message = melox.ui.desktop.desktopString("ui.song.local_details_copy_failed")
+                                    }
+                                }
+                            } else {
+                                SongActionRow("系统分享", MeloXSymbol.Share, separator = true) {
+                                    // Desktop clipboard is the available OS share transport; never invent a foreign provider URL.
+                                    try {
+                                        val url = songShareUrl(song) ?: error("当前来源没有可分享的公开链接")
+                                        java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(
+                                            java.awt.datatransfer.StringSelection("${song.name} - ${song.artists}\n$url"), null)
+                                        message = "歌曲链接已复制，可粘贴到其他应用分享"
+                                    } catch (failure: Exception) { message = failure.message ?: "系统分享失败" }
+                                }
                             }
                             SongActionRow("发送给网易云好友", MeloXSymbol.Send, !busy && neteaseId != null, separator = true) {
                                 page = SongActionPage.ShareContacts
@@ -367,6 +402,11 @@ private fun SongActionsContent(
                             SongActionRow("分享到网易云动态", MeloXSymbol.Message, !busy && neteaseId != null, separator = true) {
                                 launchOperation("动态分享失败") { social.shareSongToTimeline(requireNotNull(neteaseId)); message = "已分享到网易云动态" }
                             }
+                        if (feedbackAvailable) {
+                            SongActionRow(feedbackCopy.title, MeloXSymbol.XMark, !busy, separator = true) {
+                                feedbackRequest = feedbackGate.open(song)
+                            }
+                        }
                             SongActionRow("查看评论", MeloXSymbol.Chat, !busy && neteaseId != null, separator = true) {
                                 page = SongActionPage.Comments; loadComments()
                             }
@@ -381,11 +421,10 @@ private fun SongActionsContent(
                         }
                     }
                     SongActionPage.Sleep -> {
-                        listOf(15, 30, 45, 60).forEach { minutes ->
-                            SongActionRow("$minutes 分钟后", MeloXSymbol.Clock) { MeloXSleepTimer.set(minutes); onDismiss() }
+                        melox.ui.desktop.MeloXSleepTimerRows(onDismiss) { label, _, action ->
+                            SongActionRow(label, MeloXSymbol.Clock, onClick = action)
                         }
-                        if (sleepEnd > 0L) SongActionRow("取消定时", MeloXSymbol.XMark) { MeloXSleepTimer.cancel(); onDismiss() }
-                        SongActionRow("返回", MeloXSymbol.ChevronLeft, onClick = ::back)
+                        SongActionRow(melox.ui.desktop.desktopString("ui.sleep.back"), MeloXSymbol.ChevronLeft, onClick = ::back)
                     }
                     SongActionPage.AddToPlaylist -> {
                         if (busy) SongActionLoading("正在读取歌单")
@@ -429,9 +468,14 @@ private fun SongActionsContent(
                                     owned = listOf(created) + owned; page = SongActionPage.AddToPlaylist
                                     ops.addSongToPlaylist(neteaseId, created.id)
                                 } else {
-                                    val created = requireNotNull(playlistSync).createPlaylist(newName)
-                                    providerPlaylists = listOf(created) + providerPlaylists; page = SongActionPage.AddToPlaylist
-                                    requireNotNull(playlistWriter).addTrackToPlaylist(requireNotNull(track), created)
+                                    val local = playlistSync as? melox.provider.local.LocalProvider
+                                    if (local != null) {
+                                        local.createPlaylistWithTrack(newName, requireNotNull(track))
+                                    } else {
+                                        val created = requireNotNull(playlistSync).createPlaylist(newName)
+                                        providerPlaylists = listOf(created) + providerPlaylists; page = SongActionPage.AddToPlaylist
+                                        requireNotNull(playlistWriter).addTrackToPlaylist(requireNotNull(track), created)
+                                    }
                                 }
                                 onSourcePlaylistChanged?.invoke(); onDismiss()
                             }
@@ -652,7 +696,7 @@ private fun SongPlaylistRow(name: String, count: Int?, cover: String?, enabled: 
 }
 
 @Composable
-private fun BilibiliOffset(song: SearchSong) {
+internal fun BilibiliOffset(song: SearchSong, sliderModifier: Modifier = Modifier) {
     val provider = song.providerTrack?.takeIf { it.id.sourceId.builtIn == MusicSource.Bilibili } ?: return
     val persisted by melox.provider.bilibili.BilibiliLyricOffsetStore.state(provider.id.value)
     var displayed by remember(provider.id, persisted) { mutableStateOf(persisted) }
@@ -664,6 +708,6 @@ private fun BilibiliOffset(song: SearchSong) {
             onTransientValueChange = { displayed = it.toInt() },
             onValueChange = { displayed = it.toInt(); melox.provider.bilibili.BilibiliLyricOffsetStore.write(provider.id.value, displayed) },
             valueRange = -5_000f..5_000f, stepSize = 100f, visibilityThreshold = 1f,
-            contentDescription = pinnedString("player_lyric_offset"), modifier = Modifier.testTag("bilibili-lyric-offset"))
+            contentDescription = pinnedString("player_lyric_offset"), modifier = sliderModifier.testTag("bilibili-lyric-offset"))
     }
 }

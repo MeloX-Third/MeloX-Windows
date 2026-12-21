@@ -1457,6 +1457,7 @@ fun LoginScreen(navState: MeloXNavState, initialProviderId: String? = null) {
                 state.dialogLoading = false
             },
             onLoginSuccess = { username ->
+                if (provider.musicSource() != MusicSource.Local) ProviderAccountManager.noteSessionChanged()
                 state.loggedInProviders[provider.id] = true
                 state.usernames[provider.id] = username
                 state.dialogTarget = null

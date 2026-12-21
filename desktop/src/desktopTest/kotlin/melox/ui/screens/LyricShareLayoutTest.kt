@@ -43,17 +43,20 @@ class LyricShareLayoutTest {
     @Test fun realPngIncludesLastSelectedLine() = runBlocking {
         val track = MusicTrack(MusicResourceId(MusicSource.Local, "test"), "Test", emptyList())
         val lines = List(60) { LyricLine(timeMs = it * 1000L, text = "Last line $it") }
-        val destination = Files.createTempFile("melox-lyrics-share-", ".png").toFile()
-        saveLyricShareImage(track, lines, destination)
-        val image = ImageIO.read(destination)
-        assertTrue(image.height > 4096)
-        val lastBaseline = 340 + 59 * 86 + 45
-        val whitePixels = (lastBaseline - 45 until lastBaseline).sumOf { y ->
-            (78 until 400).count { x ->
-                val pixel = image.getRGB(x, y)
-                (pixel shr 16 and 255) > 240 && (pixel shr 8 and 255) > 240 && (pixel and 255) > 240
+        val folder = Files.createTempDirectory("melox-lyrics-share-").toFile()
+        val destination=folder.resolve("new.png")
+        try {
+            saveLyricShareImage(track, lines, destination)
+            val image = ImageIO.read(destination)
+            assertTrue(image.height > 4096)
+            val lastBaseline = 340 + 59 * 86 + 45
+            val whitePixels = (lastBaseline - 45 until lastBaseline).sumOf { y ->
+                (78 until 400).count { x ->
+                    val pixel = image.getRGB(x, y)
+                    (pixel shr 16 and 255) > 240 && (pixel shr 8 and 255) > 240 && (pixel and 255) > 240
+                }
             }
-        }
-        assertTrue(whitePixels > 20, "last lyric must be painted into the actual PNG")
+            assertTrue(whitePixels > 20, "last lyric must be painted into the actual PNG")
+        } finally { folder.deleteRecursively() }
     }
 }

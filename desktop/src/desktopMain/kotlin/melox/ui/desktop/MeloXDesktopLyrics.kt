@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -13,6 +14,9 @@ import melox.layout.meloXDesktopLyricsFontSize
 import melox.music.model.MusicTrack
 import melox.settings.MeloXSettingsRuntime
 import melox.ui.screens.LocalMeloXLyricSurface
+import melox.ui.screens.LocalMeloXPlayerLyrics
+import melox.ui.screens.MeloXLyricShareHost
+import melox.ui.screens.rememberMeloXPlayerLyrics
 import melox.ui.screens.LyricsPage
 import melox.ui.screens.MeloXLyricSurface
 
@@ -20,11 +24,16 @@ import melox.ui.screens.MeloXLyricSurface
 @Composable
 internal fun DesktopLyrics(track: MusicTrack, foreground: Color, active: Boolean = true,
     compact: Boolean = false, focusOffset: Float? = null) {
+    val lyrics = LocalMeloXPlayerLyrics.current?.takeIf { it.track.id == track.id } ?: rememberMeloXPlayerLyrics(track)
+    LaunchedEffect(active, lyrics) {
+        if (!active) lyrics.dismissShare()
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val fontSize = meloXDesktopLyricsFontSize(maxWidth.value, compact) * MeloXSettingsRuntime.lyricFontScale
         val focus = if (compact) .25f
             else focusOffset?.let { it / maxHeight.value.coerceAtLeast(1f) } ?: .5f
-        CompositionLocalProvider(LocalMeloXLyricSurface provides MeloXLyricSurface(foreground = foreground,
+        CompositionLocalProvider(LocalMeloXPlayerLyrics provides lyrics,
+            LocalMeloXLyricSurface provides MeloXLyricSurface(foreground = foreground,
             fontScale = fontSize / 34f, focusPosition = focus.coerceIn(0f, 1f),
             focusedLineTopDp = if (compact) 69.734375f else null,
             maskViewportEdges = !compact,
@@ -40,5 +49,6 @@ internal fun DesktopLyrics(track: MusicTrack, foreground: Color, active: Boolean
         }
         if (active) DesktopPluginEntries(melox.plugin.PluginUiSlot.Lyrics,
             Modifier.align(Alignment.TopEnd).padding(8.dp), resource = track.id)
+        if (active) MeloXLyricShareHost(track, foreground, lyrics)
     }
 }

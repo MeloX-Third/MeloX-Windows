@@ -22,6 +22,7 @@ internal fun qualityTitle(quality: MusicQuality) = pinnedString("settings_qualit
     MusicQuality.Standard -> "standard"; MusicQuality.High -> "high"; MusicQuality.Lossless -> "lossless"
     MusicQuality.HiResolution -> "hires"; MusicQuality.HighDefinitionSurround -> "surround"
     MusicQuality.ImmersiveSurround -> "immersive"; MusicQuality.UltraClearMaster -> "master"
+    MusicQuality.Dolby -> "dolby"
 })
 
 @Composable
@@ -36,6 +37,7 @@ internal fun PinnedPlaybackSettings() {
             MeloXSettingsPreferences.setString("playback_volume_mode", it.name)
         }
         SettingsToggleRow("settings_allow_other_apps", "playback_allow_other_apps", false, enabled = false)
+        WindowsSystemMediaSetting()
         SettingsToggleRow("settings_show_volume_slider", "playback_show_volume_slider", true,
             subtitle = pinnedString("settings_show_volume_slider_note"))
         SettingsToggleRow("settings_remember_player_page", "playback_remember_page", true)
@@ -66,6 +68,25 @@ internal fun PinnedPlaybackSettings() {
         clear = false
     }
     SettingsPlatformNote(pinnedString("settings_volume_slider"), pinnedString("settings_allow_other_apps"), pinnedString("settings_remember_last_song"))
+}
+
+@Composable
+private fun WindowsSystemMediaSetting() {
+    val smtc = melox.platform.MeloXWindowsMediaSession
+    val permission by smtc.consent.collectAsState()
+    val optedIn = permission.allowed
+    val state by smtc.state.collectAsState()
+    val hint = when {
+        !smtc.packagedSupported -> "ui.settings.windows_system_media.unavailable"
+        optedIn && state == melox.platform.MeloXWindowsMediaSession.State.Unavailable -> "ui.settings.windows_system_media.failed"
+        else -> "ui.settings.windows_system_media.privacy"
+    }
+    SettingsExternalToggleRow(
+        melox.ui.desktop.desktopString("ui.settings.windows_system_media"), optedIn,
+        "setting-windows_system_media_controls", enabled = smtc.packagedSupported || optedIn,
+        subtitle = melox.ui.desktop.desktopString(hint),
+        onChange = smtc::setEnabled,
+    )
 }
 
 @Composable
@@ -101,7 +122,11 @@ private fun NetworkQualitySettings() {
 @Composable
 private fun PinnedAutoMixSettings() {
     var settings by remember { mutableStateOf(MeloXAutoMixSettings.read()) }
-    fun refresh() { settings = MeloXAutoMixSettings.read() }
+    var skipQuietOpening by remember { mutableStateOf(MeloXPlaybackModePreferences.skipQuietOpeningExplicitlyEnabled()) }
+    fun refresh() {
+        settings = MeloXAutoMixSettings.read()
+        skipQuietOpening = MeloXPlaybackModePreferences.skipQuietOpeningExplicitlyEnabled()
+    }
     val modes = MeloXPlaybackModeRuntime
     var intro by remember { mutableStateOf(false) }
     SettingsGlassGroup {
@@ -126,7 +151,7 @@ private fun PinnedAutoMixSettings() {
                 MeloXPlaybackModePreferences.setAutoMixString("automix_mode", it.name); refresh()
             }
             if (settings.mode == MeloXAutoMixMode.Smart) {
-                SettingsExternalToggleRow(pinnedString("settings_skip_quiet_opening"), settings.skipQuietOpening, "automix_skip_quiet_opening") {
+                SettingsExternalToggleRow(pinnedString("settings_skip_quiet_opening"), skipQuietOpening, "automix_skip_quiet_opening") {
                     MeloXPlaybackModePreferences.setAutoMixBoolean("automix_skip_quiet_opening", it); refresh()
                 }
                 // v0.6.5 hardcodes these labels in SettingsScreen.kt:1314–1327.

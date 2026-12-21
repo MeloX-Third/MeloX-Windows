@@ -99,6 +99,7 @@ class NeteaseProvider(
                 durationMs = song.durationMs.takeIf { it > 0L },
                 availability = TrackAvailability.Playable,
                 providerMetadata = ProviderTrackMetadata.Netease(song.id),
+                isrc = song.isrc,
                 bestQuality = song.bestQuality,
                 bestBitrate = song.bestBitrate,
             )
@@ -135,6 +136,7 @@ class NeteaseProvider(
                         artworkUrl = song.artworkUrl,
                         durationMs = song.durationMs.takeIf { it > 0L },
                         providerMetadata = ProviderTrackMetadata.Netease(song.id),
+                        isrc = song.isrc,
                     )
                 },
                 page = page,
@@ -187,7 +189,10 @@ private fun AudioQualityTier.toNeteaseQuality(): MusicQuality = when (this) {
     AudioQualityTier.High -> MusicQuality.High
     AudioQualityTier.Lossless -> MusicQuality.Lossless
     AudioQualityTier.HiResolution -> MusicQuality.HiResolution
-    AudioQualityTier.Immersive -> MusicQuality.ImmersiveSurround
+    AudioQualityTier.Immersive -> when (val selected = melox.audio.MusicQualityRuntime.selected) {
+        MusicQuality.Dolby, MusicQuality.HighDefinitionSurround -> selected
+        else -> MusicQuality.ImmersiveSurround
+    }
     AudioQualityTier.Master -> MusicQuality.UltraClearMaster
 }
 
@@ -197,6 +202,7 @@ private fun MusicQuality.toTier(): AudioQualityTier = when (this) {
     MusicQuality.Lossless -> AudioQualityTier.Lossless
     MusicQuality.HiResolution -> AudioQualityTier.HiResolution
     MusicQuality.HighDefinitionSurround,
-    MusicQuality.ImmersiveSurround -> AudioQualityTier.Immersive
+    MusicQuality.ImmersiveSurround,
+    MusicQuality.Dolby -> AudioQualityTier.Immersive
     MusicQuality.UltraClearMaster -> AudioQualityTier.Master
 }

@@ -52,7 +52,9 @@ class MeloXLanBarrierTest {
         MeloXLanRuntime.identity.enabled = enabled; root.deleteRecursively(); Unit
     }
     private suspend fun install() = withContext(Dispatchers.Main) {
-        val controller = MeloXDesktopPlayer({ DesktopPlaybackRequest(audio.absolutePath) }, { start ->
+        val controller = MeloXDesktopPlayer({ entry ->
+            MeloXLanRuntime.playbackOverride(entry.song) ?: DesktopPlaybackRequest(audio.absolutePath)
+        }, { start ->
             AudioPlayer.play(start.request.uri, start.track, start.request.headers, start.positionMs,
                 start.durationMs, start.playWhenReady, start.onEnded, start.onFailure, autoMix = false)
         }, scope, Dispatchers.IO, {}, { _, _ -> })
@@ -80,25 +82,42 @@ class MeloXLanBarrierTest {
         val auth = MeloXLanRuntime.connect(LanDevice(control.identity.deviceId, "Control peer", "127.0.0.1", control.port), control.identity.pin, {})
         assertEquals("auth_ok", auth.optString("type"))
         val tracks = listOf(LanTrack("netease", "11", "First", "Generated", durationMs = 20000))
-        val relay = LanAudioRelay(loopback, loopback, tracks, resolve = { DesktopPlaybackRequest(audio.absolutePath) }); resources += relay
+        val relayReads = AtomicLong()
+        val relay = LanAudioRelay(loopback, loopback, tracks, resolve = {
+            relayReads.incrementAndGet()
+            DesktopPlaybackRequest(audio.absolutePath)
+        }); resources += relay
         val server = LanServer(identity(), MeloXLanRuntime, loopback, 0); server.start(); resources += server
         val client = connect(server)
         val packet = JSONObject().put("sessionId", "round-fixture").put("generation", 7).put("queueRevision", "queue-a")
             .put("queue", JSONArray(tracks.map { it.json() })).put("index", 0).put("positionMs", 0).put("playing", true).put("relay", relay.description())
+        val previousOutput = sinks.last()
+        val initialOutputs = sinks.size
         val ack = client.request("together.prepare", packet, 35000)
         assertTrue(ack.optBoolean("ok"), ack.toString()); assertEquals(7, ack.optInt("generation"))
         assertTrue(AudioPlayer.isReady(), "Posting work is not a READY acknowledgement")
+        assertEquals(initialOutputs + 1, sinks.size, "READY belongs to a new decoder/output, not the warmup queue")
+        val preparedOutput = sinks.last()
+        assertNotSame(previousOutput, preparedOutput)
+        assertFalse(previousOutput.line.isOpen, "PREPARE must close the old decoder's output")
+        assertTrue(relayReads.get() > 0L, "READY must use the selected authenticated loopback relay, not the warmup file")
+        assertEquals(listOf(11L), PlaybackCommands.queue.value.songs.map { it.id }, "Keep the actual host-supplied queue")
         assertEquals(1, MeloXLanRuntime.connectedDevices.size, "Preparing a round preserves independent control sessions")
         assertTrue(MeloXLanRuntime.remote("ping").optBoolean("ok"))
         assertFalse(AudioPlayer.state.value.isPlaying)
-        assertEquals(0L, sinks.last().accepted.get(), "Prepared audio must not be written before commit")
+        assertEquals(0L, preparedOutput.accepted.get(), "Neither silence nor audio may be written before commit")
         client.event(JSONObject().put("event", "together.commit").put("sessionId", "round-fixture").put("generation", 6)
             .put("startAtMs", System.currentTimeMillis()).put("playing", true))
         delay(100); assertFalse(AudioPlayer.state.value.isPlaying)
+        assertEquals(0L, preparedOutput.accepted.get(), "A stale commit must not release a single prepared frame")
         client.event(JSONObject().put("event", "together.commit").put("sessionId", "round-fixture").put("generation", 7)
             .put("startAtMs", System.currentTimeMillis() + 300).put("clockOffsetMs", 0).put("playing", true).put("late", true))
         delay(80); assertFalse(AudioPlayer.state.value.isPlaying)
-        until { AudioPlayer.state.value.isPlaying && sinks.last().accepted.get() > 0 }
+        assertEquals(0L, preparedOutput.accepted.get(), "Even the correct commit stays silent before its scheduled start")
+        until { AudioPlayer.state.value.isPlaying && preparedOutput.accepted.get() > 0 }
+        assertSame(preparedOutput, sinks.last(), "COMMIT must release the prepared decoder rather than rebuild it")
+        assertTrue(synchronized(preparedOutput.audio) { preparedOutput.audio.toByteArray().any { it != 0.toByte() } },
+            "The decoded synthetic tone must reach the sink after COMMIT")
         val count = sinks.size
         client.event(JSONObject().put("event", "together.state").put("sessionId", "round-fixture").put("generation", 7)
             .put("state", JSONObject().put("index", 0).put("positionMs", 15000).put("playing", true).put("ready", true)))

@@ -14,7 +14,7 @@ internal object MeloXTrackJson {
             put("name", album.name); put("artwork", album.artworkUrl)
             album.id?.let { put("source", it.sourceId.value); put("id", it.value) }
         }) }
-        put("artwork", track.artworkUrl); put("durationMs", track.durationMs)
+        put("artwork", track.artworkUrl); put("durationMs", track.durationMs); catalogRecordingCode(track.isrc)?.let { put("isrc", it) }
         put("availability", track.availability.name); put("bestQuality", track.bestQuality?.name); put("bestBitrate", track.bestBitrate)
         put("metadata", JSONObject().apply {
             when (val meta = track.providerMetadata) {
@@ -54,7 +54,7 @@ internal object MeloXTrackJson {
             TrackAvailability.entries.firstOrNull { it.name == value.text("availability") } ?: TrackAvailability.Unknown,
             decodeMetadata(value.optJSONObject("metadata")),
             AudioQualityTier.entries.firstOrNull { it.name == value.text("bestQuality") },
-            value.optInt("bestBitrate").takeIf { it > 0 })
+            value.optInt("bestBitrate").takeIf { it > 0 }, isrc = catalogRecordingCode(value.text("isrc")))
     }
 
     private fun decodeMetadata(v: JSONObject?): ProviderTrackMetadata {

@@ -14,10 +14,10 @@ import java.util.Locale
 import java.util.Properties
 import melox.settings.MeloXAppLanguage
 
-/** Android 0.7.1 strings are additive; existing pinned resource bytes stay intact. */
+/** Public About credits from the desktop-parity Android snapshot; no account or external requests. */
 private object AboutSponsorStrings {
     private fun load(name: String, defaults: Properties? = null) = Properties(defaults).apply {
-        checkNotNull(AboutSponsorStrings::class.java.classLoader.getResourceAsStream("parity/android-about-sponsors$name.properties"))
+        checkNotNull(AboutSponsorStrings::class.java.classLoader.getResourceAsStream("desktop-overlay/credits/sponsors$name.properties"))
             .reader(Charsets.UTF_8).use(::load)
     }
     private val english = load("")
@@ -36,9 +36,11 @@ private object AboutSponsorStrings {
 
 internal fun aboutSponsorString(key: String) = AboutSponsorStrings.get(key, MeloXAppLanguage.locale)
 
-internal fun aboutSponsorRows(): List<Pair<String, String>> = listOf(
-    "26d40" to "50", "aec4c" to "6", "bai" to "5", "zhongmo" to "8_88", "361ef" to "20", "f8b67" to "12_24",
-).map { (name, amount) -> aboutSponsorString("sponsor_$name") to aboutSponsorString("sponsor_amount_$amount") }
+// Preserve all existing callers: original no-arg JVM, explicit locale, and Kotlin default-arguments bridge.
+@JvmOverloads
+internal fun aboutSponsorRows(locale: Locale = MeloXAppLanguage.locale): List<Pair<String, String>> = listOf(
+    "26d40" to "50", "aec4c" to "6", "bai" to "5", "zhongmo" to "8_88", "361ef" to "20", "f8b67" to "12_24", "qingfeng" to "18",
+).map { (name, amount) -> AboutSponsorStrings.get("sponsor_$name", locale) to AboutSponsorStrings.get("sponsor_amount_$amount", locale) }
 
 @Composable
 internal fun AboutSponsorsContent() {

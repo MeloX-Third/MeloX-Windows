@@ -37,8 +37,13 @@ import kotlin.math.floor
 internal fun MeloXDesktopPodcasts() {
     val revision by NeteaseSessionStore.revision.collectAsState()
     val client = remember(revision) { NeteaseUniversalSearchClient(cookieProvider = { NeteaseSessionStore.readCookie() }) }
-    var category by remember { mutableStateOf<MeloXPodcastCategory?>(null) }
-    var podcast by remember { mutableStateOf<MeloXPodcast?>(null) }
+    MeloXDesktopPodcastsForClient(client)
+}
+
+@Composable
+internal fun MeloXDesktopPodcastsForClient(client: NeteaseUniversalSearchClient) {
+    var category by remember(client) { mutableStateOf<MeloXPodcastCategory?>(null) }
+    var podcast by remember(client) { mutableStateOf<MeloXPodcast?>(null) }
     when {
         podcast != null -> MeloXDesktopPodcastDetail(client, requireNotNull(podcast)) { podcast = null }
         category != null -> DesktopPodcastCatalog(client, category, { category = null }, { podcast = it })
@@ -59,6 +64,7 @@ private fun DesktopPodcastCatalog(client: NeteaseUniversalSearchClient, category
     var error by remember { mutableStateOf<String?>(null) }
     var retry by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<SearchSong?>(null) }
+    var episode by remember { mutableStateOf<MeloXPodcastProgram?>(null) }
     var anchor by remember { mutableStateOf<IntOffset?>(null) }
     val scope = rememberCoroutineScope()
     val scroll = rememberLazyListState()
@@ -119,15 +125,16 @@ private fun DesktopPodcastCatalog(client: NeteaseUniversalSearchClient, category
                 }
                 if (programs.isNotEmpty()) {
                     item("episodes") { Text(desktopString("ui.desktop.podcasts.latest_episodes"), fontSize = 22.sp, fontWeight = FontWeight.Bold) }
-                    itemsIndexed(programs, key = { _, it -> it.id }) { index, program -> program.playbackSong?.let { song ->
-                        DesktopCollectionTrackRow(index + 1, song, false, false, false,
-                            { PlaybackCommands.playQueue(programs.mapNotNull { it.playbackSong }, song.id) },
-                            { anchor = it; selected = song }, showsArtwork = true)
-                    } }
+                    itemsIndexed(programs.distinctBy { it.id }, key = { _, it -> it.id }) { index, program ->
+                        DesktopPodcastEpisodeRow(index + 1, program, false, false,
+                            onPlayRow = { song -> PlaybackCommands.playQueue(programs.mapNotNull { it.playbackSong }, song.id) },
+                            onMore = { song, position -> anchor = position; selected = song },
+                            onDetails = { episode = program })
+                    }
                 }
                 if (loading) item("loading") { Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) } }
                 else if (error != null) item("error") { Text(requireNotNull(error), color = MaterialTheme.colorScheme.error); DesktopDialogButton("ui.common.retry") { retry++ } }
-                else if (podcasts.isEmpty()) item("empty") { Box(Modifier.fillMaxWidth().height(320.dp), contentAlignment = Alignment.Center) { Text(desktopString("ui.desktop.podcasts.empty")) } }
+                else if (podcasts.isEmpty() && programs.isEmpty()) item("empty") { Box(Modifier.fillMaxWidth().height(320.dp), contentAlignment = Alignment.Center) { Text(desktopString("ui.desktop.podcasts.empty")) } }
                 else if (hasMore) item("next-page") {
                     LaunchedEffect(offset) { scope.launch { loadMore() } }
                     Spacer(Modifier.height(1.dp))
@@ -138,6 +145,12 @@ private fun DesktopPodcastCatalog(client: NeteaseUniversalSearchClient, category
         }
     }
     selected?.let { MeloXDesktopSongMenu(it, { selected = null }, anchor) }
+    episode?.let { requested ->
+        val loadedShow = desktopPodcastEpisodeShow(requested, podcasts)
+        DesktopPodcastEpisodeDialog(requested, onDismiss = { episode = null },
+            onPlay = { song -> PlaybackCommands.playQueue(listOf(song), song.id) },
+            onShow = loadedShow?.let { show -> { episode = null; onPodcast(show) } })
+    }
 }
 
 @Composable
@@ -158,7 +171,8 @@ private fun DesktopPodcastGrid(podcasts: List<MeloXPodcast>, onOpen: (MeloXPodca
 @Composable
 internal fun MeloXDesktopPodcastDetail(client: NeteaseUniversalSearchClient, initial: MeloXPodcast, onBack: () -> Unit) = key(client, initial.id) {
     var podcast by remember { mutableStateOf(initial) }
-    var songs by remember { mutableStateOf<List<SearchSong>>(emptyList()) }
+    var programs by remember { mutableStateOf<List<MeloXPodcastProgram>>(emptyList()) }
+    val songs = remember(programs) { programs.mapNotNull { it.playbackSong }.distinctBy { it.id } }
     var offset by remember { mutableIntStateOf(0) }
     var total by remember { mutableIntStateOf(initial.programCount) }
     var hasMore by remember { mutableStateOf(false) }
@@ -169,6 +183,7 @@ internal fun MeloXDesktopPodcastDetail(client: NeteaseUniversalSearchClient, ini
     var busy by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<SearchSong?>(null) }
+    var episode by remember { mutableStateOf<MeloXPodcastProgram?>(null) }
     var anchor by remember { mutableStateOf<IntOffset?>(null) }
     val scope = rememberCoroutineScope()
     val playback by melox.playback.MeloXPlaybackOutput.state.collectAsState()
@@ -180,14 +195,14 @@ internal fun MeloXDesktopPodcastDetail(client: NeteaseUniversalSearchClient, ini
         loading = true; error = null
         try {
             if (reset) {
-                offset = 0; songs = emptyList(); hasMore = false
+                offset = 0; programs = emptyList(); hasMore = false
                 val detail = requireNotNull(client.podcastDetail(initial.id))
                 if (requestGeneration != generation) return
                 podcast = detail
             }
             val page = client.podcastPrograms(initial.id, offset, 30, requestAscending)
             if (requestGeneration != generation) return
-            songs = (songs + page.values.mapNotNull { it.playbackSong }).distinctBy { it.id }
+            programs = (programs + page.values).distinctBy { it.id }
             offset += page.values.size; total = page.totalCount; hasMore = page.hasMore && page.values.isNotEmpty()
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (failure: Exception) { if (requestGeneration == generation) error = failure.message ?: desktopString("ui.error.unknown") }
@@ -209,7 +224,7 @@ internal fun MeloXDesktopPodcastDetail(client: NeteaseUniversalSearchClient, ini
         MeloXDesktopCollectionDetail(kind = desktopString("ui.podcasts.podcast"), title = podcast.name, subtitle = podcast.host?.nickname,
             metadata = desktopFormat("ui.desktop.podcasts.metadata", maxOf(total, podcast.programCount), podcast.subscriberCount.toString()),
             description = podcast.description, artworkUrl = podcast.artworkUrl, songs = emptyList(), hasSongs = songs.isNotEmpty(),
-            loading = loading && songs.isEmpty(), error = if (songs.isEmpty()) error else null, playingId = current, isPlaying = playback.isPlaying,
+            loading = loading && programs.isEmpty(), error = if (programs.isEmpty()) error else null, playingId = current, isPlaying = playback.isPlaying,
             onBack = onBack, onPlayAll = { songs.firstOrNull()?.let { PlaybackCommands.playQueue(songs, it.id) } },
             onShuffle = { songs.shuffled().let { shuffled -> shuffled.firstOrNull()?.let { PlaybackCommands.playQueue(shuffled, it.id) } } },
             isFavorite = podcast.subscribed, favoriteEnabled = !busy, onFavorite = {
@@ -226,18 +241,27 @@ internal fun MeloXDesktopPodcastDetail(client: NeteaseUniversalSearchClient, ini
                     Text(desktopString("ui.podcasts.episodes"), Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Box(Modifier.width(150.dp)) { DesktopSettingsPicker("", ascending, listOf(false to desktopString("ui.podcast.sort.newest"), true to desktopString("ui.podcast.sort.oldest")), "desktop-podcast-order") { ascending = it } }
                 } }
-                itemsIndexed(songs, key = { _, it -> it.id }) { index, song ->
-                    DesktopCollectionTrackRow(index + 1, song, song.id == current, playback.isPlaying, false,
-                        { PlaybackCommands.playQueue(songs, song.id) }, { anchor = it; selected = song }, showsArtwork = true)
+                itemsIndexed(programs, key = { _, it -> it.id }) { index, program ->
+                    val active = program.playbackSong?.id?.let { it == current } == true
+                    DesktopPodcastEpisodeRow(index + 1, program, active, playback.isPlaying,
+                        onPlayRow = { song -> PlaybackCommands.playQueue(songs, song.id) },
+                        onMore = { song, position -> anchor = position; selected = song },
+                        onDetails = { episode = program })
                     Spacer(Modifier.height(2.dp))
                 }
-                if (error != null && songs.isNotEmpty()) item("page-error") { Text(requireNotNull(error), color = MaterialTheme.colorScheme.error); DesktopDialogButton("ui.common.retry") { loadNextPage() } }
+                if (error != null && programs.isNotEmpty()) item("page-error") { Text(requireNotNull(error), color = MaterialTheme.colorScheme.error); DesktopDialogButton("ui.common.retry") { loadNextPage() } }
                 else if (hasMore && !loading) item("next-page") { LaunchedEffect(offset) { loadNextPage() }; Spacer(Modifier.height(1.dp)) }
                 else if (loading) item("loading-more") { CircularProgressIndicator(Modifier.padding(18.dp).size(20.dp), strokeWidth = 2.dp) }
-                else if (songs.isEmpty() && error == null) item("empty") { Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) { Text(desktopString("ui.podcasts.no_episodes")) } }
+                else if (programs.isEmpty() && error == null) item("empty") { Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) { Text(desktopString("ui.podcasts.no_episodes")) } }
             })
     }
     selected?.let { MeloXDesktopSongMenu(it, { selected = null }, anchor) }
+    episode?.let { requested ->
+        val fromThisShow = desktopPodcastEpisodeShow(requested, listOf(podcast)) != null
+        DesktopPodcastEpisodeDialog(requested, onDismiss = { episode = null },
+            onPlay = { song -> PlaybackCommands.playQueue(listOf(song), song.id) },
+            onShow = if (fromThisShow) ({ episode = null }) else null)
+    }
     operationError?.let { DesktopMessageDialog("ui.error.favorite_failed", it, { operationError = null }) }
 }
 

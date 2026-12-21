@@ -5,6 +5,17 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 
 class NeteaseLibraryCacheRetentionTest {
+    @Test
+    fun freshLegacyFileRefreshesFavoritesOrderOnce() = runBlocking {
+        val root = java.nio.file.Files.createTempDirectory("melox-order-old").toFile()
+        try {
+            val id = -42_042L
+            NeteaseLibraryCache(root).saveSnapshot(id, NeteaseLibrarySnapshot(emptyList(), emptyList(), emptyList(), 7))
+            assertTrue(NeteaseLibraryCache.beginLibraryColdStartRefresh(id, root, needsFavoriteOrder = true))
+            assertFalse(NeteaseLibraryCache.beginLibraryColdStartRefresh(id, root, needsFavoriteOrder = true))
+        } finally { root.deleteRecursively() }
+    }
+
     @Test fun freshDiskCacheSkipsAutomaticRefreshAndHashCollisionsStaySeparate() = runBlocking {
         val root = Files.createTempDirectory("library-cache-freshness").toFile()
         try {

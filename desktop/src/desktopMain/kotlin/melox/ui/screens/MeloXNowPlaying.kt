@@ -141,7 +141,7 @@ fun MeloXNowPlayingScreen(
         currentPage = page
         if (rememberPage) MeloXSettingsPreferences.setString("playback_last_page", listOf("Artwork", "Lyrics", "Queue")[page])
     }
-    val lyrics = rememberMeloXPlayerLyrics(track)
+    val lyrics = LocalMeloXPlayerLyrics.current?.takeIf { it.track.id == track.id } ?: rememberMeloXPlayerLyrics(track)
     val queueSnapshot by PlaybackCommands.queue.collectAsState()
     val queuedIndex = melox.playback.classicQueueIndex(queueSnapshot.songs, queueSnapshot.index, track)
     val queuedSong = queuedIndex?.let { queueSnapshot.songs.getOrNull(it) }
@@ -298,10 +298,7 @@ fun MeloXNowPlayingScreen(
             MeloXLanOutputPanel(showLanOutput, showSystemOutputSwitcher) { showLanOutput = false }
             MeloXPlayerPlaybackError(playerState, onRetry = { player?.play() })
         }
-        lyrics.shareIndex?.let { initial ->
-            MeloXLyricSharePanel(track, sourceColor, lyrics.document?.lines.orEmpty(), initial,
-                onDismiss = { lyrics.shareIndex = null })
-        }
+        MeloXLyricShareHost(track, sourceColor, lyrics)
         if (showLyricSelection) MeloXLyricBindingDialog(track) { showLyricSelection = false }
     }
     }
@@ -422,7 +419,7 @@ private fun ArtworkPage(
                 .clip(RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            MeloXArtworkImage(track.artworkUrl, sourceColor, Modifier.fillMaxSize())
+            MeloXPlaybackArtworkImage(track.nativeCoverId(), track.artworkUrl, sourceColor, Modifier.fillMaxSize())
         }
 
         Spacer(modifier = Modifier.height(20.dp))
@@ -520,8 +517,8 @@ private fun ClassicPlayerScene(
                     horizontalArrangement = Arrangement.spacedBy(38.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    MeloXArtworkImage(
-                        track.artworkUrl,
+                    MeloXPlaybackArtworkImage(
+                        track.nativeCoverId(), track.artworkUrl,
                         sourceColor,
                         Modifier.weight(0.46f).fillMaxWidth().clip(RoundedCornerShape(18.dp)),
                     )
@@ -533,8 +530,8 @@ private fun ClassicPlayerScene(
                 }
             } else if (currentPage == 0) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    MeloXArtworkImage(
-                        track.artworkUrl,
+                    MeloXPlaybackArtworkImage(
+                        track.nativeCoverId(), track.artworkUrl,
                         sourceColor,
                         Modifier.size(narrowArtwork).clip(RoundedCornerShape(18.dp)),
                     )
@@ -548,8 +545,8 @@ private fun ClassicPlayerScene(
                     horizontalArrangement = Arrangement.spacedBy(32.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    MeloXArtworkImage(
-                        track.artworkUrl,
+                    MeloXPlaybackArtworkImage(
+                        track.nativeCoverId(), track.artworkUrl,
                         sourceColor,
                         Modifier.weight(0.40f).fillMaxWidth().clip(RoundedCornerShape(18.dp)),
                     )

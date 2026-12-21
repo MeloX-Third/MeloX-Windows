@@ -1,6 +1,7 @@
 package melox.ui
 
 
+import melox.ui.desktop.desktopRootBackTab
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -141,9 +142,18 @@ fun MeloXApp(onExit: () -> Unit = { kotlin.system.exitProcess(0) }) {
     val backDispatchers = remember { AppTab.entries.associateWith { MeloXBackDispatcher() } }
     val playerBackDispatcher = remember { MeloXBackDispatcher() }
     var settingsRouteRequest by remember { mutableStateOf<String?>(null) }
-    var desktopLibraryPage by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(selectedSourceId) {
-        desktopLibraryPage = selectedSourceId.builtIn?.let(melox.settings.MeloXContentLayout::initialLibraryPage)
+    val selectedPageAppearance by melox.settings.DesktopPageAppearancePreference.current.collectAsState()
+    val pageAppearanceAllowed = onboarding.stage != melox.legal.MeloXOnboardingStage.Legal
+    val appearance = if (pageAppearanceAllowed) selectedPageAppearance else melox.settings.DesktopPageAppearance.MeloX
+    // Source and appearance own their root request synchronously. A late source
+    // effect must not overwrite a valid, explicit sidebar or tool shortcut.
+    var desktopLibraryRoute by remember(selectedSourceId, appearance) {
+        mutableStateOf(melox.ui.desktop.DesktopLibraryRootRequest.initial(appearance) {
+            selectedSourceId.builtIn?.let(melox.settings.MeloXContentLayout::initialLibraryPage)
+        })
+    }
+    fun selectDesktopLibraryPage(page: String?) {
+        desktopLibraryRoute = desktopLibraryRoute.selectLibrary(page, appearance)
     }
     var onboardingLoginPending by remember { mutableStateOf(false) }
     LaunchedEffect(onboarding.stage, onboardingLoginPending) {
@@ -173,6 +183,8 @@ fun MeloXApp(onExit: () -> Unit = { kotlin.system.exitProcess(0) }) {
                     if (target != null) Box(Modifier.fillMaxSize().meloXEdgeSwipeBack {
                         if (!collectionBackDispatcher.dispatch()) melox.ui.navigation.MeloXCollectionLaunchBus.dismiss()
                     }) { when (target) {
+                        is melox.ui.navigation.IndexedLocalGroup ->
+                            melox.ui.desktop.IndexedLocalGroupDestination(target, melox.ui.navigation.MeloXCollectionLaunchBus::dismiss)
                         is melox.ui.navigation.MeloXCollectionTarget.Artist -> melox.ui.screens.ArtistDetailScreen(target.id,
                             onBack = melox.ui.navigation.MeloXCollectionLaunchBus::dismiss)
                         is melox.ui.navigation.MeloXCollectionTarget.Album -> AlbumDetailScreen(target.id.toString(), target.name,
@@ -202,11 +214,7 @@ fun MeloXApp(onExit: () -> Unit = { kotlin.system.exitProcess(0) }) {
             catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
             catch (error: Exception) { melox.platform.logWarn("KugouLite", "Automatic check-in failed: ${error::class.simpleName}") }
         }
-        val restored = if (MeloXSettingsRuntime.rememberLastTab) {
-            MeloXSettingsPreferences.string("general_last_tab", MeloXSettingsRuntime.defaultTab)
-        } else {
-            MeloXSettingsRuntime.defaultTab
-        }
+        val restored = melox.settings.MeloXContentLayout.startupTab()
         selectedTab = runCatching { AppTab.valueOf(restored) }.getOrDefault(AppTab.Home)
         tabRestored = true
     }
@@ -261,6 +269,7 @@ fun MeloXApp(onExit: () -> Unit = { kotlin.system.exitProcess(0) }) {
                 else -> false
             }
         }.let { (it + "Settings").distinct().map(AppTab::valueOf) }
+    val backTab = desktopRootBackTab(visibleTabs)
 
     // ── Android state machine (MeloXApp.kt) ──
     var tabBarMinimized by remember { mutableStateOf(false) }
@@ -427,7 +436,10 @@ fun MeloXApp(onExit: () -> Unit = { kotlin.system.exitProcess(0) }) {
         typography = melox.ui.theme.MeloXMaterialTypography,
         shapes = melox.ui.theme.MeloXMaterialShapes,
     ) {
-        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+        CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+            melox.ui.desktop.LocalDesktopPageAppearanceChoiceAllowed provides pageAppearanceAllowed,
+        ) {
         if (MeloXSettingsRuntime.desktopLayoutEnabled) melox.ui.desktop.MeloXDesktopToolHost {
             settingsRouteRequest = "NeteaseLogin"; selectedTab = AppTab.Settings
         }
@@ -495,9 +507,9 @@ fun MeloXApp(onExit: () -> Unit = { kotlin.system.exitProcess(0) }) {
                             playerOpen -> if (!playerBackDispatcher.dispatch()) closePlayer()
                             messagesVisible -> messagesVisible = false
                             backDispatchers.getValue(selectedTab).dispatch() -> Unit
-                            selectedTab != AppTab.Home -> {
+                            selectedTab != backTab -> {
                                 tabBarMinimized = false
-                                selectedTab = AppTab.Home
+                                selectedTab = backTab
                             }
                             else -> return@onPreviewKeyEvent false
                         }
@@ -524,8 +536,14 @@ fun MeloXApp(onExit: () -> Unit = { kotlin.system.exitProcess(0) }) {
                 CompositionLocalProvider(melox.ui.glass.LocalMeloXLayerBackdrop provides null) {
                 melox.ui.desktop.MeloXInterfaceLayout(
                     hasMedia = hasMedia, selectedTab = selectedTab, source = selectedSource,
-                    libraryPage = desktopLibraryPage,
-                    onSelect = { tab, page -> melox.ui.navigation.MeloXCollectionLaunchBus.clear(); desktopLibraryPage = page; selectedTab = tab },
+                    libraryPage = desktopLibraryRoute.page,
+                    rootTabs = visibleTabs,
+                    onSelect = { tab, page ->
+                        melox.ui.navigation.MeloXCollectionLaunchBus.clear()
+                        if (tab == AppTab.Library) selectDesktopLibraryPage(page)
+                        else desktopLibraryRoute = desktopLibraryRoute.copy(page = page)
+                        selectedTab = tab
+                    },
                     onAccount = { selectedTab = AppTab.Settings },
                     onManageSources = { selectedTab = AppTab.Settings; settingsRouteRequest = "ProviderServices" },
                     onOpenMessages = { messagesVisible = true },
@@ -555,7 +573,8 @@ fun MeloXApp(onExit: () -> Unit = { kotlin.system.exitProcess(0) }) {
                         TabContent(
                             tab = tab,
                             source = selectedSource,
-                            libraryPageRequest = desktopLibraryPage,
+                            libraryPageRequest = desktopLibraryRoute.page,
+                            libraryPageReplay = desktopLibraryRoute.replay,
                             settingsRouteRequest = if (tab == AppTab.Settings) settingsRouteRequest else null,
                             onSettingsRouteConsumed = { settingsRouteRequest = null },
                             onOpenTool = { tool ->
@@ -563,7 +582,7 @@ fun MeloXApp(onExit: () -> Unit = { kotlin.system.exitProcess(0) }) {
                                      "Messages" -> messagesVisible = true
                                       "Home" -> selectedTab = AppTab.Home
                                      "Login" -> { settingsRouteRequest = "NeteaseLogin"; selectedTab = AppTab.Settings }
-                                     "Playlists" -> { desktopLibraryPage = "Playlists"; selectedTab = AppTab.Library }
+                                     "Playlists" -> { selectDesktopLibraryPage("Playlists"); selectedTab = AppTab.Library }
                                      "Explore" -> selectedTab = AppTab.Explore
                                     "Podcasts" -> selectedTab = AppTab.Podcasts
                                     "Downloads" -> selectedTab = AppTab.Downloads
@@ -692,10 +711,16 @@ fun MeloXApp(onExit: () -> Unit = { kotlin.system.exitProcess(0) }) {
         }
         }
         }
-        // The legal consent gate is Windows-specific and is shown first. The
-        // Mac three-page onboarding then replaces only the Connect stage.
+        // First launch keeps the standalone legal gate first. The desktop
+        // welcome, appearance and account pages replace only the Connect stage.
+        CompositionLocalProvider(melox.ui.desktop.LocalDesktopPageAppearanceChoiceAllowed provides pageAppearanceAllowed) {
         Box(Modifier.fillMaxSize().padding(top = melox.ui.desktop.LocalMeloXCaptionInset.current)) {
-        if (MeloXSettingsRuntime.desktopLayoutEnabled && onboarding.stage == melox.legal.MeloXOnboardingStage.Connect) {
+        // Follow the real window during legal and ordinary pages. Do not replace
+        // an already-entered Configure/account sequence as the window is resized.
+        val wideConnect = if (onboarding.stage == melox.legal.MeloXOnboardingStage.Connect) {
+            remember { MeloXSettingsRuntime.desktopLayoutEnabled }
+        } else false
+        if (wideConnect) {
             melox.ui.desktop.MeloXDesktopOnboarding { login ->
                 onboarding.finishConnection()
                 if (login) { selectedTab = AppTab.Settings; onboardingLoginPending = true }
@@ -706,6 +731,7 @@ fun MeloXApp(onExit: () -> Unit = { kotlin.system.exitProcess(0) }) {
                 onOpenProject = { runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI("https://github.com/lladlam/MeloX-Android")) } },
             )
             melox.legal.MeloXOnboardingStage.Connect -> melox.ui.legal.MeloXConnectServiceDialog(
+                appearanceChoice = { melox.ui.desktop.DesktopPageAppearanceChoice("compact-onboarding-page_appearance") },
                 onLater = onboarding::finishConnection,
                 onLogin = {
                     onboarding.finishConnection()
@@ -729,6 +755,7 @@ fun MeloXApp(onExit: () -> Unit = { kotlin.system.exitProcess(0) }) {
         }
         }
         }
+        }
     }
 }
 
@@ -745,6 +772,7 @@ private fun TabContent(
     onSourceSelected: (MusicSource) -> Unit,
     settingsRouteRequest: String? = null,
     libraryPageRequest: String? = null,
+    libraryPageReplay: Long = 0,
     onSettingsRouteConsumed: () -> Unit = {},
 ) {
     val navState = melox.ui.navigation.rememberMeloXNavState()
@@ -790,7 +818,9 @@ private fun TabContent(
                 onOpenPlaylist = openPlaylist,
                 onOpenProviderPlaylist = openProviderPlaylist,
             )
-            AppTab.Library -> LibraryScreen(navState = navState, requestedPage = libraryPageRequest)
+            AppTab.Library -> androidx.compose.runtime.key(libraryPageReplay) {
+                LibraryScreen(navState = navState, requestedPage = libraryPageRequest)
+            }
             AppTab.Podcasts -> PodcastsScreen(navState = navState)
             AppTab.Downloads -> DownloadsScreen(navState = navState)
             AppTab.Cloud -> CloudScreen(navState = navState)

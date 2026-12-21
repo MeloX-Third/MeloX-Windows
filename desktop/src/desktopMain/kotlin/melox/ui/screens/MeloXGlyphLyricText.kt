@@ -2,6 +2,7 @@ package melox.ui.screens
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.asComposeCanvas
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -176,7 +178,10 @@ internal fun MeloXGlyphLyricText(
                 drawText(layout, color = foreground.copy(alpha = foreground.alpha * inactive))
                 return@Canvas
             }
-            if ((renderingQuality != MeloXLyricsRenderingQuality.High || reduceMotion) &&
+            // A full-width wipe can miss a right-aligned backing vocal until its
+            // last word. Keep its authored glyph bounds even in reduced motion;
+            // glyphVisual already disables lift, shake, scaling and glow there.
+            if (!followOwnTiming && (renderingQuality != MeloXLyricsRenderingQuality.High || reduceMotion) &&
                 (!MeloXSettingsRuntime.lyricWordByWordEnabled || reduceMotion)) {
                 drawText(layout, color = foreground.copy(alpha = foreground.alpha * inactive))
                 val first = line.syllables.minOfOrNull { it.startTimeMs } ?: line.timeMs
@@ -240,26 +245,56 @@ internal fun MeloXGlyphLyricText(
     }
 }
 
+internal val MeloXLyricVocalCueKey = SemanticsPropertyKey<String>("MeloXAccompanimentCue")
+
 @Composable
-internal fun MeloXTimedAccompaniment(vocal: LyricAccompaniment, time: () -> Long,
+internal fun MeloXTimedAccompaniment(cue: LyricVocalCue, time: () -> Long,
     fontScale: Float, reduceMotion: Boolean, quality: MeloXLyricsRenderingQuality, blur: Float,
-    beforePrimary: Boolean, isPlaybackLine: Boolean) {
+    isPlaybackLine: Boolean) {
     val surface = LocalMeloXLyricSurface.current
     val vocalScale = if (isPlaybackLine) 1f else surface.deselectedAccompanimentScale ?: 1f
-    val end = vocal.durationMs?.let { vocal.timeMs + it } ?: vocal.syllables.maxOfOrNull { it.endTimeMs } ?: vocal.timeMs
-    val visible by remember(vocal, time) { derivedStateOf { time() in (vocal.timeMs - 600L)..(end + 600L) } }
-    AnimatedVisibility(visible, enter = fadeIn(tween(600)) + slideInVertically(tween(600)) { it / 2 } + expandVertically(tween(600)),
-        exit = fadeOut(tween(600)) + slideOutVertically(tween(600)) { it / 2 } + shrinkVertically(tween(600))) {
-        MeloXGlyphLyricText(LyricLine(vocal.timeMs, vocal.durationMs, vocal.text, vocal.syllables, agent = vocal.agent),
-            time, vocal.syllables.isNotEmpty(), fontScale * (surface.accompanimentFontCoefficient ?: .68f), reduceMotion, 1f,
-            followOwnTiming = true, renderingQuality = quality, softBlurDp = blur,
-            modifier = Modifier.fillMaxWidth().then(surface.accompanimentSpacingDp?.let { spacing ->
-                Modifier.padding(top = if (beforePrimary) 0.dp else spacing.dp,
-                    bottom = if (beforePrimary) spacing.dp else 0.dp)
-            } ?: Modifier.padding(vertical = 4.dp)).graphicsLayer {
-                scaleX = vocalScale; scaleY = vocalScale
-                transformOrigin = TransformOrigin(if (vocal.agent?.alignment == LyricAgentAlignment.Flipped) 1f else 0f, 0f)
-            }.testTag("lyric-accompaniment"))
+    val vocalFontScale = fontScale * (surface.accompanimentFontCoefficient ?: .68f)
+    val spacing = surface.accompanimentSpacingDp?.let {
+        Modifier.padding(top = if (cue.startsBeforeLead) 0.dp else it.dp,
+            bottom = if (cue.startsBeforeLead) it.dp else 0.dp)
+    } ?: Modifier.padding(vertical = 4.dp)
+    val lyricFont = if (MeloXFontPolicy.usesSystemLyricFont(MeloXSettingsRuntime.systemFontScope)) FontFamily.Default else MeloXLanTingProFontFamily
+    val phase by remember(cue, time) { derivedStateOf { cue.phaseAt(time()) } }
+    val lit by remember(cue, time) { derivedStateOf { time() >= cue.startMs } }
+    val focus by animateFloatAsState(
+        if (lit) 1f else 0f,
+        tween(if (reduceMotion) 0 else 120), label = "lyric-accompaniment-focus",
+    )
+    val dimmed = 1f - (1f - .52f) * MeloXSettingsRuntime.lyricDimAmount.coerceIn(0f, 1f)
+    val flipped = cue.display.agent?.alignment == LyricAgentAlignment.Flipped
+    AnimatedVisibility(
+        visible = phase != LyricVocalPhase.Hidden,
+        enter = if (reduceMotion) EnterTransition.None
+            else fadeIn(tween(600)) + slideInVertically(tween(600)) { it / 2 } + expandVertically(tween(600)),
+        exit = if (reduceMotion) ExitTransition.None
+            else fadeOut(tween(600)) + slideOutVertically(tween(600)) { it / 2 } + shrinkVertically(tween(600)),
+    ) {
+        Column(Modifier.fillMaxWidth().then(spacing).testTag("lyric-accompaniment").semantics {
+            this[MeloXLyricVocalCueKey] = "${if (cue.startsBeforeLead) "before" else "after"}:${phase.name}"
+        }.graphicsLayer {
+            alpha = dimmed + (1f - dimmed) * focus
+            scaleX = vocalScale; scaleY = vocalScale
+            transformOrigin = TransformOrigin(if (flipped) 1f else 0f, 0f)
+        }) {
+            val vocalBlur = blur * (1f - focus)
+            MeloXGlyphLyricText(cue.display, time, cue.display.syllables.isNotEmpty(), vocalFontScale,
+                reduceMotion, 1f, followOwnTiming = true, renderingQuality = quality, softBlurDp = vocalBlur,
+                modifier = Modifier.fillMaxWidth().testTag("lyric-accompaniment-text").graphicsLayer { alpha = .72f })
+            val translation = cue.display.translation
+            if (MeloXSettingsRuntime.showLyricTranslation && !translation.isNullOrBlank()) {
+                val size = max(34f * vocalFontScale * MeloXSettingsRuntime.lyricTranslationFontScale, 13f)
+                Text(translation, Modifier.fillMaxWidth().testTag("lyric-accompaniment-translation"), fontFamily = lyricFont,
+                    fontSize = size.sp, lineHeight = (size * 1.2f).sp,
+                    fontWeight = MeloXSettingsRuntime.lyricFontWeight.composeWeight,
+                    textAlign = if (flipped) TextAlign.End else TextAlign.Start,
+                    color = surface.foreground.copy(alpha = MeloXSettingsRuntime.lyricTranslationOpacity))
+            }
+        }
     }
 }
 

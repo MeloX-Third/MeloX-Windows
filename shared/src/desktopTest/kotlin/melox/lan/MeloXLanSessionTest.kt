@@ -109,7 +109,7 @@ class MeloXLanSessionTest {
         LanPcmTap.subscribe(tap)
         try {
             assertEquals(original.size, writePcmBlock(outputLine(heard), original, original.size,
-                { true }, { false }, { 0L }, { true }, {}))
+                { true }, { false }, { 0L }, { true }, onAccepted = {}))
             assertContentEquals(original, sent.toByteArray(), "Tap must receive original PCM, not silence")
             assertTrue(heard.toByteArray().all { it == 0.toByte() })
         } finally { LanPcmTap.unsubscribe(tap) }

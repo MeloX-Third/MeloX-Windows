@@ -54,4 +54,24 @@ class CustomBackgroundStoreTest {
         assertFailsWith<IllegalArgumentException> { store.importImage(original) }
         assertFalse(owned.exists())
     }
+    @Test fun pruneNeverRemovesArbitraryCustomNamedFilesOrExternalLinks() {
+        val original = image("chosen.png")
+        val copy = store.importImage(original)
+        val userItem = File(owned, "custom-family-photo.png").apply { writeText("mine") }
+        val external = File(owned, "custom-00000000-0000-0000-0000-000000000000.png")
+        val madeLink = runCatching { Files.createSymbolicLink(external.toPath(), original.toPath()) }.isSuccess
+        store.prune(null)
+        assertTrue(original.exists()); assertEquals("mine",userItem.readText())
+        assertFalse(copy.exists()); if (madeLink) assertTrue(Files.isSymbolicLink(external.toPath()))
+    }
+
+    @Test fun delayedReplacementCanOnlyDiscardItsOwnPreviousImage() {
+        val original = image("owned-by-user.png")
+        val first = store.importImage(original)
+        val second = store.importImage(original)
+        val third = store.importImage(original)
+        store.discardOwned(second.path); store.discardOwned(first.path); store.discardOwned(original.path)
+        assertFalse(first.exists()); assertFalse(second.exists())
+        assertTrue(third.isFile); assertTrue(original.isFile)
+    }
 }

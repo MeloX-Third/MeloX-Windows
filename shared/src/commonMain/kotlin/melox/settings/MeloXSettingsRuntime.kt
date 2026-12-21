@@ -47,7 +47,7 @@ enum class MeloXLyricsFontWeight(val composeWeight: FontWeight) {
 object MeloXSettingsRuntime {
     var customBackgroundPath by mutableStateOf("")
         internal set
-    var desktopLayoutEnabled by mutableStateOf(true)
+    var desktopLayoutEnabled by mutableStateOf(false)
         internal set
     var closeToTrayEnabled by mutableStateOf(true)
         internal set
@@ -125,6 +125,7 @@ object MeloXSettingsRuntime {
     var showLyricRomanization by mutableStateOf(true)
         internal set
     var lyricWordByWordEnabled by mutableStateOf(true)
+    var qqBracketBackingVocals by mutableStateOf(false)
         internal set
     var lyricPseudoTimingEnabled by mutableStateOf(false)
         internal set
@@ -312,6 +313,7 @@ object MeloXSettingsRuntime {
         internal set
     var homeTabEnabled by mutableStateOf(true)
         internal set
+    internal var homeTabExplicitlyEnabled by mutableStateOf(false)
     var homeQuickActionsEnabled by mutableStateOf(true)
         internal set
     var homePlaylistsEnabled by mutableStateOf(true)
@@ -383,13 +385,14 @@ object MeloXSettingsRuntime {
     fun initializeCritical() {
         MeloXAppLanguage.initialize()
         customBackgroundPath = prefs().getString("player_custom_background_path", "").orEmpty()
-        desktopLayoutEnabled = prefs().getBoolean("general_desktop_layout", true)
+        DesktopShellLayoutPreference.reload(legacyDefaultWide = true)
         closeToTrayEnabled = prefs().getBoolean("windows_close_to_tray", true)
         immersiveCaptionEnabled = prefs().getBoolean("windows_immersive_caption", false)
         themeMode = runCatching {
             MeloXThemeMode.valueOf((prefs().getString("theme_mode", MeloXThemeMode.System.name) ?: MeloXThemeMode.System.name))
         }.getOrDefault(MeloXThemeMode.System)
         homeTabEnabled = prefs().getBoolean("tab_home", true)
+        homeTabExplicitlyEnabled = prefs().getBoolean("tab_home", false)
         exploreTabEnabled = prefs().getBoolean("tab_explore", true)
         libraryTabEnabled = prefs().getBoolean("tab_library", true)
         podcastsTabPlacement = prefs().getBoolean("placement_podcasts_tab", false)
@@ -472,7 +475,7 @@ object MeloXSettingsRuntime {
         smartQueueEnabled = MeloXPlaybackModePreferences.smartQueue()
         transitionUiEnabled = prefs().getBoolean("transition_ui_enabled", false)
         showLyricTranslation = prefs().getBoolean("lyrics_translation", true)
-        desktopLayoutEnabled = prefs().getBoolean("general_desktop_layout", true)
+        DesktopShellLayoutPreference.reload(legacyDefaultWide = true)
         closeToTrayEnabled = prefs().getBoolean("windows_close_to_tray", true)
         immersiveCaptionEnabled = prefs().getBoolean("windows_immersive_caption", false)
         splitScreenEnabled = prefs().getBoolean("general_split_screen", true)
@@ -484,6 +487,7 @@ object MeloXSettingsRuntime {
         lyricStrongBindingEnabled = prefs().getBoolean("experimental_lyric_strong_binding", false)
         showLyricRomanization = prefs().getBoolean("lyrics_romanization", false)
         lyricWordByWordEnabled = prefs().getBoolean("lyrics_word_by_word", true)
+        qqBracketBackingVocals = prefs().getBoolean("lyrics_qq_bracket_backing", false)
         lyricPseudoTimingEnabled = prefs().getBoolean("lyrics_pseudo_timing", false)
         autoSyncWordLyricsEnabled = prefs().getBoolean("autosync_word_lyrics_enabled", false)
         lyricTapSeekEnabled = prefs().getBoolean("lyrics_tap_seek", true)
@@ -605,6 +609,7 @@ object MeloXSettingsRuntime {
         floatingFontSizeSp = prefs().getInt("floating_lyrics_font_size", 18).coerceIn(14, 28)
         floatingHighContrast = prefs().getBoolean("floating_lyrics_high_contrast", true)
         homeTabEnabled = prefs().getBoolean("tab_home", true)
+        homeTabExplicitlyEnabled = prefs().getBoolean("tab_home", false)
         homeQuickActionsEnabled = prefs().getBoolean("home_quick_actions", true)
         homePlaylistsEnabled = prefs().getBoolean("home_playlists", true)
         homeNewSongsEnabled = prefs().getBoolean("home_new_songs", true)

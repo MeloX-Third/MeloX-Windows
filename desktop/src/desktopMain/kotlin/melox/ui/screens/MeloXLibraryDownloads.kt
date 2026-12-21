@@ -11,13 +11,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +67,7 @@ internal fun MeloXLibraryDownloadsPage() {
         return
     }
     val downloads = remember { MeloXDownloadStore.instance() }
+    val localIndex = downloads.localIndexState
     val providerDownloads = remember { MeloXProviderDownloadStore.get() }
     var page by rememberSaveable { mutableStateOf(MeloXDownloadsPage.Root) }
     var selectedPlaylistId by remember { mutableStateOf<Long?>(null) }
@@ -75,6 +81,17 @@ internal fun MeloXLibraryDownloadsPage() {
     val paused = downloads.pausedDownloads.values.toList()
     val providerActive = providerDownloads.attempts.values
         .filter { providerDownloads.isDownloading(it.track.id) }
+    fun canRetryProvider(track: melox.music.model.MusicTrack): Boolean =
+        !providerDownloads.isDownloading(track.id) && providerDownloads.errorFor(track.id) != null
+    val providerFailed = providerDownloads.attempts.values.map { it.track }.filter(::canRetryProvider)
+    val pendingCount = active.size + paused.size + providerActive.size
+    val hasVisibleTasks = pendingCount != 0 || providerFailed.isNotEmpty()
+    val taskSummary = listOfNotNull(
+        if (pendingCount > 0) melox.ui.desktop.desktopPlatformString("download-queue-remaining").format(pendingCount) else null,
+        if (providerFailed.isNotEmpty()) melox.ui.legal.pinnedString("desktop_compact_transfer_failed_count", providerFailed.size) else null,
+    ).joinToString(" · ")
+    val downloadSummary = if (active.isEmpty()) taskSummary
+        else "${meloXFormatDownloadSpeed(downloads.aggregateDownloadBytesPerSecond)} · $taskSummary"
     val completed = downloads.downloads.toList()
     val providerCompleted = providerDownloads.downloads.toList()
     val groups = downloads.downloadedPlaylists
@@ -91,15 +108,9 @@ internal fun MeloXLibraryDownloadsPage() {
         else browseGroup?.let { browseGroups[it].orEmpty() }.orEmpty()
     }
 
-    fun exportSelected() {
-        if (selectedIds.isEmpty()) return
-        downloads.exportToMusicLibrary(selectedIds) { result ->
-            exportMessage = result.fold(
-                onSuccess = { "已导出 $it 首到 Music/MeloX" },
-                onFailure = { it.message ?: "导出失败" },
-            )
-        }
-    }
+    val exportSongs = rememberDownloadExporter { exportMessage = it }
+    fun exportSelected() = exportSongs(downloads.downloadedSongs.filter { it.id in selectedIds })
+
 
     when (page) {
         MeloXDownloadsPage.Root -> LazyColumn(
@@ -107,12 +118,14 @@ internal fun MeloXLibraryDownloadsPage() {
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = MeloXBottomContentClearanceDp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (active.isNotEmpty()) {
-                item {
+            if (!localIndex.complete) item("native-index-feedback") { NativeDownloadIndexFeedback(downloads) }
+            if (hasVisibleTasks) {
+                item("compact-download-queue") {
                     DownloadNavigationCard(
-                        title = "正在下载",
-                        subtitle = "${meloXFormatDownloadSpeed(downloads.aggregateDownloadBytesPerSecond)} · 剩余 ${active.size} 首未完成",
+                        title = melox.ui.desktop.desktopPlatformString("download-queue-title"),
+                        subtitle = downloadSummary,
                         onClick = { page = MeloXDownloadsPage.Active },
+                        modifier = Modifier.testTag("compact-download-queue"),
                     )
                 }
             }
@@ -313,7 +326,7 @@ internal fun MeloXLibraryDownloadsPage() {
                         },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        MeloXArtworkImage(
+                        MeloXBrowseArtworkImage(
                             url = item.track.artworkUrl,
                             fallbackColor = MeloXColors.Surface,
                             modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)),
@@ -337,7 +350,7 @@ internal fun MeloXLibraryDownloadsPage() {
                 }
             }
 
-            if (active.isEmpty() && completed.isEmpty() && providerCompleted.isEmpty()) {
+            if (localIndex.complete && !hasVisibleTasks && completed.isEmpty() && providerCompleted.isEmpty()) {
                 item {
                     Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -359,19 +372,15 @@ internal fun MeloXLibraryDownloadsPage() {
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = MeloXBottomContentClearanceDp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            item { DownloadsSubpageHeader("正在下载") { page = MeloXDownloadsPage.Root } }
-            item {
-                Text(
-                    "${meloXFormatDownloadSpeed(downloads.aggregateDownloadBytesPerSecond)} · 剩余 ${active.size} 首未完成",
-                    color = MeloXColors.OnBackground.copy(alpha = .52f),
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(bottom = 10.dp),
-                )
+            item { DownloadsSubpageHeader(melox.ui.desktop.desktopPlatformString("download-queue-title")) { page = MeloXDownloadsPage.Root } }
+            if (downloadSummary.isNotBlank()) item("compact-download-queue-summary") {
+                Text(downloadSummary, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
+                    modifier = Modifier.padding(bottom = 10.dp))
             }
             items(active) { item ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                     Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
-                        MeloXArtworkImage(
+                        MeloXBrowseArtworkImage(
                             url = item.song.artworkUrl,
                             fallbackColor = MeloXColors.Surface,
                             modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)),
@@ -385,6 +394,12 @@ internal fun MeloXLibraryDownloadsPage() {
                                 fontSize = 12.sp,
                             )
                         }
+                        Text(
+                            melox.ui.desktop.desktopPlatformString("download-pause"),
+                            color = MeloXColors.Primary,
+                            modifier = Modifier.testTag("compact-download-pause:${item.song.id}")
+                                .clickable { downloads.pause(item.song.id) }.padding(10.dp),
+                        )
                         Text(
                             "取消",
                             color = MeloXColors.Error,
@@ -400,14 +415,10 @@ internal fun MeloXLibraryDownloadsPage() {
                     }
                 }
             }
-            if (active.isEmpty() && paused.isEmpty()) {
-                item {
-                    Text(
-                        "当前没有正在下载的歌曲",
-                        color = MeloXColors.OnBackground.copy(alpha = .5f),
-                        modifier = Modifier.padding(top = 24.dp),
-                    )
-                }
+            if (!hasVisibleTasks) item("compact-download-empty") {
+                Text(melox.ui.legal.pinnedString("desktop_compact_transfer_empty"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 24.dp).testTag("compact-download-empty"))
             }
             if (paused.isNotEmpty()) {
                 item("paused-title") {
@@ -416,24 +427,24 @@ internal fun MeloXLibraryDownloadsPage() {
                 }
                 items(paused) { item ->
                     Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
-                        MeloXArtworkImage(
+                        MeloXBrowseArtworkImage(
                             url = item.song.artworkUrl,
                             fallbackColor = MeloXColors.Surface,
                             modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)),
                         )
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(item.song.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                            val progress = item.fractionCompleted?.let { "${(it * 100).toInt()}%" } ?: "已暂停"
                             Text(
-                                "$progress · ${formatDownloadProgressDetail(item.receivedByteCount, item.expectedByteCount, 0L, "准备中")}",
+                                melox.ui.desktop.desktopPlatformString("download-paused-note"),
                                 color = MeloXColors.OnBackground.copy(alpha = .48f),
                                 fontSize = 12.sp,
                             )
                         }
                         Text(
-                            "恢复",
+                            melox.ui.desktop.desktopPlatformString("download-resume"),
                             color = MeloXColors.Primary,
-                            modifier = Modifier.clickable { downloads.resume(item.song.id) }.padding(10.dp),
+                            modifier = Modifier.testTag("compact-download-resume:${item.song.id}")
+                                .clickable { downloads.resume(item.song.id) }.padding(10.dp),
                         )
                         Text(
                             "取消",
@@ -450,8 +461,8 @@ internal fun MeloXLibraryDownloadsPage() {
                 }
                 items(providerActive) { attempt ->
                     val progress = providerDownloads.progressFor(attempt.track.id)
-                    Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
-                        MeloXArtworkImage(
+                    Row(Modifier.fillMaxWidth().height(60.dp).testTag("compact-provider-active:${attempt.track.id}"), verticalAlignment = Alignment.CenterVertically) {
+                        MeloXBrowseArtworkImage(
                             url = attempt.track.artworkUrl,
                             fallbackColor = MeloXColors.Surface,
                             modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)),
@@ -470,6 +481,16 @@ internal fun MeloXLibraryDownloadsPage() {
                             color = MeloXColors.Error,
                             modifier = Modifier.clickable { providerDownloads.remove(attempt.track.id) }.padding(10.dp),
                         )
+                    }
+                }
+            }
+            if (providerFailed.isNotEmpty()) {
+                item("provider-failed-title") {
+                    CompactProviderTransferHeading(melox.ui.legal.pinnedString("desktop_compact_transfer_failed"))
+                }
+                items(providerFailed, key = { "compact-provider-failed:${it.id}" }) { track ->
+                    CompactProviderTransferRow(track, melox.ui.legal.pinnedString("desktop_compact_transfer_failed_note")) {
+                        if (canRetryProvider(track)) providerDownloads.retry(track.id)
                     }
                 }
             }
@@ -600,7 +621,7 @@ private fun MeloXLocalArtwork(path: String?, modifier: Modifier = Modifier) {
             return
         }
     }
-    MeloXArtworkImage(
+    MeloXBrowseArtworkImage(
         url = path,
         fallbackColor = MeloXColors.Surface,
         modifier = modifier,
@@ -608,17 +629,42 @@ private fun MeloXLocalArtwork(path: String?, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun DownloadNavigationCard(title: String, subtitle: String, onClick: () -> Unit) {
+private fun CompactProviderTransferHeading(title: String) {
+    Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+}
+
+@Composable
+private fun CompactProviderTransferRow(track: melox.music.model.MusicTrack, status: String, retry: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = 4.dp)
+        .testTag(if (retry == null) "compact-provider-active:${track.id}" else "compact-provider-failed:${track.id}"),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+            Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        }
+        if (retry != null) {
+            TextButton(onClick = retry,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                modifier = Modifier.testTag("compact-provider-retry:${track.id}")) {
+                Text(melox.ui.legal.pinnedString("desktop_compact_transfer_retry"))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadNavigationCard(title: String, subtitle: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .padding(top = 8.dp, bottom = 4.dp)
             .height(66.dp)
             .meloXContentSurface(
                 shape = MeloXShapes.card,
-                surfaceColor = MeloXColors.OnBackground.copy(alpha = .055f),
+                surfaceColor = MaterialTheme.colorScheme.onBackground.copy(alpha = .055f),
             )
-            .clickable(onClick = onClick)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -626,12 +672,12 @@ private fun DownloadNavigationCard(title: String, subtitle: String, onClick: () 
             Text(title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             Text(
                 subtitle,
-                color = MeloXColors.OnBackground.copy(alpha = .48f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 3.dp),
             )
         }
-        MeloXActionIcon("›", Modifier.size(18.dp), MeloXColors.OnBackground.copy(alpha = .42f))
+        MeloXActionIcon("›", Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -639,7 +685,7 @@ private fun DownloadNavigationCard(title: String, subtitle: String, onClick: () 
 private fun DownloadsSubpageHeader(title: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(34.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
-            MeloXActionIcon("‹", Modifier.size(20.dp), MeloXColors.OnBackground)
+            MeloXActionIcon("‹", Modifier.size(20.dp), MaterialTheme.colorScheme.onBackground)
         }
         Text(title, style = MeloXTypography.title2)
     }

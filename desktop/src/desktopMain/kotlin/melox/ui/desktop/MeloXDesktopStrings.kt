@@ -7,16 +7,47 @@ import java.util.Properties
 private object DesktopStrings {
     val english = load("en")
     val chinese = load("zh-Hans")
+    // Only translated keys that exist in the selected desktop overlay take precedence.
+    // Never substitute the Simplified Chinese reference bundle for a Traditional Chinese locale.
+    private val extra = listOf("zh-Hant", "ja", "tr").associateWith { tag ->
+        lazy {
+            Properties().apply {
+                DesktopStrings::class.java.classLoader.getResourceAsStream("desktop-overlay/desktop-port-$tag.properties")
+                    ?.reader(Charsets.UTF_8)?.use(::load)
+            }
+        }
+    }
+    fun localized(locale: java.util.Locale, key: String): String? {
+        val tag = when {
+            locale.language == "zh" && (locale.script == "Hant" || locale.country in setOf("TW", "HK", "MO")) -> "zh-Hant"
+            locale.language == "ja" -> "ja"
+            locale.language == "tr" -> "tr"
+            else -> return null
+        }
+        return extra.getValue(tag).value.getProperty(key)
+    }
     private fun load(locale: String) = Properties().apply {
         checkNotNull(DesktopStrings::class.java.classLoader.getResourceAsStream("parity/desktop-reference-$locale.properties"))
             .reader(Charsets.UTF_8).use(::load)
+        DesktopStrings::class.java.classLoader.getResourceAsStream("desktop-overlay/desktop-port-$locale.properties")
+            ?.reader(Charsets.UTF_8)?.use(::load)
     }
 }
 
 internal fun desktopString(key: String): String {
+    val pinnedKey = when (key) {
+        "ui.desktop.onboarding.subtitle" -> "desktop_welcome_playback_subtitle"
+        "ui.desktop.search.hint.netease" -> "desktop_public_catalog_search_hint"
+        "ui.navigation.cloud" -> "desktop_cloud_action_title"
+        "ui.cloud.upload_music" -> "desktop_cloud_action_upload"
+        "ui.cloud.delete" -> "desktop_cloud_action_delete"
+        else -> null
+    }
+    if (pinnedKey != null) return melox.ui.legal.pinnedString(pinnedKey)
     val locale = melox.settings.MeloXAppLanguage.locale
     val simplified = locale.language == "zh" && locale.script != "Hant" && locale.country !in setOf("TW", "HK", "MO")
-    return checkNotNull((if (simplified) DesktopStrings.chinese else DesktopStrings.english).getProperty(key)) { key }
+    return checkNotNull(DesktopStrings.localized(locale, key) ?: (if (simplified) DesktopStrings.chinese.getProperty(key) else null)
+        ?: DesktopStrings.english.getProperty(key)) { key }
 }
 
 /** Adapt Foundation format specifiers at the call site; exported values stay byte-pure. */
@@ -31,12 +62,18 @@ internal fun desktopQualityTitle(quality: melox.audio.MusicQuality): String = de
     melox.audio.MusicQuality.HighDefinitionSurround -> "hd_surround"
     melox.audio.MusicQuality.ImmersiveSurround -> "immersive_surround"
     melox.audio.MusicQuality.UltraClearMaster -> "master"
+    melox.audio.MusicQuality.Dolby -> "dolby"
 })
 
-/** Windows-only integration labels: no corresponding toggle exists in the macOS source. */
+/** Desktop integration labels. OS identifiers reflect this distribution, not the host running a test. */
 internal fun desktopPlatformString(key: String): String {
     val chinese = melox.settings.MeloXAppLanguage.locale.language == "zh"
     return when (key) {
+        "daily-history-retention" -> if (chinese) "仅保存在本机，最多保留 30 个有记录的日期。" else "Stored only on this device, for up to 30 days with saved entries."
+        "daily-history-sign-in" -> if (chinese) "查看新的每日推荐需要先登录网易云音乐。" else "Sign in to NetEase to open new daily recommendations."
+        "daily-history-account-changed" -> if (chinese) "账号已切换，请重新打开每日推荐。" else "The account changed. Open daily recommendations again."
+        "daily-history-no-recommendations" -> if (chinese) "没有可播放的推荐歌曲。" else "No playable recommendations."
+        "daily-history-save-failed" -> if (chinese) "每日推荐已打开，但未能保存到本机历史。" else "The recommendations opened but could not be saved locally."
         "daily-history" -> if (chinese) "每日推荐历史" else "Daily recommendation history"
         "daily-history-today" -> if (chinese) "今天" else "Today"
         "daily-history-empty-month" -> if (chinese) "本月暂无推荐历史" else "No recommendation history this month"
@@ -49,13 +86,18 @@ internal fun desktopPlatformString(key: String): String {
         "download-resume" -> if (chinese) "继续下载" else "Resume"
         "audio-output" -> if (chinese) "音频输出" else "Audio Output"
         "daily-history-open-playlist" -> if (chinese) "打开为歌单" else "Open as playlist"
-        "daily-history-empty" -> if (chinese) "暂无历史记录。打开每日推荐后会自动保存最近 30 天的记录。" else "No history yet. Opening daily recommendations saves up to 30 daily records."
+        "daily-history-empty" -> if (chinese) "暂无历史记录。打开每日推荐后会自动保存在本机。" else "No history yet. Opening daily recommendations saves up to 30 daily records."
         "daily-history-unreadable" -> if (chinese) "无法读取这一天的记录" else "Unable to read this day's record"
         // Pinned Android strings home_for_you_melox / home_local_algorithm.
         "home-for-you-melox" -> if (chinese) "MeloX \u4E3A\u4F60\u63A8\u8350" else "MeloX for you"
         "home-local-algorithm" -> if (chinese) "\u672C\u673A\u8BA1\u7B97 \u00B7 \u8DE8\u97F3\u4E50\u670D\u52A1"
             else "On-device, across services"
-        "about_developer" -> if (chinese) "开发者：lladlam（MeloX Windows）" else "Developer: lladlam (MeloX Windows)"
+        "download-queue-remaining" -> if (chinese) "剩余 %d 首未完成" else "%d unfinished"
+        "download-queue-title" -> if (chinese) "下载队列" else "Download queue"
+        "download-paused-note" -> if (chinese) "已暂停，继续时从头下载" else "Paused · resumes from the start"
+        "about_developer" -> melox.MeloXBuildConfig.DESKTOP_PLATFORM.projectName.let { project ->
+            if (chinese) "开发者：lladlam（$project）" else "Developer: lladlam ($project)"
+        }
         "about_copyright" -> if (chinese) "© %d lladlam。MeloX 是非官方第三方网易云音乐客户端。" else "© %d lladlam. MeloX is an unofficial third-party NetEase Cloud Music client."
         "avatar_initial" -> "M"
         "layout_title" -> if (chinese) "电脑端布局" else "Desktop layout"
@@ -67,7 +109,9 @@ internal fun desktopPlatformString(key: String): String {
         "window_maximize" -> if (chinese) "最大化" else "Maximize"
         "window_restore" -> if (chinese) "还原" else "Restore"
         "window_close" -> if (chinese) "关闭" else "Close"
-        "unavailable" -> if (chinese) "此音乐源或当前 Windows 后端尚不支持" else "Not available for this source or Windows backend"
+        "unavailable" -> melox.MeloXBuildConfig.DESKTOP_PLATFORM.name.let { system ->
+            if (chinese) "此音乐源或当前 $system 后端尚不支持" else "Not available for this source or $system backend"
+        }
         "song_wiki" -> if (chinese) "歌曲百科" else "Song Wiki"
         "song_wiki_empty" -> if (chinese) "暂无百科资料" else "No song wiki information available"
         "account_title" -> if (chinese) "账户" else "Account"

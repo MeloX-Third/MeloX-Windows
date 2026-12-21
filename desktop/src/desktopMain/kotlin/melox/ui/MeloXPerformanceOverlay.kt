@@ -4,13 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -20,35 +14,62 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.isActive
-import java.util.Locale
+import melox.ui.desktop.desktopFormat
+import melox.ui.desktop.desktopString
 
-/** Compose frame-clock intervals and JVM heap, sampled only while the overlay is enabled. */
+internal data class DesktopFrameSample(val estimatedFps: Double, val averageMs: Double, val maximumMs: Double)
+
+/** Callback cadence, not actual present/display timings. No system monitor, file, or network is consulted. */
+internal class DesktopFrameSampler {
+    private val recent = LongArray(90)
+    private var last: Long? = null
+    private var slot = 0
+    private var size = 0
+    private var sinceSample = 0
+
+    fun frame(nowNs: Long): DesktopFrameSample? {
+        val previous = last
+        if (previous == null) { last = nowNs; return null }
+        if (nowNs <= previous) return null
+        last = nowNs
+        recent[slot] = nowNs - previous
+        slot = (slot + 1) % recent.size
+        size = (size + 1).coerceAtMost(recent.size)
+        if (++sinceSample < 6) return null
+        sinceSample = 0
+        var total = 0.0
+        var maximum = 0L
+        for (i in 0 until size) {
+            total += recent[i]
+            maximum = maxOf(maximum, recent[i])
+        }
+        val averageMs = total / size / 1_000_000.0
+        return DesktopFrameSample(1000.0 / averageMs, averageMs, maximum / 1_000_000.0)
+    }
+}
+
+/** Added to the application only after an explicit developer-settings opt-in. */
 @Composable
 internal fun MeloXPerformanceOverlay(modifier: Modifier = Modifier) {
-    var text by remember { mutableStateOf("帧时采样中…") }
+    var sample by remember { mutableStateOf<Pair<DesktopFrameSample, Long>?>(null) }
     LaunchedEffect(Unit) {
-        val intervals = LongArray(90)
-        var count = 0L
-        var previous = withFrameNanos { it }
+        val sampler = DesktopFrameSampler()
         while (isActive) {
-            val now = withFrameNanos { it }
-            val delta = now - previous
-            previous = now
-            if (delta <= 0) continue
-            intervals[(count % intervals.size).toInt()] = delta
-            count++
-            if (count % 6L == 0L) {
-                val samples = minOf(count, intervals.size.toLong()).toInt()
-                val average = intervals.take(samples).average() / 1_000_000.0
-                val maximum = intervals.take(samples).maxOrNull()!!.toDouble() / 1_000_000.0
-                val runtime = Runtime.getRuntime()
-                val heap = (runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024)
-                text = String.format(Locale.ROOT, "帧时 FPS %.1f\n平均 %.1f ms\n最大 %.1f ms\nJVM 堆 %d MB", 1000.0 / average, average, maximum, heap)
-            }
+            val value = sampler.frame(withFrameNanos { it }) ?: continue
+            val vm = Runtime.getRuntime()
+            sample = value to ((vm.totalMemory() - vm.freeMemory()) / (1024L * 1024L))
         }
     }
+    val text = sample?.let { (frame, heap) ->
+        listOf(
+            desktopFormat("ui.desktop.perf.estimated", frame.estimatedFps),
+            desktopFormat("ui.desktop.perf.average", frame.averageMs),
+            desktopFormat("ui.desktop.perf.maximum", frame.maximumMs),
+            desktopFormat("ui.desktop.perf.heap", heap)
+        ).joinToString("\n")
+    } ?: desktopString("ui.desktop.perf.sampling")
     Text(text, modifier.testTag("performance-overlay").semantics {
-        stateDescription = if (text == "帧时采样中…") "sampling" else "sampled"
+        stateDescription = if (sample == null) "sampling" else "sampled"
     }.padding(top = 48.dp, end = 12.dp)
         .background(Color.Black.copy(alpha = .72f), RoundedCornerShape(8.dp))
         .padding(horizontal = 10.dp, vertical = 6.dp), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
